@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { StyledCard } from '@/components/ui/styled-card';
 import { cn } from '@/lib/utils';
@@ -7,13 +9,13 @@ interface KpiCardProps {
   titulo: string;
   valor: string;
   icon: React.ForwardRefExoticComponent<Omit<LucideProps, "ref"> & React.RefAttributes<SVGSVGElement>>;
-  color: 'azul' | 'verde' | 'morado' | 'cian';
+  color: 'blanco' | 'verde' | 'morado' | 'cian';
   tendencia?: string;
 }
 
 export function KpiCard({ titulo, valor, icon: Icon, color, tendencia }: KpiCardProps) {
   const colores: Record<string, string> = {
-    azul: "text-blue-400 border-blue-500/30 bg-blue-500/5",
+    blanco: "text-zinc-300 border-zinc-700 bg-zinc-800/20",
     verde: "text-emerald-400 border-emerald-500/30 bg-emerald-500/5",
     morado: "text-purple-400 border-purple-500/30 bg-purple-500/5",
     cian: "text-cyan-400 border-cyan-500/30 bg-cyan-500/5",

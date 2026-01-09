@@ -7,15 +7,15 @@ import type { Lead } from '@/lib/types';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Bot, Check, CheckCircle2, Globe, Link as LinkIcon, Settings, ShieldCheck, Webhook, ArrowRight } from 'lucide-react';
 
-const ActionButton = ({ icon, text, active, color }: { icon: React.ReactNode, text: string, active: boolean, color: 'azul' | 'verde' }) => (
+const ActionButton = ({ icon, text, active, color }: { icon: React.ReactNode, text: string, active: boolean, color: 'blanco' | 'verde' }) => (
   <button
     disabled={active}
     className={`
       w-full flex items-center justify-between p-4 rounded-xl border transition-all duration-300 disabled:cursor-not-allowed
       ${active
-        ? 'bg-zinc-900 border-zinc-700 text-zinc-500'
-        : color === 'azul'
-          ? 'bg-blue-600/10 border-blue-600/30 hover:bg-blue-600/20 text-blue-400 hover:shadow-[0_0_20px_rgba(37,99,235,0.2)]'
+        ? 'bg-zinc-800 border-zinc-700 text-zinc-500'
+        : color === 'blanco'
+          ? 'bg-zinc-700/20 border-zinc-700/30 hover:bg-zinc-700/40 text-zinc-300 hover:shadow-[0_0_20px_rgba(200,200,200,0.1)]'
           : 'bg-emerald-600/10 border-emerald-600/30 hover:bg-emerald-600/20 text-emerald-400 hover:shadow-[0_0_20px_rgba(16,185,129,0.2)]'
       }
     `}
@@ -51,20 +51,20 @@ export default function LeadsPage() {
               p-4 rounded-xl cursor-pointer border transition-all duration-200 group
               ${selectedLead?.id === lead.id
                 ? 'bg-emerald-500/10 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.1)]'
-                : 'bg-zinc-900/40 border-zinc-800 hover:bg-zinc-900 hover:border-zinc-700'
+                : 'bg-zinc-800/40 border-zinc-700/50 hover:bg-zinc-800 hover:border-zinc-600'
               }
             `}
           >
             <div className="flex justify-between items-start mb-1">
               <h4 className={`font-bold text-base ${selectedLead?.id === lead.id ? 'text-emerald-400' : 'text-zinc-200'}`}>{lead.empresa}</h4>
-              <span className={`text-xs font-bold px-2 py-0.5 rounded ${lead.score >= 90 ? 'bg-emerald-500 text-black' : lead.score >= 80 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-800 text-zinc-500'}`}>
+              <span className={`text-xs font-bold px-2 py-0.5 rounded ${lead.score >= 90 ? 'bg-emerald-500 text-black' : lead.score >= 80 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-700 text-zinc-400'}`}>
                 {lead.score}
               </span>
             </div>
             <p className="text-xs text-zinc-500 mb-2">{lead.zona}</p>
             <div className="flex flex-wrap gap-1">
               {lead.señales.slice(0, 2).map((s, i) => (
-                <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-zinc-800 text-zinc-400">{s}</span>
+                <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-zinc-700 text-zinc-400">{s}</span>
               ))}
             </div>
           </div>
@@ -74,8 +74,8 @@ export default function LeadsPage() {
       {/* Detail */}
       <div className="lg:col-span-8 h-full flex flex-col">
         {selectedLead ? (
-          <StyledCard className="h-full flex flex-col !p-0 overflow-hidden relative border-emerald-500/20">
-            <div className="p-8 border-b border-white/5 bg-zinc-900/30 relative">
+          <StyledCard className="h-full flex flex-col !p-0 overflow-hidden relative border-zinc-800">
+            <div className="p-8 border-b border-white/5 bg-zinc-800/30 relative">
               <div className="absolute top-0 right-0 p-32 bg-emerald-500/5 blur-3xl rounded-full pointer-events-none -z-1"></div>
               <div className="flex justify-between items-start relative z-10">
                 <div>
@@ -91,8 +91,8 @@ export default function LeadsPage() {
               </div>
             </div>
 
-            <div className="p-8 space-y-8 overflow-y-auto flex-1 custom-scrollbar bg-black/20">
-              <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 relative group overflow-hidden">
+            <div className="p-8 space-y-8 overflow-y-auto flex-1 custom-scrollbar bg-black/10">
+              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 relative group overflow-hidden">
                 <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
                 <div className="absolute -inset-1 bg-emerald-500/10 blur opacity-0 group-hover:opacity-100 transition duration-500 -z-1"></div>
                 <h3 className="text-emerald-400 font-bold text-sm uppercase flex items-center gap-2 mb-3">
@@ -110,7 +110,7 @@ export default function LeadsPage() {
                   </h4>
                   <div className="space-y-2">
                     {selectedLead.señales.map((s, i) => (
-                      <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-zinc-900/50 border border-zinc-800">
+                      <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-zinc-800/50 border border-zinc-700">
                         <span className="text-sm text-zinc-300">{s}</span>
                         <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                       </div>
@@ -127,7 +127,7 @@ export default function LeadsPage() {
                       icon={<LinkIcon className="w-4 h-4" />}
                       text={selectedLead.sincronizado ? "Sincronizado con Notion" : "Enviar a Notion"}
                       active={selectedLead.sincronizado}
-                      color="azul"
+                      color="blanco"
                     />
                     <ActionButton
                       icon={<Webhook className="w-4 h-4" />}
