@@ -5,7 +5,9 @@ import { useSearchParams } from 'next/navigation';
 import { LEADS } from '@/lib/data';
 import type { Lead } from '@/lib/types';
 import { StyledCard } from '@/components/ui/styled-card';
-import { Bot, Check, CheckCircle2, Globe, Link as LinkIcon, Settings, ShieldCheck, Webhook, ArrowRight } from 'lucide-react';
+import { Bot, Check, CheckCircle2, Globe, Link as LinkIcon, Settings, ShieldCheck, Webhook, ArrowRight, Search, ChevronsUpDown } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 const ActionButton = ({ icon, text, active, color }: { icon: React.ReactNode, text: string, active: boolean, color: 'blanco' | 'verde' }) => (
   <button
@@ -30,45 +32,108 @@ const ActionButton = ({ icon, text, active, color }: { icon: React.ReactNode, te
 
 export default function LeadsPage() {
   const searchParams = useSearchParams();
-  const [leads, setLeads] = useState<Lead[]>(LEADS);
+  const [allLeads] = useState<Lead[]>(LEADS);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortOrder, setSortOrder] = useState('score-desc');
+
+  const filteredAndSortedLeads = useMemo(() => {
+    let leads = allLeads.filter(lead => 
+      lead.empresa.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    switch (sortOrder) {
+      case 'score-desc':
+        leads.sort((a, b) => b.score - a.score);
+        break;
+      case 'score-asc':
+        leads.sort((a, b) => a.score - b.score);
+        break;
+      case 'name-asc':
+        leads.sort((a, b) => a.empresa.localeCompare(b.empresa));
+        break;
+      case 'name-desc':
+        leads.sort((a, b) => b.empresa.localeCompare(a.empresa));
+        break;
+    }
+
+    return leads;
+  }, [allLeads, searchTerm, sortOrder]);
 
   useEffect(() => {
-    const selectedId = searchParams.get('id');
-    const initialLead = leads.find(l => l.id === selectedId) || (leads.length > 0 ? leads[0] : null);
-    setSelectedLead(initialLead);
-  }, [searchParams, leads]);
+    if (searchParams.get('id')) {
+      const selectedId = searchParams.get('id');
+      const leadFromUrl = allLeads.find(l => l.id === selectedId);
+      if (leadFromUrl) setSelectedLead(leadFromUrl);
+    } else if (filteredAndSortedLeads.length > 0) {
+      setSelectedLead(filteredAndSortedLeads[0]);
+    } else {
+      setSelectedLead(null);
+    }
+  }, [searchParams, filteredAndSortedLeads, allLeads]);
+
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in duration-300 h-[calc(100vh-140px)]">
       {/* List */}
-      <div className="lg:col-span-4 flex flex-col gap-3 overflow-y-auto pr-2 pb-20 custom-scrollbar">
-        {leads.map((lead) => (
-          <div
-            key={lead.id}
-            onClick={() => setSelectedLead(lead)}
-            className={`
-              p-4 rounded-xl cursor-pointer border transition-all duration-200 group
-              ${selectedLead?.id === lead.id
-                ? 'bg-emerald-500/10 border-emerald-500/50 shadow-lg shadow-emerald-500/10'
-                : 'bg-card border-border hover:bg-white hover:border-zinc-300'
-              }
-            `}
-          >
-            <div className="flex justify-between items-start mb-1">
-              <h4 className={`font-bold text-base ${selectedLead?.id === lead.id ? 'text-emerald-600' : 'text-foreground'}`}>{lead.empresa}</h4>
-              <span className={`text-xs font-bold px-2 py-0.5 rounded ${lead.score >= 90 ? 'bg-emerald-500 text-white' : lead.score >= 80 ? 'bg-emerald-500/20 text-emerald-600' : 'bg-zinc-200 text-zinc-600'}`}>
-                {lead.score}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mb-2">{lead.zona}</p>
-            <div className="flex flex-wrap gap-1">
-              {lead.señales.slice(0, 2).map((s, i) => (
-                <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border border-border text-muted-foreground">{s}</span>
-              ))}
-            </div>
+      <div className="lg:col-span-4 flex flex-col gap-4">
+        <div className='flex gap-2 sticky top-0 bg-background/80 backdrop-blur-sm pt-2 pb-2 z-20'>
+          <div className="relative flex-grow">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input 
+              placeholder="Buscar por empresa..." 
+              className="pl-10 w-full"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
           </div>
-        ))}
+          <Select value={sortOrder} onValueChange={setSortOrder}>
+            <SelectTrigger className="w-[180px]">
+              <ChevronsUpDown className='w-4 h-4 mr-2 text-muted-foreground' />
+              <SelectValue placeholder="Ordenar por..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="score-desc">Mayor Score</SelectItem>
+              <SelectItem value="score-asc">Menor Score</SelectItem>
+              <SelectItem value="name-asc">Nombre (A-Z)</SelectItem>
+              <SelectItem value="name-desc">Nombre (Z-A)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="overflow-y-auto pr-2 pb-20 custom-scrollbar space-y-3">
+          {filteredAndSortedLeads.map((lead) => (
+            <div
+              key={lead.id}
+              onClick={() => setSelectedLead(lead)}
+              className={`
+                p-4 rounded-xl cursor-pointer border transition-all duration-200 group
+                ${selectedLead?.id === lead.id
+                  ? 'bg-emerald-500/10 border-emerald-500/50 shadow-lg shadow-emerald-500/10'
+                  : 'bg-card border-border hover:bg-white hover:border-zinc-300'
+                }
+              `}
+            >
+              <div className="flex justify-between items-start mb-1">
+                <h4 className={`font-bold text-base ${selectedLead?.id === lead.id ? 'text-emerald-600' : 'text-foreground'}`}>{lead.empresa}</h4>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded ${lead.score >= 90 ? 'bg-emerald-500 text-white' : lead.score >= 80 ? 'bg-emerald-500/20 text-emerald-600' : 'bg-zinc-200 text-zinc-600'}`}>
+                  {lead.score}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-2">{lead.zona}</p>
+              <div className="flex flex-wrap gap-1">
+                {lead.señales.slice(0, 2).map((s, i) => (
+                  <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border border-border text-muted-foreground">{s}</span>
+                ))}
+              </div>
+            </div>
+          ))}
+          {filteredAndSortedLeads.length === 0 && (
+            <div className="text-center text-sm text-muted-foreground py-10">
+              No se encontraron leads.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Detail */}
@@ -141,8 +206,8 @@ export default function LeadsPage() {
             </div>
           </StyledCard>
         ) : (
-          <div className="h-full flex items-center justify-center text-muted-foreground">
-            Selecciona un lead para ver detalles
+          <div className="h-full flex items-center justify-center text-muted-foreground bg-card border rounded-2xl">
+            Selecciona un lead para ver detalles o realiza una búsqueda.
           </div>
         )}
       </div>
