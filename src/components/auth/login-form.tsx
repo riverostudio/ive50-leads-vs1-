@@ -14,12 +14,12 @@ export const LoginForm = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-emerald-900/20 via-black to-black"></div>
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-emerald-900/20 via-background to-background"></div>
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-20"></div>
       
       <div className="w-full max-w-md relative z-10 animate-in fade-in zoom-in duration-500">
-        <div className="bg-zinc-950/80 border border-emerald-500/30 rounded-3xl p-8 shadow-[0_0_50px_rgba(16,185,129,0.15)] backdrop-blur-md">
+        <div className="bg-secondary/50 border border-emerald-500/30 rounded-3xl p-8 shadow-[0_0_50px_rgba(16,185,129,0.15)] backdrop-blur-md">
           <div className="flex flex-col items-center mb-8">
             <div className="w-20 h-20 bg-emerald-500/10 rounded-2xl flex items-center justify-center border border-emerald-500/30 mb-4 shadow-[0_0_20px_rgba(16,185,129,0.3)] animate-pulse">
               <Zap className="w-10 h-10 text-emerald-400" />
@@ -33,14 +33,14 @@ export const LoginForm = () => {
               <label className="text-xs font-bold text-emerald-500/80 ml-1 mb-1 block uppercase">Credencial ID</label>
               <div className="relative">
                 <User className="absolute left-4 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-emerald-400 transition-colors" />
-                <input type="email" defaultValue="admin@hive50.ai" className="w-full bg-black/50 border border-zinc-800 rounded-xl py-3 pl-11 pr-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder:text-zinc-700" />
+                <input type="email" defaultValue="admin@hive50.ai" className="w-full bg-background/70 border border-zinc-800 rounded-xl py-3 pl-11 pr-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder:text-zinc-700" />
               </div>
             </div>
             <div className="group">
               <label className="text-xs font-bold text-emerald-500/80 ml-1 mb-1 block uppercase">Llave de Acceso</label>
               <div className="relative">
                 <Lock className="absolute left-4 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-emerald-400 transition-colors" />
-                <input type="password" defaultValue="password" className="w-full bg-black/50 border border-zinc-800 rounded-xl py-3 pl-11 pr-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder:text-zinc-700" />
+                <input type="password" defaultValue="password" className="w-full bg-background/70 border border-zinc-800 rounded-xl py-3 pl-11 pr-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder:text-zinc-700" />
               </div>
             </div>
             

@@ -12,7 +12,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-20 lg:w-64 border-r border-white/5 flex flex-col bg-zinc-950/50 backdrop-blur-xl z-20">
+    <aside className="w-20 lg:w-64 border-r border-border flex flex-col bg-secondary/20 backdrop-blur-xl z-20">
       <div className="p-6 flex items-center gap-3">
         <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center shadow-[0_0_15px_emerald] shadow-emerald-500/50">
           <Zap className="w-5 h-5 text-white fill-white" />
@@ -27,7 +27,7 @@ export function Sidebar() {
         <NavButton href="/dashboard/pipeline" icon={KanbanSquare} label="Gestión (Pipeline)" />
       </nav>
 
-      <div className="p-4 border-t border-white/5 mt-auto">
+      <div className="p-4 border-t border-border mt-auto">
         <button onClick={handleLogout} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 hover:text-red-400 text-zinc-500 transition-all group">
           <LogOut className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
           <span className="hidden lg:block text-sm font-medium">Desconectar</span>

@@ -14,7 +14,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/5 bg-black/80 backdrop-blur-md px-8 py-5 flex justify-between items-center">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md px-8 py-5 flex justify-between items-center">
       <div>
         <h2 className="text-2xl font-bold text-white tracking-tight">
           {getTitle()}
@@ -25,12 +25,12 @@ export function Header() {
         </p>
       </div>
       <div className="flex items-center gap-4">
-        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800">
+        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary border border-border">
           <span className="text-xs text-zinc-400">API Status:</span>
           <span className="text-xs font-bold text-emerald-400">Normal</span>
         </div>
         <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-[2px]">
-          <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
+          <div className="w-full h-full rounded-full bg-background flex items-center justify-center">
             <span className="font-bold text-white text-xs">YO</span>
           </div>
         </div>
