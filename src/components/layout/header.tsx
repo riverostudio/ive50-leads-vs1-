@@ -1,0 +1,40 @@
+"use client";
+
+import { usePathname } from 'next/navigation';
+
+export function Header() {
+  const pathname = usePathname();
+
+  const getTitle = () => {
+    if (pathname === '/dashboard') return "Visión Global";
+    if (pathname === '/dashboard/search') return "Explorador Inteligente";
+    if (pathname === '/dashboard/leads') return "Registros Maestros";
+    if (pathname === '/dashboard/pipeline') return "Flujo de Ventas";
+    return "Dashboard";
+  };
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-white/5 bg-black/80 backdrop-blur-md px-8 py-5 flex justify-between items-center">
+      <div>
+        <h2 className="text-2xl font-bold text-white tracking-tight">
+          {getTitle()}
+        </h2>
+        <p className="text-xs text-zinc-500 font-mono mt-1 flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          SISTEMA ONLINE • v2.4.0
+        </p>
+      </div>
+      <div className="flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800">
+          <span className="text-xs text-zinc-400">API Status:</span>
+          <span className="text-xs font-bold text-emerald-400">Normal</span>
+        </div>
+        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-[2px]">
+          <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
+            <span className="font-bold text-white text-xs">YO</span>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
