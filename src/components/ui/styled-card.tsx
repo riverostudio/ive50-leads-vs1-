@@ -10,11 +10,11 @@ export const StyledCard = ({ children, className, ...props }: StyledCardProps) =
   <div
     {...props}
     className={cn(
-      `bg-[#0a0a0a]/80 backdrop-blur-xl 
-      border border-white/5 
+      `bg-card/60 backdrop-blur-xl 
+      border border-border 
       rounded-2xl p-6 
-      shadow-2xl shadow-black/50
-      hover:border-emerald-500/30 hover:shadow-[0_0_30px_rgba(16,185,129,0.1)] hover:bg-[#111]
+      shadow-lg shadow-black/5
+      hover:border-emerald-500/30 hover:shadow-xl hover:shadow-black/10
       transition-all duration-300 ease-out`,
       className
     )}

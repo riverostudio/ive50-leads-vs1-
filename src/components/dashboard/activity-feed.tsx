@@ -15,18 +15,18 @@ export function ActivityFeed() {
     }
     return (
         <StyledCard className="flex flex-col">
-            <h3 className="text-sm font-bold text-zinc-400 mb-4 flex items-center gap-2 uppercase tracking-wider">
+            <h3 className="text-sm font-bold text-muted-foreground mb-4 flex items-center gap-2 uppercase tracking-wider">
                 <Activity className="w-4 h-4 text-emerald-500" /> Actividad Reciente
             </h3>
             <div className="space-y-4 relative">
-                <div className="absolute left-1.5 top-2 bottom-2 w-0.5 bg-zinc-800"></div>
+                <div className="absolute left-1.5 top-2 bottom-2 w-0.5 bg-border"></div>
                 
                 {recentActivity.map((item, i) => (
                     <div key={i} className="flex gap-4 relative items-start">
-                        <div className={`w-3.5 h-3.5 rounded-full border-2 border-background z-10 mt-1 shadow-[0_0_10px_black] ${typeColors[item.tipo]}`}></div>
+                        <div className={`w-3.5 h-3.5 rounded-full border-2 border-background z-10 mt-1 shadow-md ${typeColors[item.tipo]}`}></div>
                         <div>
-                            <p className="text-sm text-zinc-300 font-medium leading-none">{item.txt}</p>
-                            <p className="text-[10px] text-zinc-500 mt-1.5 font-mono">{item.tiempo}</p>
+                            <p className="text-sm text-foreground font-medium leading-none">{item.txt}</p>
+                            <p className="text-[10px] text-muted-foreground mt-1.5 font-mono">{item.tiempo}</p>
                         </div>
                     </div>
                 ))}
