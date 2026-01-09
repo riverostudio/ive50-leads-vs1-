@@ -1,22 +1,25 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Search, Loader2, Cpu, Terminal } from "lucide-react";
+import { Search, Loader2, Cpu, Terminal, PlusCircle } from "lucide-react";
 import { runAiSearch } from "./actions";
 import { StyledCard } from "@/components/ui/styled-card";
+import type { AiSearchForLeadsOutput } from "@/ai/flows/ai-search-for-leads";
 
 export default function SearchPage() {
   const [isPending, startTransition] = useTransition();
   const [logs, setLogs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [analysisResult, setAnalysisResult] = useState<string | null>(null);
+  const [searchResult, setSearchResult] = useState<AiSearchForLeadsOutput | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!query || isPending) return;
 
     setLogs([]);
-    setAnalysisResult(null);
+    setSearchResult(null);
+    setError(null);
 
     const steps = [
       "📡 Conectando satélites de datos...",
@@ -38,20 +41,20 @@ export default function SearchPage() {
     startTransition(async () => {
       const result = await runAiSearch(query);
       setTimeout(() => {
-        if (result.data?.analysis) {
-          setAnalysisResult(result.data.analysis);
+        if (result.data) {
+          setSearchResult(result.data);
         } else if (result.error) {
-          setAnalysisResult(`Error: ${result.error}`);
+          setError(`Error: ${result.error}`);
         }
       }, stepDelay);
     });
   };
 
   return (
-    <div className="max-w-4xl mx-auto pt-10 animate-in fade-in zoom-in-95 duration-500">
+    <div className="max-w-5xl mx-auto pt-10 animate-in fade-in zoom-in-95 duration-500">
       <div className="text-center mb-12">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono mb-6 shadow-[0_0_20px_rgba(16,185,129,0.1)]">
-          <Cpu className="w-3 h-3" /> MOTOR GENKIT V1 ACTIVADO
+          <Cpu className="w-3 h-3" /> MOTOR GENKIT V1.1 ACTIVADO
         </div>
         <h1 className="text-5xl font-bold text-white mb-4 tracking-tight">
           ¿Qué buscas hoy?
@@ -97,17 +100,56 @@ export default function SearchPage() {
                   <span className="text-zinc-300">{log}</span>
                 </div>
               ))}
-              {isPending && !analysisResult && <div className="w-2 h-5 bg-emerald-500 animate-pulse inline-block align-middle ml-2"></div>}
+              {isPending && !searchResult && !error && <div className="w-2 h-5 bg-emerald-500 animate-pulse inline-block align-middle ml-2"></div>}
             </div>
           </div>
-          {analysisResult && (
-            <StyledCard className="animate-in fade-in duration-500 mt-4">
-               <h3 className="text-emerald-400 font-bold text-sm uppercase flex items-center gap-2 mb-3">
-                  <Terminal className="w-4 h-4" /> Análisis Generado
+          {error && (
+            <StyledCard className="animate-in fade-in duration-500 mt-4 border-red-500/50">
+               <h3 className="text-red-400 font-bold text-sm uppercase flex items-center gap-2 mb-3">
+                  <Terminal className="w-4 h-4" /> Error en el Análisis
                 </h3>
-              <p className="text-zinc-300 text-base leading-relaxed whitespace-pre-wrap">{analysisResult}</p>
+              <p className="text-zinc-300 text-base leading-relaxed whitespace-pre-wrap">{error}</p>
             </StyledCard>
           )}
+          {searchResult && searchResult.leads.length > 0 && (
+            <div className="animate-in fade-in duration-500 mt-6">
+               <h3 className="text-emerald-400 font-bold text-sm uppercase flex items-center gap-2 mb-4">
+                  <Terminal className="w-4 h-4" /> Leads Potenciales Encontrados
+                </h3>
+                <div className="space-y-4">
+                  {searchResult.leads.map((lead, index) => (
+                    <StyledCard key={index} className="!p-4">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h4 className="font-bold text-lg text-white">{lead.empresa}</h4>
+                          <p className="text-xs text-zinc-400">{lead.zona} - {lead.sector}</p>
+                           <a href={`https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-400 hover:underline">{lead.web}</a>
+                        </div>
+                        <button className="bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/40 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors">
+                          <PlusCircle className="w-3 h-3" /> Añadir al Pipeline
+                        </button>
+                      </div>
+                      <div className="mt-3 pt-3 border-t border-white/5">
+                        <p className="text-sm text-zinc-300 mb-2">{lead.analisisIA}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {lead.señales.map((s, i) => (
+                            <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-zinc-800 text-cyan-400 font-mono">{s}</span>
+                          ))}
+                        </div>
+                      </div>
+                    </StyledCard>
+                  ))}
+                </div>
+            </div>
+          )}
+           {searchResult && searchResult.leads.length === 0 && (
+             <StyledCard className="animate-in fade-in duration-500 mt-4">
+               <h3 className="text-yellow-400 font-bold text-sm uppercase flex items-center gap-2 mb-3">
+                  <Terminal className="w-4 h-4" /> No se encontraron resultados
+                </h3>
+              <p className="text-zinc-300 text-base leading-relaxed whitespace-pre-wrap">La búsqueda no produjo ningún lead que cumpliera los estrictos criterios. Prueba con una consulta más amplia.</p>
+            </StyledCard>
+           )}
         </div>
       )}
     </div>

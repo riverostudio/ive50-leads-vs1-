@@ -1,5 +1,3 @@
-// This file is machine-generated - edit at your own risk.
-
 'use server';
 
 /**
@@ -18,8 +16,17 @@ const AiSearchForLeadsInputSchema = z.object({
 });
 export type AiSearchForLeadsInput = z.infer<typeof AiSearchForLeadsInputSchema>;
 
+const LeadSchema = z.object({
+  empresa: z.string().describe('Name of the company.'),
+  web: z.string().describe('Company website.'),
+  zona: z.string().describe('Inferred location within Community of Madrid.'),
+  sector: z.string().describe('Detected business sector.'),
+  analisisIA: z.string().describe('Brief analysis of why this is a good potential lead.'),
+  señales: z.array(z.string()).describe('List of detected signals/evidence.'),
+});
+
 const AiSearchForLeadsOutputSchema = z.object({
-  analysis: z.string().describe('An analysis of potential leads based on the search query.'),
+  leads: z.array(LeadSchema).describe('An array of potential leads found.'),
 });
 export type AiSearchForLeadsOutput = z.infer<typeof AiSearchForLeadsOutputSchema>;
 
@@ -31,12 +38,26 @@ const aiSearchForLeadsPrompt = ai.definePrompt({
   name: 'aiSearchForLeadsPrompt',
   input: {schema: AiSearchForLeadsInputSchema},
   output: {schema: AiSearchForLeadsOutputSchema},
-  prompt: `You are an AI assistant designed to analyze potential business leads based on a search query.
+  prompt: `You are an AI assistant specialized in B2B prospecting for international parcel logistics (like UPS/DHL/FedEx). Your task is to find and validate companies based on a strict set of requirements.
 
-  Based on the following search query, scan the web and other data sources to identify potential leads that match the criteria.
-  Return a detailed analysis of the potential leads, including their industry, location, and any other relevant information.
+  SEARCH QUERY: {{{query}}}
 
-  Search Query: {{{query}}}`,
+  **CRITICAL REQUIREMENTS (Your primary filter):**
+  1.  **Location (Strict):** The company MUST have a physical operational headquarters, warehouse, or shipping center within the Community of Madrid, Spain. A commercial office is not enough.
+  2.  **Logistic Activity:** The core business must involve moving physical goods (B2B or B2C).
+  3.  **Minimum Volume (Critical Inference):** The company must ship at least 50 packages per day on a regular basis. Since this data is not public, you must detect signals that strongly correlate with this volume.
+  4.  **International Destination:** They must ship outside of Spain (EU and/or non-EU).
+  5.  **Parcel Format:** Shipments are primarily parcels (under 25kg), not systematic palletizing or freight (LTL/FTL).
+  6.  **Merchandise Exclusions:** EXCLUDE companies dealing with: dangerous goods (DGR), cold chain/controlled temperature, fresh food, or heavy industrial cargo.
+  7.  **"Obvious Giants" Exclusion:** EXCLUDE massive, saturated players like Amazon, El Corte Inglés, Zara, Zalando, etc.
+
+  **SIGNALS TO DETECT (Evidence for the volume requirement):**
+  -   **E-commerce Tech:** Presence of Shopify, Magento, WooCommerce, PrestaShop (especially higher-tier versions).
+  -   **Internationalization:** Website available in English or other languages, international checkout options, mentions of EU/international returns or shipping policies.
+  -   **Operational Signals:** Logistics-related job openings ('warehouse manager', 'fulfillment specialist'), partnerships with 3PL/fulfillment centers.
+
+  Based on the search query, scan the web to identify companies that meet these criteria. Return a structured list of potential leads. For each lead, provide a brief analysis justifying why it's a good fit and list the specific signals you found.
+  `,
 });
 
 const aiSearchForLeadsFlow = ai.defineFlow(
