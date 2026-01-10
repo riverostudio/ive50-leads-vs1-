@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, Bot, Database, KanbanSquare, Zap, LogOut } from "lucide-react";
+import { LayoutGrid, Bot, Database, KanbanSquare, Zap, LogOut } from "lucide-react";
 import { NavButton } from "./nav-button";
 import { useRouter } from "next/navigation";
 
@@ -21,7 +21,8 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 px-3 space-y-2 mt-4">
-        <NavButton href="/dashboard" icon={LayoutDashboard} label="Registros de Empresas" />
+        <NavButton href="/dashboard" icon={LayoutGrid} label="Centro de Mando" />
+        <NavButton href="/dashboard/registros" icon={Database} label="Registros de Empresas" />
         <NavButton href="/dashboard/search" icon={Bot} label="Buscador IA" badge="Nuevo" />
         <NavButton href="/dashboard/pipeline" icon={KanbanSquare} label="Gestión (Pipeline)" />
       </nav>
