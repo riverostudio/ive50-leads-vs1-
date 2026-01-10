@@ -145,7 +145,7 @@ function RegistrosPageContent() {
 
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)]">
+    <div className="flex flex-col h-full">
       {/* Search and Filters */}
       <div className="pb-6">
         <div className="relative">
@@ -250,7 +250,7 @@ function RegistrosPageContent() {
         {/* Detail */}
         <div className="lg:col-span-8 h-full flex flex-col min-h-0">
           {selectedLead ? (
-            <div className="bg-card border border-border rounded-2xl h-full flex flex-col overflow-hidden">
+            <div className="bg-card border border-border rounded-2xl h-full flex flex-col">
               {/* Decision Bar */}
               <div className="p-4 border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 space-y-3">
                 <div className='flex flex-wrap gap-2'>
@@ -332,5 +332,6 @@ export default function RegistrosPage() {
     </Suspense>
   );
 }
+
 
     
