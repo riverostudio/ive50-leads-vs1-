@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
-import { useSearchParams }s from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { LEADS } from '@/lib/data';
 import type { Lead, Confidence, Etapa } from '@/lib/types';
 import { Bot, Check, CheckCircle2, ChevronDown, Circle, Filter, Gauge, Info, Link as LinkIcon, MapPin, Microscope, Phone, Search, ShieldCheck, Target, ThumbsDown, ThumbsUp, X, Zap, Globe, ShoppingCart, Package, Users } from 'lucide-react';
