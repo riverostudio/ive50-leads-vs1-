@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -16,14 +17,17 @@ const AiSearchForLeadsInputSchema = z.object({
 });
 export type AiSearchForLeadsInput = z.infer<typeof AiSearchForLeadsInputSchema>;
 
-const LeadSchema = z.object({
+export const LeadSchema = z.object({
   empresa: z.string().describe('Name of the company.'),
   web: z.string().describe('Company website.'),
   zona: z.string().describe('Inferred location within Community of Madrid.'),
   sector: z.string().describe('Detected business sector.'),
-  analisisIA: z.string().describe('Brief analysis of why this is a good potential lead.'),
-  señales: z.array(z.string()).describe('List of detected signals/evidence.'),
+  analisisIA: z.string().describe('Brief analysis of why this is a good potential lead (main reason).'),
+  señales: z.array(z.string()).describe('List of detected signals/evidence (max 3-4).'),
+  score: z.number().optional().describe('A score from 0-100 indicating the lead potential.'),
 });
+export type Lead = z.infer<typeof LeadSchema>;
+
 
 const AiSearchForLeadsOutputSchema = z.object({
   leads: z.array(LeadSchema).describe('An array of potential leads found.'),
@@ -56,7 +60,12 @@ const aiSearchForLeadsPrompt = ai.definePrompt({
   -   **Internationalization:** Website available in English or other languages, international checkout options, mentions of EU/international returns or shipping policies.
   -   **Operational Signals:** Logistics-related job openings ('warehouse manager', 'fulfillment specialist'), partnerships with 3PL/fulfillment centers.
 
-  Based on the search query, scan the web to identify companies that meet these criteria. Return a structured list of potential leads. For each lead, provide a brief analysis justifying why it's a good fit and list the specific signals you found.
+  Based on the search query, scan the web to identify companies that meet these criteria. For each lead, provide:
+  - A potential score from 80-100.
+  - A brief, one-sentence analysis justifying why it's a good fit.
+  - A list of the 3-4 strongest signals you found.
+  
+  Return a structured list of potential leads.
   `,
 });
 
