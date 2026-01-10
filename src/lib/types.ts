@@ -1,16 +1,71 @@
+
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
 export type Zona = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Norte";
+export type Confidence = "Alta" | "Media" | "Baja";
 
 export interface Lead {
   id: string;
+  // Identidad
   empresa: string;
   web: string;
-  zona: Zona;
   sector: string;
+  zona: Zona;
+  direccion: string;
+  
+  // Scoring
   score: number; // 0-100
   etapa: Etapa;
+
+  // Nuevos campos detallados
+  decision?: {
+    razon: string;
+    confianza: Confidence;
+  };
+
+  resumen: {
+    que_hace: string;
+    por_que_encaja: string;
+    riesgos: string;
+  };
+
+  icpFit: {
+    madrid_operativo: boolean | 'unknown';
+    internacional: boolean | 'unknown';
+    parcel_fit: boolean | 'unknown';
+    volumen_estimado: boolean | 'unknown';
+    exclusiones_detectadas: boolean;
+    gigante_obvio: boolean;
+  };
+
+  evidencias: {
+    stack_ecommerce?: 'Shopify' | 'WooCommerce' | 'Magento' | 'PrestaShop' | 'Web propia (no e-commerce transaccional)' | 'No detectado';
+    idiomas?: string[];
+    shipping_page: boolean;
+    returns_page: boolean;
+    tracking: boolean;
+    señales_almacen: boolean;
+    partner_3pl: boolean;
+  };
+
+  logistica: {
+    volumen_estimado_tier: 'unknown' | '50-100' | '100-300' | '300+';
+    tipo_cliente: 'B2C' | 'B2B' | 'Mixto';
+    destino_probable: string;
+    producto_probable: string;
+    red_flags?: string;
+  };
+  
+  callPrep: {
+    linkedin_empresa?: string;
+    contacto_sugerido: string;
+    guion: string;
+  };
+
+  // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
+  /** @deprecated */
   señales: string[];
+  /** @deprecated */
   analisisIA: string;
-  sincronizado: boolean;
-  n8nActivo: boolean;
 }
+
+    
