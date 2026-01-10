@@ -1,4 +1,6 @@
-import { Sidebar } from "@/components/layout/sidebar";
+
+import { SidebarProvider, Sidebar, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import React from "react";
 
@@ -8,15 +10,16 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen bg-secondary/40 text-foreground font-sans overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 overflow-y-auto relative bg-background">
+    <SidebarProvider>
+      <Sidebar>
+        <AppSidebar />
+      </Sidebar>
+      <SidebarInset className="flex flex-col min-h-svh bg-background text-foreground font-sans">
         <Header />
-        
-        <div className="p-8 max-w-7xl mx-auto relative z-10">
-            {children}
-        </div>
-      </main>
-    </div>
+        <main className="flex-1 p-8 max-w-7xl w-full mx-auto relative z-10">
+          {children}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

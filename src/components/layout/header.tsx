@@ -1,6 +1,8 @@
 "use client";
 
 import { usePathname } from 'next/navigation';
+import { SidebarTrigger } from '@/components/ui/sidebar';
+import { PanelLeft } from 'lucide-react';
 
 export function Header() {
   const pathname = usePathname();
@@ -14,15 +16,20 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md px-8 py-5 flex justify-between items-center">
-      <div>
-        <h2 className="text-2xl font-bold text-foreground tracking-tight">
-          {getTitle()}
-        </h2>
-        <p className="text-xs text-zinc-500 font-mono mt-1 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          SISTEMA ONLINE • v2.4.0
-        </p>
+    <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md px-4 sm:px-8 py-4 flex justify-between items-center">
+      <div className="flex items-center gap-2">
+         <SidebarTrigger className="md:hidden">
+            <PanelLeft />
+         </SidebarTrigger>
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+            {getTitle()}
+          </h2>
+          <p className="text-xs text-zinc-500 font-mono mt-1 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            SISTEMA ONLINE • v2.4.0
+          </p>
+        </div>
       </div>
       <div className="flex items-center gap-4">
         <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary border border-border">
