@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -11,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
-const IcpChecklistItem = ({ label, value, note }: { label: string, value: boolean | 'unknown', note?: string }) => {
+export const IcpChecklistItem = ({ label, value, note }: { label: string, value: boolean | 'unknown', note?: string }) => {
   const statusConfig = {
     true: { icon: CheckCircle2, color: 'text-emerald-500', bgColor: 'bg-emerald-500/5', borderColor: 'border-emerald-500/20' },
     false: { icon: X, color: 'text-red-500', bgColor: 'bg-red-500/5', borderColor: 'border-red-500/20' },
@@ -32,7 +33,7 @@ const IcpChecklistItem = ({ label, value, note }: { label: string, value: boolea
   );
 }
 
-const EvidenceItem = ({ label, value }: { label: string, value: string | boolean | string[] | undefined }) => {
+export const EvidenceItem = ({ label, value }: { label: string, value: string | boolean | string[] | undefined }) => {
     if (!value || (Array.isArray(value) && value.length === 0)) return null;
     
     const displayValue = Array.isArray(value) ? value.join(', ') : typeof value === 'boolean' ? 'Sí' : value;
@@ -296,3 +297,5 @@ export default function RegistrosPage() {
     </div>
   );
 }
+
+    
