@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { LEADS } from '@/lib/data';
-import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap } from 'lucide-react';
+import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap, Gauge, Brain, GitBranch, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -21,10 +21,11 @@ const AnimatedCounter = ({ to }: { to: number }) => {
     let currentFrame = 0;
     const counter = setInterval(() => {
       currentFrame++;
-      const newCount = Math.min(to, currentFrame * increment);
+      const newCount = Math.min(to, Math.round(currentFrame * increment));
       setCount(newCount);
       
-      if (newCount === to) {
+      if (newCount >= to) {
+        setCount(to);
         clearInterval(counter);
       }
     }, 1000 / frameRate);
@@ -96,7 +97,7 @@ const RadarMap = () => {
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-background"></span>
                         </span>
-                        <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-max bg-card border shadow-xl p-3 rounded-lg text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                        <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-max bg-card border shadow-xl p-3 rounded-lg text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-20">
                             <p className="font-bold text-foreground">{zone.name}</p>
                             <p className="text-muted-foreground">{zone.potentials} Potenciales</p>
                             <p className="text-muted-foreground">Sector Top: {zone.topSector}</p>
@@ -107,6 +108,51 @@ const RadarMap = () => {
         </div>
     );
 };
+
+const ScoreExplanationCard = () => (
+    <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
+      <div className="flex items-start gap-4">
+        <div className="p-3 bg-emerald-500/10 rounded-lg">
+          <Gauge className="w-6 h-6 text-emerald-500" />
+        </div>
+        <div>
+          <h3 className="font-bold text-foreground text-lg">Potenciador de Leads: ¿Cómo funciona el Score?</h3>
+          <p className="text-sm text-muted-foreground mt-1">El score de 0 a 100 es una probabilidad estimada de que la empresa envíe +50 paquetes internacionales al día. La IA lo calcula analizando y ponderando cientos de señales digitales:</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mt-4 pl-14">
+        <div className="flex items-start gap-3">
+          <div className="p-2 bg-secondary rounded-md"><Bot className="w-5 h-5 text-primary"/></div>
+          <div>
+            <h4 className="font-semibold text-foreground">Señales de Volumen (≈40%)</h4>
+            <p className="text-xs text-muted-foreground">Un Shopify Plus suma más que un WooCommerce. Ofertas de "Warehouse Manager" son un indicador potente.</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3">
+          <div className="p-2 bg-secondary rounded-md"><Globe className="w-5 h-5 text-primary"/></div>
+          <div>
+            <h4 className="font-semibold text-foreground">Señales de Internacionalización (≈30%)</h4>
+            <p className="text-xs text-muted-foreground">Múltiples idiomas, políticas de envío a otros países, presencia en ferias internacionales.</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3">
+          <div className="p-2 bg-secondary rounded-md"><GitBranch className="w-5 h-5 text-primary"/></div>
+          <div>
+            <h4 className="font-semibold text-foreground">Fit con Paquetería (≈20%)</h4>
+            <p className="text-xs text-muted-foreground">La cosmética o moda encajan mejor que la maquinaria pesada. Un modelo D2C tiene más frecuencia.</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3">
+          <div className="p-2 bg-secondary rounded-md"><TrendingUp className="w-5 h-5 text-primary"/></div>
+          <div>
+            <h4 className="font-semibold text-foreground">Calidad de Datos (≈10%)</h4>
+            <p className="text-xs text-muted-foreground">Señales más recientes y consistentes tienen más peso para asegurar la relevancia.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
 
 export default function DashboardPage() {
     const kpis = {
@@ -181,6 +227,12 @@ export default function DashboardPage() {
                 </div>
             </Link>
         </div>
+
+        <div className="pt-2">
+            <ScoreExplanationCard />
+        </div>
     </div>
   );
 }
+
+    
