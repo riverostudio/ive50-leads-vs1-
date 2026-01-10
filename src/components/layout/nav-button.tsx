@@ -19,7 +19,7 @@ export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
   const activo = pathname === href;
 
   return (
-    <Link href={href} passHref legacyBehavior>
+    <Link href={href} passHref>
       <SidebarMenuButton
         asChild
         isActive={activo}
@@ -34,7 +34,7 @@ export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
           className: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
         }}
       >
-        <a>
+        <span>
           <span className={`transition-transform duration-300 ${activo ? 'scale-110' : 'group-hover:scale-110'}`}>
             <Icon size={20} strokeWidth={activo ? 2.5 : 2} />
           </span>
@@ -45,7 +45,7 @@ export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
             </span>
           )}
           {activo && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_10px_theme(colors.emerald.500)]"></div>}
-        </a>
+        </span>
       </SidebarMenuButton>
     </Link>
   );
