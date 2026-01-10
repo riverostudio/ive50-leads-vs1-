@@ -1,3 +1,4 @@
+
 "use client";
 
 import { usePathname } from 'next/navigation';
@@ -12,6 +13,7 @@ export function Header() {
     if (pathname === '/dashboard/registros') return "Registros de Empresas";
     if (pathname === '/dashboard/search') return "Explorador Inteligente";
     if (pathname === '/dashboard/pipeline') return "Flujo de Ventas";
+    if (pathname === '/dashboard/tour') return "Tour de Explicación";
     return "Dashboard";
   };
 

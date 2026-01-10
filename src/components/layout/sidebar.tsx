@@ -1,9 +1,11 @@
+
 "use client";
 
-import { LayoutGrid, Bot, Database, KanbanSquare, Zap, LogOut } from "lucide-react";
+import { LayoutGrid, Bot, Database, KanbanSquare, Zap, LogOut, Route } from "lucide-react";
 import { NavButton } from "./nav-button";
 import { useRouter } from "next/navigation";
-import { SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader } from "@/components/ui/sidebar";
+import { SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenuButton } from "@/components/ui/sidebar";
+import Link from "next/link";
 
 export function AppSidebar() {
   const router = useRouter();
@@ -34,6 +36,12 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarGroup>
+            <Link href="/dashboard/tour" passHref>
+               <SidebarMenuButton className="w-full justify-start text-zinc-500 hover:bg-black/5 hover:text-foreground border border-transparent mb-2">
+                 <Route className="w-5 h-5" />
+                 <span>Tour de Explicación</span>
+               </SidebarMenuButton>
+            </Link>
             <button onClick={handleLogout} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 hover:text-red-500 text-zinc-500 transition-all group">
               <LogOut className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Desconectar</span>
