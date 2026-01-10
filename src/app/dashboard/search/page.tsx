@@ -2,13 +2,14 @@
 "use client";
 
 import React, { useState, useTransition, useEffect } from "react";
-import { Search, Loader2, Cpu, ArrowRight, PlusCircle, Sheet, SheetTrigger, SheetContent, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles } from "lucide-react";
+import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles } from "lucide-react";
 import { runAiSearch } from "./actions";
 import type { AiSearchForLeadsOutput, Lead } from "@/ai/flows/ai-search-for-leads";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -337,4 +338,3 @@ export default function SearchPage() {
         </div>
     );
 }
-
