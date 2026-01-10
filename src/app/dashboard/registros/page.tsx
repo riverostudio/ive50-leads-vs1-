@@ -1,8 +1,7 @@
 
-
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { LEADS } from '@/lib/data';
 import type { Lead, Confidence } from '@/lib/types';
@@ -46,7 +45,7 @@ export const EvidenceItem = ({ label, value }: { label: string, value: string | 
     )
 };
 
-export default function RegistrosPage() {
+function RegistrosPageContent() {
   const searchParams = useSearchParams();
   const [allLeads] = useState<Lead[]>(LEADS);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -298,4 +297,10 @@ export default function RegistrosPage() {
   );
 }
 
-    
+export default function RegistrosPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <RegistrosPageContent />
+    </Suspense>
+  );
+}
