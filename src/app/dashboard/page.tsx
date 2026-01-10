@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { LEADS } from '@/lib/data';
-import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap, Gauge, Brain, GitBranch, Globe } from 'lucide-react';
+import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap, Gauge, Brain, GitBranch, Globe, ShoppingCart, Building, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -179,19 +179,44 @@ export default function DashboardPage() {
                 <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
                     <h3 className="font-semibold text-lg mb-4">Enfoque de Hoy (Top 5)</h3>
                     <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-2">
-                        {top5Leads.map(lead => (
-                            <div key={lead.id} className="p-3 bg-secondary/50 rounded-lg flex justify-between items-center group">
-                                <div>
-                                    <p className="font-bold text-sm text-foreground">{lead.empresa}</p>
-                                    <p className="text-xs text-muted-foreground">{lead.zona} - {lead.score}</p>
-                                </div>
-                                <Link href={`/dashboard/registros?id=${lead.id}`}>
-                                    <Button size="sm" variant="ghost" className="opacity-0 group-hover:opacity-100 transition-opacity">
-                                        Abrir <ChevronRight className="w-4 h-4 ml-1" />
-                                    </Button>
+                        {top5Leads.map(lead => {
+                            const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
+                            return (
+                                <Link key={lead.id} href={`/dashboard/registros?id=${lead.id}`} className="block group">
+                                    <div className={cn(
+                                        "p-4 rounded-xl border-l-4 transition-all duration-300",
+                                        `border-${scoreColor}-500`,
+                                        `bg-${scoreColor}-500/5 hover:bg-${scoreColor}-500/10`,
+                                        `hover:shadow-lg hover:shadow-${scoreColor}-500/10`
+                                    )}>
+                                        <div className="flex justify-between items-start">
+                                            <p className="font-bold text-base text-foreground">{lead.empresa}</p>
+                                            <span className={cn("font-bold text-lg", `text-${scoreColor}-500`)}>{lead.score}</span>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1 italic">"{lead.decision?.razon}"</p>
+                                        <div className="flex items-center gap-4 text-xs mt-3 text-muted-foreground">
+                                            <div className="flex items-center gap-1.5" title="Zona">
+                                                <MapPin className="w-3 h-3" />
+                                                <span>{lead.zona}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5" title="Internacional">
+                                                <Globe className="w-3 h-3 text-sky-500" />
+                                                <span>{lead.icpFit.internacional ? 'Sí' : 'No'}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5" title="Tipo Cliente">
+                                                {lead.logistica.tipo_cliente === 'B2B' ? <Building className="w-3 h-3 text-purple-500"/> : <ShoppingCart className="w-3 h-3 text-emerald-500" />}
+                                                <span>{lead.logistica.tipo_cliente}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-end mt-2">
+                                            <Button size="sm" variant="ghost" className="h-auto px-2 py-1 text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                                                Ver Ficha <ChevronRight className="w-4 h-4 ml-1" />
+                                            </Button>
+                                        </div>
+                                    </div>
                                 </Link>
-                            </div>
-                        ))}
+                            )
+                        })}
                     </div>
                 </div>
             </div>
@@ -234,5 +259,7 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
