@@ -12,28 +12,28 @@ const AnimatedCounter = ({ to }: { to: number }) => {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    if (count === to) return;
-    const duration = 1000; // ms
-    const frameRate = 60; // fps
-    const totalFrames = duration / (1000 / frameRate);
-    const increment = to / totalFrames;
+    let startTimestamp: number | null = null;
+    const duration = 1500; // Increased duration for a smoother feel
 
-    let currentFrame = 0;
-    const counter = setInterval(() => {
-      currentFrame++;
-      const newCount = Math.min(to, Math.round(currentFrame * increment));
-      setCount(newCount);
+    const step = (timestamp: number) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+      const newCount = Math.floor(progress * to);
       
-      if (newCount >= to) {
-        setCount(to);
-        clearInterval(counter);
+      setCount(newCount);
+
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        setCount(to); // Ensure it ends on the exact number
       }
-    }, 1000 / frameRate);
+    };
 
-    return () => clearInterval(counter);
-  }, [to, count]);
+    requestAnimationFrame(step);
 
-  return <span>{Math.floor(count)}</span>;
+  }, [to]);
+
+  return <span>{count}</span>;
 }
 
 
@@ -78,7 +78,7 @@ const RadarMap = () => {
     const [filter, setFilter] = useState("Todas");
 
     return (
-        <div className="bg-card border border-border rounded-2xl p-6 h-[400px] flex flex-col">
+        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col">
             <div className="flex justify-between items-center mb-4">
                 <h3 className="font-semibold text-lg">Radar Madrid</h3>
                 <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
@@ -172,7 +172,7 @@ export default function DashboardPage() {
         </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 bg-card border border-border rounded-2xl p-6">
                 <RadarMap />
             </div>
             <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
@@ -219,9 +219,9 @@ export default function DashboardPage() {
                 </div>
             </div>
         </div>
-
+        
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Link href="/dashboard/search" className="block group">
+             <Link href="/dashboard/search" className="block group">
                 <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
                     <div className="flex justify-between items-center">
                         <div className="flex items-center gap-4">
