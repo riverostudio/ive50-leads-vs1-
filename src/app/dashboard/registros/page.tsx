@@ -147,7 +147,7 @@ function RegistrosPageContent() {
 
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)]">
+    <div className="flex flex-col h-full">
       {/* Search and Filters */}
       <div className="pb-6">
         <div className="relative">
@@ -313,7 +313,7 @@ function RegistrosPageContent() {
                             <MoveRight className="w-5 h-5 text-sky-500"/>
                             <div>
                                 <span className='font-semibold text-foreground'>Acción Rápida</span>
-                                <p className="text-xs text-muted-foreground text-left">{selectedLead.resumen.callPrep.guion.substring(0, 30)}...</p>
+                                <p className="text-xs text-muted-foreground text-left">{selectedLead.callPrep.guion.substring(0, 30)}...</p>
                             </div>
                         </Button>
                       </AlertDialogTrigger>
@@ -321,7 +321,7 @@ function RegistrosPageContent() {
                         <AlertDialogHeader>
                           <AlertDialogTitle className="flex items-center gap-2"><MoveRight className="w-6 h-6 text-sky-500"/>Siguiente Acción Recomendada</AlertDialogTitle>
                           <AlertDialogDescription className="pt-2 text-base text-foreground/80">
-                            {selectedLead.resumen.callPrep.guion}
+                            {selectedLead.callPrep.guion}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
@@ -395,10 +395,8 @@ function RegistrosPageContent() {
 
 export default function RegistrosPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<div className="h-full flex items-center justify-center"><p>Cargando registros...</p></div>}>
       <RegistrosPageContent />
     </Suspense>
   );
 }
-
-    
