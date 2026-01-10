@@ -6,9 +6,8 @@ export function Header() {
   const pathname = usePathname();
 
   const getTitle = () => {
-    if (pathname === '/dashboard') return "Visión Global";
+    if (pathname === '/dashboard') return "Registros Maestros";
     if (pathname === '/dashboard/search') return "Explorador Inteligente";
-    if (pathname === '/dashboard/leads') return "Registros Maestros";
     if (pathname === '/dashboard/pipeline') return "Flujo de Ventas";
     return "Dashboard";
   };

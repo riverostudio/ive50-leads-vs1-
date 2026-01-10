@@ -23,7 +23,6 @@ export function Sidebar() {
       <nav className="flex-1 px-3 space-y-2 mt-4">
         <NavButton href="/dashboard" icon={LayoutDashboard} label="Panel Principal" />
         <NavButton href="/dashboard/search" icon={Bot} label="Buscador IA" badge="Nuevo" />
-        <NavButton href="/dashboard/leads" icon={Database} label="Base de Datos" />
         <NavButton href="/dashboard/pipeline" icon={KanbanSquare} label="Gestión (Pipeline)" />
       </nav>
 
