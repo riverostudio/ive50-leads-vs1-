@@ -5,12 +5,14 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { LEADS } from '@/lib/data';
 import type { Lead, Confidence, Etapa } from '@/lib/types';
-import { Bot, Check, CheckCircle2, ChevronDown, Circle, Filter, Gauge, Info, Link as LinkIcon, MapPin, Microscope, Phone, Search, ShieldCheck, Target, ThumbsDown, ThumbsUp, X, Zap, Globe, ShoppingCart, Package, Users } from 'lucide-react';
+import { Bot, Check, CheckCircle2, ChevronDown, Circle, Filter, Gauge, Info, Link as LinkIcon, MapPin, Microscope, Phone, Search, ShieldCheck, Target, ThumbsDown, ThumbsUp, X, Zap, Globe, ShoppingCart, Package, Users, AlertTriangle, MoveRight, CheckCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 // --- Re-usable Components (from previous version, may need adjustment) ---
 
@@ -145,7 +147,7 @@ function RegistrosPageContent() {
 
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-[calc(100vh-140px)]">
       {/* Search and Filters */}
       <div className="pb-6">
         <div className="relative">
@@ -252,16 +254,82 @@ function RegistrosPageContent() {
           {selectedLead ? (
             <div className="bg-card border border-border rounded-2xl h-full flex flex-col">
               {/* Decision Bar */}
-              <div className="p-4 border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 space-y-3">
+              <div className="p-4 border-b border-border bg-card/80 space-y-3">
                 <div className='flex flex-wrap gap-2'>
                     <Button className="border-emerald-600 bg-emerald-500 hover:bg-emerald-600 text-white flex-1 font-bold shadow-lg shadow-emerald-500/20"><Phone className="w-4 h-4 mr-2" /> Llamar</Button>
                     <Button variant="outline" className="border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 text-amber-600 flex-1"><Microscope className="w-4 h-4 mr-2" /> Investigar</Button>
                     <Button variant="outline" className="border-red-500/30 bg-red-500/5 hover:bg-red-500/10 text-red-500 flex-1"><ThumbsDown className="w-4 h-4 mr-2" /> No encaja</Button>
                 </div>
-                <div className='p-3 rounded-lg bg-secondary/60 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm'>
-                    <div><span className='text-emerald-500 font-semibold mr-2'>✅ Encaja:</span><span className='text-muted-foreground'>{selectedLead.resumen.por_que_encaja}</span></div>
-                    <div><span className='text-amber-500 font-semibold mr-2'>⚠️ Riesgo:</span><span className='text-muted-foreground'>{selectedLead.resumen.riesgos}</span></div>
-                    <div><span className='text-sky-500 font-semibold mr-2'>👉 Acción:</span><span className='text-muted-foreground'>{selectedLead.callPrep.guion.substring(0, 30)}...</span></div>
+                <div className='p-3 rounded-lg bg-secondary/60 grid grid-cols-1 md:grid-cols-3 gap-2 text-sm'>
+                   <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" className="flex items-center justify-start gap-2 text-left h-auto">
+                            <CheckCircle className="w-5 h-5 text-emerald-500"/>
+                            <div>
+                                <span className='font-semibold text-foreground'>Encaja</span>
+                                <p className="text-xs text-muted-foreground text-left">{selectedLead.resumen.por_que_encaja.substring(0, 30)}...</p>
+                            </div>
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle className="flex items-center gap-2"><CheckCircle className="w-6 h-6 text-emerald-500"/>Motivo de Encaje</AlertDialogTitle>
+                          <AlertDialogDescription className="pt-2 text-base text-foreground/80">
+                            {selectedLead.resumen.por_que_encaja}
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogAction>Entendido</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                    
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" className="flex items-center justify-start gap-2 text-left h-auto">
+                            <AlertTriangle className="w-5 h-5 text-amber-500"/>
+                            <div>
+                                <span className='font-semibold text-foreground'>Riesgo</span>
+                                <p className="text-xs text-muted-foreground text-left">{selectedLead.resumen.riesgos.substring(0, 30)}...</p>
+                            </div>
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle className="flex items-center gap-2"><AlertTriangle className="w-6 h-6 text-amber-500"/>Riesgo Detectado</AlertDialogTitle>
+                          <AlertDialogDescription className="pt-2 text-base text-foreground/80">
+                            {selectedLead.resumen.riesgos}
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogAction>Entendido</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" className="flex items-center justify-start gap-2 text-left h-auto">
+                            <MoveRight className="w-5 h-5 text-sky-500"/>
+                            <div>
+                                <span className='font-semibold text-foreground'>Acción Rápida</span>
+                                <p className="text-xs text-muted-foreground text-left">{selectedLead.resumen.callPrep.guion.substring(0, 30)}...</p>
+                            </div>
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle className="flex items-center gap-2"><MoveRight className="w-6 h-6 text-sky-500"/>Siguiente Acción Recomendada</AlertDialogTitle>
+                          <AlertDialogDescription className="pt-2 text-base text-foreground/80">
+                            {selectedLead.resumen.callPrep.guion}
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                           <Button variant="secondary">Copiar Guion</Button>
+                           <AlertDialogAction>Cerrar</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                 </div>
               </div>
 
@@ -332,6 +400,5 @@ export default function RegistrosPage() {
     </Suspense>
   );
 }
-
 
     
