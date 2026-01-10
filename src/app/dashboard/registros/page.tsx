@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 
 // --- Re-usable Components (from previous version, may need adjustment) ---
@@ -78,13 +78,13 @@ const ConfidenceBadge = ({ confidence }: { confidence: Confidence }) => {
 };
 
 const KpiCard = ({ icon: Icon, title, value, subValue }: { icon: React.ElementType, title: string, value: string, subValue?: string }) => (
-    <div className="bg-secondary/40 border border-border/80 rounded-xl p-4 flex flex-col justify-between">
+    <div className="bg-secondary/40 border border-border/80 rounded-xl p-4 flex flex-col justify-between h-full">
         <div className="flex items-center gap-2 text-muted-foreground">
             <Icon className="w-4 h-4" />
             <span className="text-xs font-medium">{title}</span>
         </div>
         <div>
-            <p className="text-lg font-bold text-foreground">{value}</p>
+            <p className="text-lg font-bold text-foreground truncate">{value}</p>
             {subValue && <p className="text-xs text-muted-foreground">{subValue}</p>}
         </div>
     </div>
@@ -223,7 +223,7 @@ function RegistrosPageContent() {
                   </div>
                 </div>
                 
-                <p className="text-xs text-muted-foreground italic my-2">"{lead.decision?.razon}"</p>
+                <p className="text-xs text-muted-foreground italic my-2 truncate">"{lead.decision?.razon}"</p>
 
                 <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-3 text-muted-foreground">
@@ -254,20 +254,20 @@ function RegistrosPageContent() {
           {selectedLead ? (
             <div className="bg-card border border-border rounded-2xl h-full flex flex-col">
               {/* Decision Bar */}
-              <div className="p-4 border-b border-border bg-card/80 space-y-3">
+              <div className="p-4 border-b border-border bg-card/80">
                 <div className='flex flex-wrap gap-2'>
                     <Button className="border-emerald-600 bg-emerald-500 hover:bg-emerald-600 text-white flex-1 font-bold shadow-lg shadow-emerald-500/20"><Phone className="w-4 h-4 mr-2" /> Llamar</Button>
                     <Button variant="outline" className="border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 text-amber-600 flex-1"><Microscope className="w-4 h-4 mr-2" /> Investigar</Button>
                     <Button variant="outline" className="border-red-500/30 bg-red-500/5 hover:bg-red-500/10 text-red-500 flex-1"><ThumbsDown className="w-4 h-4 mr-2" /> No encaja</Button>
                 </div>
-                <div className='p-3 rounded-lg bg-secondary/60 grid grid-cols-1 md:grid-cols-3 gap-2 text-sm'>
+                <div className='p-3 rounded-lg bg-secondary/60 grid grid-cols-1 md:grid-cols-3 gap-2 text-sm mt-3'>
                    <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button variant="ghost" className="flex items-center justify-start gap-2 text-left h-auto">
                             <CheckCircle className="w-5 h-5 text-emerald-500"/>
-                            <div>
+                            <div className='overflow-hidden'>
                                 <span className='font-semibold text-foreground'>Encaja</span>
-                                <p className="text-xs text-muted-foreground text-left">{selectedLead.resumen.por_que_encaja.substring(0, 30)}...</p>
+                                <p className="text-xs text-muted-foreground text-left truncate">{selectedLead.resumen.por_que_encaja}</p>
                             </div>
                         </Button>
                       </AlertDialogTrigger>
@@ -288,9 +288,9 @@ function RegistrosPageContent() {
                       <AlertDialogTrigger asChild>
                         <Button variant="ghost" className="flex items-center justify-start gap-2 text-left h-auto">
                             <AlertTriangle className="w-5 h-5 text-amber-500"/>
-                            <div>
+                             <div className='overflow-hidden'>
                                 <span className='font-semibold text-foreground'>Riesgo</span>
-                                <p className="text-xs text-muted-foreground text-left">{selectedLead.resumen.riesgos.substring(0, 30)}...</p>
+                                <p className="text-xs text-muted-foreground text-left truncate">{selectedLead.resumen.riesgos}</p>
                             </div>
                         </Button>
                       </AlertDialogTrigger>
@@ -311,9 +311,9 @@ function RegistrosPageContent() {
                       <AlertDialogTrigger asChild>
                         <Button variant="ghost" className="flex items-center justify-start gap-2 text-left h-auto">
                             <MoveRight className="w-5 h-5 text-sky-500"/>
-                            <div>
+                             <div className='overflow-hidden'>
                                 <span className='font-semibold text-foreground'>Acción Rápida</span>
-                                <p className="text-xs text-muted-foreground text-left">{selectedLead.callPrep.guion.substring(0, 30)}...</p>
+                                <p className="text-xs text-muted-foreground text-left truncate">{selectedLead.callPrep.guion}</p>
                             </div>
                         </Button>
                       </AlertDialogTrigger>
@@ -325,7 +325,11 @@ function RegistrosPageContent() {
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                           <Button variant="secondary">Copiar Guion</Button>
+                           <Button asChild variant="secondary">
+                            <a href={`https://www.linkedin.com/search/results/people/?keywords=${selectedLead.empresa}`} target="_blank" rel="noopener noreferrer">
+                                Buscar en LinkedIn
+                            </a>
+                           </Button>
                            <AlertDialogAction>Cerrar</AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
