@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { 
     Phone, Mail, Globe, Save, Loader2, Edit,
     Building, Briefcase, BarChart, TrendingUp, TrendingDown, Shield, Handshake, Target,
-    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle
+    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -20,6 +20,9 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar as CalendarIcon } from 'lucide-react';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -73,7 +76,90 @@ const ContactPopover = ({ lead, trigger }: { lead: Lead; trigger: React.ReactNod
     );
 };
 
-const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => void }) => {
+const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (updatedLead: Lead) => void, children: React.ReactNode }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [actionText, setActionText] = useState(lead.proximaAccion?.texto || '');
+    const [actionDate, setActionDate] = useState<Date | undefined>(lead.proximaAccion?.fecha ? parseISO(lead.proximaAccion.fecha) : undefined);
+    const { toast } = useToast();
+
+    const handleSave = () => {
+        if (!actionText || !actionDate) {
+            toast({
+                variant: 'destructive',
+                title: 'Faltan datos',
+                description: 'Por favor, define la acción y la fecha.',
+            });
+            return;
+        }
+
+        const updatedLead: Lead = {
+            ...lead,
+            proximaAccion: {
+                texto: actionText,
+                fecha: actionDate.toISOString(),
+            }
+        };
+        onUpdateLead(updatedLead);
+        toast({
+            title: 'Acción actualizada',
+            description: `Próxima acción para ${lead.empresa} guardada.`,
+        });
+        setIsOpen(false);
+    };
+
+    return (
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
+            <PopoverTrigger asChild onClick={(e) => e.stopPropagation()}>
+                {children}
+            </PopoverTrigger>
+            <PopoverContent className="w-80 p-4" side="top" align="start">
+                <div className="grid gap-4">
+                    <h4 className="font-medium leading-none text-foreground">Editar Próxima Acción</h4>
+                    <div className="space-y-2">
+                        <label htmlFor="action-text" className="text-sm font-medium">Acción</label>
+                        <Input 
+                            id="action-text" 
+                            placeholder="Ej: Llamada de seguimiento"
+                            value={actionText}
+                            onChange={(e) => setActionText(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-2">
+                         <label htmlFor="action-date" className="text-sm font-medium">Fecha y Hora</label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button
+                                    variant={"outline"}
+                                    className={cn(
+                                        "w-full justify-start text-left font-normal",
+                                        !actionDate && "text-muted-foreground"
+                                    )}
+                                >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {actionDate ? format(actionDate, "PPP", {locale: es}) : <span>Selecciona una fecha</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <CalendarComponent
+                                    mode="single"
+                                    selected={actionDate}
+                                    onSelect={setActionDate}
+                                    initialFocus
+                                />
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <Button onClick={handleSave}>
+                        <Save className="w-4 h-4 mr-2" /> Guardar
+                    </Button>
+                </div>
+            </PopoverContent>
+        </Popover>
+    )
+};
+
+
+const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lead: Lead) => void, onUpdateLead: (lead: Lead) => void }) => {
   const scoreColor = lead.score >= 90 ? 'text-emerald-500' : lead.score >= 80 ? 'text-amber-500' : 'text-muted-foreground';
 
   return (
@@ -92,10 +178,19 @@ const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => vo
 
         <div className="border-t border-dashed border-border my-3"></div>
 
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Próxima acción:</p>
-          <p className="text-sm font-bold text-foreground">📞 Llamar Hoy 16:30</p>
-        </div>
+        <NextActionEditor lead={lead} onUpdateLead={onUpdateLead}>
+          <div className="p-2 -m-2 rounded-lg hover:bg-secondary cursor-pointer">
+            <p className="text-xs font-semibold text-muted-foreground">Próxima acción:</p>
+            {lead.proximaAccion ? (
+                <p className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-primary" /> 
+                    {lead.proximaAccion.texto} - {format(parseISO(lead.proximaAccion.fecha), "d MMM", { locale: es })}
+                </p>
+            ) : (
+                 <p className="text-sm font-bold text-amber-600">Definir próxima acción</p>
+            )}
+          </div>
+        </NextActionEditor>
       </div>
 
       <div className="flex items-center gap-1 mt-3 border-t border-border pt-3">
@@ -436,7 +531,7 @@ export default function PipelinePage() {
                                 <div>
                                     {stageLeads.map(lead => (
                                         <div key={lead.id} className="mb-3">
-                                            <LeadCard lead={lead} onSelect={setSelectedLead} />
+                                            <LeadCard lead={lead} onSelect={setSelectedLead} onUpdateLead={handleUpdateLead} />
                                         </div>
                                     ))}
                                 </div>

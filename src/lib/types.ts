@@ -118,9 +118,16 @@ export interface Lead {
   metricasFinancieras?: MetricasFinancieras;
   metricasRiesgo?: MetricasRiesgo;
 
+  proximaAccion?: {
+    texto: string;
+    fecha: string;
+  };
+
   // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
   /** @deprecated */
   señales: string[];
   /** @deprecated */
   analisisIA: string;
 }
+
+    
