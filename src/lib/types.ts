@@ -11,6 +11,7 @@ export interface Lead {
   sector: string;
   zona: Zona;
   direccion: string;
+  coordenadas: { lat: number; lng: number };
   
   // Scoring
   score: number; // 0-100

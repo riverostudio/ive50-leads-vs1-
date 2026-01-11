@@ -7,6 +7,9 @@ import { LEADS } from '@/lib/data';
 import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap, Gauge, Brain, GitBranch, Globe, ShoppingCart, Building, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { APIProvider, AdvancedMarker, InfoWindow, Map } from '@vis.gl/react-google-maps';
+import type { Lead } from '@/lib/types';
+
 
 const AnimatedCounter = ({ to }: { to: number }) => {
   const [count, setCount] = useState(0);
@@ -69,16 +72,17 @@ const KpiCard = ({ title, value, icon: Icon, color, change }: { title: string, v
 }
 
 const RadarMap = () => {
-    const zones = [
-        { name: "Corredor del Henares", position: "top-1/4 left-3/4", potentials: 12, topSector: "Logística" },
-        { name: "Zona Sur", position: "top-3/4 left-1/2", potentials: 25, topSector: "Industrial" },
-        { name: "Norte", position: "top-1/4 left-1/4", potentials: 8, topSector: "Tecnología" },
-        { name: "Centro", position: "top-1/2 left-1/2", potentials: 15, topSector: "Retail" },
-    ];
     const [filter, setFilter] = useState("Todas");
+    const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+
+    const position = { lat: 40.416775, lng: -3.703790 };
+
+    if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
+        return <div className="flex items-center justify-center h-full bg-secondary/50 rounded-lg text-muted-foreground">Google Maps API Key is missing.</div>
+    }
 
     return (
-        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col">
+        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
             <div className="flex justify-between items-center mb-4">
                 <h3 className="font-semibold text-lg">Radar Madrid</h3>
                 <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
@@ -90,24 +94,42 @@ const RadarMap = () => {
                 </div>
             </div>
             <div className="flex-1 relative bg-secondary/50 rounded-lg overflow-hidden">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_50%,rgba(0,0,0,0)_0%,rgba(0,0,0,0.05)_100%)]"></div>
-                {zones.map(zone => (
-                    <div key={zone.name} className={cn("absolute -translate-x-1/2 -translate-y-1/2 group", zone.position)}>
-                        <span className="relative flex h-4 w-4">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-background"></span>
-                        </span>
-                        <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-max bg-card border shadow-xl p-3 rounded-lg text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-20">
-                            <p className="font-bold text-foreground">{zone.name}</p>
-                            <p className="text-muted-foreground">{zone.potentials} Potenciales</p>
-                            <p className="text-muted-foreground">Sector Top: {zone.topSector}</p>
-                        </div>
-                    </div>
-                ))}
+                <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+                    <Map
+                        defaultCenter={position}
+                        defaultZoom={9}
+                        mapId="hive50_map_style"
+                        gestureHandling={'greedy'}
+                        disableDefaultUI={true}
+                        className="w-full h-full rounded-lg"
+                    >
+                       {LEADS.map(lead => (
+                           <AdvancedMarker key={lead.id} position={lead.coordenadas} onClick={() => setSelectedLead(lead)}>
+                               <span className="relative flex h-4 w-4">
+                                   {lead.score > 90 && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
+                                   <span className={cn("relative inline-flex rounded-full h-4 w-4 border-2 border-background", 
+                                    lead.score > 90 ? 'bg-emerald-500' : lead.score > 80 ? 'bg-amber-500' : 'bg-zinc-500'
+                                   )}></span>
+                               </span>
+                           </AdvancedMarker>
+                       ))}
+
+                       {selectedLead && (
+                           <InfoWindow position={selectedLead.coordenadas} onCloseClick={() => setSelectedLead(null)}>
+                               <div className='p-1'>
+                                 <p className='font-bold'>{selectedLead.empresa}</p>
+                                 <p className='text-sm'>Score: <span className='font-bold'>{selectedLead.score}</span></p>
+                                 <Link href={`/dashboard/registros?id=${selectedLead.id}`} className="text-xs text-primary hover:underline mt-1 inline-block">Ver ficha</Link>
+                               </div>
+                           </InfoWindow>
+                       )}
+                    </Map>
+                </APIProvider>
             </div>
         </div>
     );
 };
+
 
 const ScoreExplanationCard = () => (
     <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
@@ -172,7 +194,7 @@ export default function DashboardPage() {
         </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 bg-card border border-border rounded-2xl p-6">
+            <div className="lg:col-span-2">
                 <RadarMap />
             </div>
             <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">

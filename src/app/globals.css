@@ -56,6 +56,22 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  .gm-style .gm-style-iw-c {
+    @apply bg-card text-card-foreground p-0 !rounded-xl !shadow-2xl !border border-border;
+  }
+
+  .gm-style .gm-style-iw-d {
+    @apply overflow-hidden !p-0;
+  }
+
+  .gm-style .gm-style-iw-t::after {
+    @apply bg-card border-t border-l border-border;
+  }
+
+  .gm-ui-hover-effect {
+    display: none !important;
+  }
 }
 
 @layer utilities {
