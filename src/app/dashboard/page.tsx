@@ -47,6 +47,7 @@ import {useUserLocation} from '@/hooks/use-user-location';
 import {useToast} from '@/hooks/use-toast';
 import { LEADS } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
+import { MarkerClusterer } from "@googlemaps/markerclusterer";
 
 const AnimatedCounter = ({to}: {to: number}) => {
   const [count, setCount] = useState(0);
@@ -218,6 +219,39 @@ const UserLocationBar = () => {
   );
 };
 
+
+const Markers = ({ leads, onMarkerClick }: { leads: Lead[], onMarkerClick: (lead: Lead) => void }) => {
+  const map = useMap();
+  const [markers, setMarkers] = useState<{[key: string]: google.maps.Marker}>({});
+  const clusterer = useRef<MarkerClusterer | null>(null);
+
+  useEffect(() => {
+    if (!map) return;
+    if (!clusterer.current) {
+      clusterer.current = new MarkerClusterer({ map });
+    }
+  }, [map]);
+
+  useEffect(() => {
+    clusterer.current?.clearMarkers();
+    
+    const newMarkers = leads.reduce((acc, lead) => {
+        const marker = new google.maps.Marker({
+            position: lead.coordenadas,
+            // You can add a custom icon here based on score
+        });
+        marker.addListener('click', () => onMarkerClick(lead));
+        acc[lead.id] = marker;
+        return acc;
+    }, {} as {[key: string]: google.maps.Marker});
+
+    setMarkers(newMarkers);
+    clusterer.current?.addMarkers(Object.values(newMarkers));
+  }, [leads, onMarkerClick]);
+
+  return null; // Markers are managed directly by the Google Maps API
+};
+
 const RadarMap = ({leads}: {leads: Lead[]}) => {
   const [filter, setFilter] = useState('Todas');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -252,6 +286,9 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
   const handleMarkerClick = async (lead: Lead) => {
     setSelectedLead(lead);
     setDistanceInfo(null);
+    if (map) {
+      map.panTo(lead.coordenadas);
+    }
     if (userLocation?.coords) {
       setIsLoadingDistance(true);
       const result = await getDistanceMatrix(userLocation.coords, lead.coordenadas);
@@ -317,29 +354,7 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
               </AdvancedMarker>
             )}
 
-            {filteredLeads.map((lead) => (
-              <AdvancedMarker
-                key={lead.id}
-                position={lead.coordenadas}
-                onClick={() => handleMarkerClick(lead)}
-              >
-                <span className="relative flex h-4 w-4">
-                  {lead.score > 90 && (
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  )}
-                  <span
-                    className={cn(
-                      'relative inline-flex rounded-full h-4 w-4 border-2 border-background',
-                      lead.score > 90
-                        ? 'bg-emerald-500'
-                        : lead.score > 80
-                        ? 'bg-amber-500'
-                        : 'bg-zinc-500'
-                    )}
-                  ></span>
-                </span>
-              </AdvancedMarker>
-            ))}
+            <Markers leads={filteredLeads} onMarkerClick={handleMarkerClick} />
 
             {selectedLead && (
               <InfoWindow
@@ -661,7 +676,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
