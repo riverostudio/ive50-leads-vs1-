@@ -26,6 +26,7 @@ import {
   Home,
   User,
   Search,
+  Info
 } from 'lucide-react';
 import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button';
@@ -236,7 +237,14 @@ const RadarMap = () => {
   const handleCenterMap = () => {
     if (!map) return;
     map.panTo(userLocation?.coords || position);
+    map.setZoom(userLocation?.coords ? 12 : 9);
   }
+
+  const legendItems = [
+    { color: 'bg-emerald-500', label: 'Alto Potencial (90+)', score: 90 },
+    { color: 'bg-amber-500', label: 'Potencial Medio (80-89)', score: 80 },
+    { color: 'bg-zinc-500', label: 'Bajo Potencial (<80)', score: 0 },
+  ];
 
   return (
     <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-[600px]">
@@ -310,15 +318,41 @@ const RadarMap = () => {
               <InfoWindow
                 position={selectedLead.coordenadas}
                 onCloseClick={() => setSelectedLead(null)}
+                minWidth={250}
               >
-                <div className="p-1 min-w-48">
-                  <p className="font-bold">{selectedLead.empresa}</p>
-                  <p className="text-sm">
-                    Score: <span className="font-bold">{selectedLead.score}</span>
-                  </p>
+                <div className="p-2 space-y-2">
+                  <div className="flex justify-between items-start gap-2">
+                     <h4 className="font-bold text-base text-foreground pr-4">{selectedLead.empresa}</h4>
+                     <span className={cn(
+                       "font-bold text-lg",
+                       selectedLead.score >= 90 ? 'text-emerald-500' : 
+                       selectedLead.score >= 80 ? 'text-amber-500' : 'text-zinc-500'
+                     )}>
+                       {selectedLead.score}
+                     </span>
+                  </div>
 
                   <div className="border-t my-2"></div>
                   
+                  <ul className="space-y-1.5 text-xs">
+                     <li className="flex items-start gap-2">
+                       <span className="text-emerald-500 mt-0.5">✔</span>
+                       <span className="flex-1"><span className="font-semibold">Encaja:</span> {selectedLead.resumen.por_que_encaja}</span>
+                     </li>
+                      <li className="flex items-start gap-2">
+                       <span className="text-red-500 mt-0.5">!</span>
+                       <span className="flex-1"><span className="font-semibold">Riesgo:</span> {selectedLead.resumen.riesgos}</span>
+                     </li>
+                      <li className="flex items-start gap-2">
+                       <Info className="w-3 h-3 text-blue-500 mt-0.5 shrink-0" />
+                       <span className="flex-1">
+                          <span className="font-semibold">Cliente:</span> {selectedLead.logistica.tipo_cliente} ({selectedLead.logistica.volumen_estimado_tier} env/día)
+                       </span>
+                     </li>
+                  </ul>
+
+                   <div className="border-t my-2"></div>
+
                   {!userLocation && <p className='text-xs text-amber-600'>Define tu ubicación para calcular la ruta.</p>}
 
                   {isLoadingDistance && (
@@ -347,9 +381,9 @@ const RadarMap = () => {
 
                   <Link
                     href={`/dashboard/registros?id=${selectedLead.id}`}
-                    className="text-xs text-primary hover:underline mt-2 inline-block"
+                    className="text-xs text-primary hover:underline mt-2 inline-block font-semibold"
                   >
-                    Ver ficha completa
+                    Ver ficha completa <ArrowRight className="inline w-3 h-3"/>
                   </Link>
                 </div>
               </InfoWindow>
@@ -358,6 +392,17 @@ const RadarMap = () => {
         <Button size="icon" variant="secondary" onClick={handleCenterMap} className="absolute top-2 right-2 rounded-full shadow-lg">
             <Target className="w-5 h-5"/>
         </Button>
+        <div className="absolute bottom-2 left-2 bg-card/80 backdrop-blur-sm p-2 rounded-lg shadow-lg border border-border">
+          <h4 className="text-xs font-bold mb-2 px-1">Leyenda de Score</h4>
+          <div className="space-y-1.5">
+            {legendItems.map(item => (
+              <div key={item.label} className="flex items-center gap-2">
+                <span className={cn('w-3 h-3 rounded-full', item.color)}></span>
+                <span className="text-xs text-muted-foreground">{item.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
