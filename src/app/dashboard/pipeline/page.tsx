@@ -19,6 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -38,36 +40,77 @@ const stageColors: Record<string, { bg: string; text: string; border: string }> 
   zinc: { bg: "bg-zinc-500/10", text: "text-zinc-600", border: "border-zinc-500" },
 };
 
+const ContactPopover = ({ lead, trigger }: { lead: Lead; trigger: React.ReactNode }) => {
+    const contactName = lead.callPrep.contacto_sugerido || lead.empresa;
+    
+    return (
+        <Popover>
+            <PopoverTrigger asChild onClick={(e) => e.stopPropagation()}>
+                {trigger}
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-3 space-y-2 text-sm" side="top" align="center">
+                <p className="font-semibold text-foreground">Contactar con:</p>
+                <p className="text-primary font-bold text-base">{contactName}</p>
+                <div className="border-t pt-2 space-y-1">
+                    {lead.datosOriginales?.telefono && lead.datosOriginales.telefono.length > 5 && (
+                        <a href={`tel:${lead.datosOriginales.telefono}`} className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
+                            <Phone className="w-4 h-4" /> {lead.datosOriginales.telefono}
+                        </a>
+                    )}
+                    {lead.web && (
+                         <a href={lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
+                            <Globe className="w-4 h-4" /> {lead.web}
+                        </a>
+                    )}
+                    {lead.callPrep.linkedin_empresa && (
+                        <a href={lead.callPrep.linkedin_empresa} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
+                            <Linkedin className="w-4 h-4" /> Perfil de Empresa
+                        </a>
+                    )}
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+};
+
 const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => void }) => {
   const scoreColor = lead.score >= 90 ? 'text-emerald-500' : lead.score >= 80 ? 'text-amber-500' : 'text-muted-foreground';
 
   return (
-    <div 
-        onClick={() => onSelect(lead)}
-        className="bg-card border border-border rounded-xl p-4 cursor-pointer transition-all duration-200 group relative hover:shadow-lg hover:border-primary/50"
-    >
-      <div className="flex justify-between items-start">
-        <p className="font-bold text-foreground group-hover:text-primary transition-colors pr-10 truncate">{lead.empresa}</p>
-        <span className={`text-xl font-bold ${scoreColor}`}>{lead.score}</span>
-      </div>
-      
-      <p className="text-xs text-muted-foreground italic mt-1">"{lead.decision?.razon}"</p>
+    <div className="bg-card border border-border rounded-xl p-4 transition-all duration-200 group relative hover:shadow-lg hover:border-primary/50">
+      <div onClick={() => onSelect(lead)} className="cursor-pointer">
+        <div className="flex justify-between items-start">
+          <p className="font-bold text-foreground group-hover:text-primary transition-colors pr-10 truncate">{lead.empresa}</p>
+          <span className={`text-xl font-bold ${scoreColor}`}>{lead.score}</span>
+        </div>
+        
+        <p className="text-xs text-muted-foreground italic mt-1">"{lead.decision?.razon}"</p>
 
-      <div className="flex flex-wrap gap-1.5 mt-3">
-        <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-foreground font-medium">{lead.sector}</span>
-      </div>
+        <div className="flex flex-wrap gap-1.5 mt-3">
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-foreground font-medium">{lead.sector}</span>
+        </div>
 
-      <div className="border-t border-dashed border-border my-3"></div>
+        <div className="border-t border-dashed border-border my-3"></div>
 
-      <div>
-        <p className="text-xs font-semibold text-muted-foreground">Próxima acción:</p>
-        <p className="text-sm font-bold text-foreground">📞 Llamar Hoy 16:30</p>
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">Próxima acción:</p>
+          <p className="text-sm font-bold text-foreground">📞 Llamar Hoy 16:30</p>
+        </div>
       </div>
 
       <div className="flex items-center gap-1 mt-3 border-t border-border pt-3">
-        <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"><Phone className="w-4 h-4" /></Button>
+        <ContactPopover 
+            lead={lead} 
+            trigger={<Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"><Phone className="w-4 h-4" /></Button>}
+        />
         <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"><Mail className="w-4 h-4" /></Button>
-        <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"><Globe className="w-4 h-4" /></Button>
+        {lead.callPrep.linkedin_empresa && (
+          <a href={lead.callPrep.linkedin_empresa} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+            <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary">
+              <Linkedin className="w-4 h-4" />
+            </Button>
+          </a>
+        )}
       </div>
     </div>
   );
