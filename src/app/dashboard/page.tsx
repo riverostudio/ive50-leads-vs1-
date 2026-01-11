@@ -43,8 +43,7 @@ import type {Lead} from '@/lib/types';
 import {getDistanceMatrix, geocodeAddress} from './actions';
 import {useUserLocation} from '@/hooks/use-user-location';
 import {useToast} from '@/hooks/use-toast';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { LEADS } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const AnimatedCounter = ({to}: {to: number}) => {
@@ -520,9 +519,15 @@ const ScoreExplanationCard = () => (
 );
 
 export default function DashboardPage() {
-  const firestore = useFirestore();
-  const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
-  const { data: leads, isLoading } = useCollection<Lead>(leadsQuery);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simulate fetching data
+    setLeads(LEADS);
+    setIsLoading(false);
+  }, []);
+
 
   const kpis = useMemo(() => {
     if (!leads) return { total: 0, potenciales: 0, pendientes: 0 };
@@ -548,7 +553,7 @@ export default function DashboardPage() {
           value={kpis.total}
           icon={Database}
           color="azul"
-          change="+25"
+          change="+15"
           isLoading={isLoading}
         />
         <KpiCard
@@ -556,7 +561,7 @@ export default function DashboardPage() {
           value={kpis.potenciales}
           icon={Target}
           color="verde"
-          change="+8"
+          change="+3"
           isLoading={isLoading}
         />
         <KpiCard
@@ -564,7 +569,7 @@ export default function DashboardPage() {
           value={kpis.pendientes}
           icon={Phone}
           color="morado"
-          change="-2"
+          change="+1"
           isLoading={isLoading}
         />
       </div>
@@ -660,3 +665,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    

@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import type { Etapa, Lead } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -9,8 +9,8 @@ import { Phone, Mail, MessageSquare, Globe, MoveRight, ChevronRight, Loader2 } f
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { IcpChecklistItem, EvidenceItem } from '../registros/page'; // Re-using components
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { LEADS } from '@/lib/data';
+
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -77,7 +77,7 @@ const LeadDetailPanel = ({lead}: {lead: Lead | null}) => {
         <div className="h-full flex flex-col">
              <SheetHeader className="p-6 border-b bg-card/95 backdrop-blur-sm sticky top-0">
                 <SheetTitle className="text-2xl font-bold">{lead.empresa}</SheetTitle>
-                <a href={`https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                <a href={lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
                     {lead.web} <Globe className="w-3 h-3" />
                 </a>
             </SheetHeader>
@@ -133,12 +133,17 @@ const LeadDetailPanel = ({lead}: {lead: Lead | null}) => {
 
 
 export default function PipelinePage() {
-  const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Seguimiento", "Descartado"];
+  const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
-  const firestore = useFirestore();
-  const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
-  const { data: leads, isLoading } = useCollection<Lead>(leadsQuery);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simulate fetching data
+    setLeads(LEADS);
+    setIsLoading(false);
+  }, []);
   
   return (
     <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>

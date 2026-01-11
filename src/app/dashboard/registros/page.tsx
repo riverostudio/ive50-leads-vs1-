@@ -29,9 +29,8 @@ import { Input } from '@/components/ui/input';
 import { getDistanceMatrix } from './actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LEADS } from '@/lib/data';
 import {
     Dialog,
     DialogContent,
@@ -302,7 +301,7 @@ const LeadDetail = ({ lead }: { lead: Lead | null }) => {
               {lead.empresa}
             </h2>
             <a
-              href={`https://${lead.web}`}
+              href={lead.web.startsWith('http') ? lead.web : `https://${lead.web}`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-primary hover:underline flex items-center gap-1"
@@ -449,10 +448,16 @@ function RegistrosPage() {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const firestore = useFirestore();
-  const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
-  const { data: leads, isLoading } = useCollection<Lead>(leadsQuery);
+  useEffect(() => {
+    // Simulate fetching data
+    setLeads(LEADS);
+    setIsLoading(false);
+  }, []);
+
 
   useEffect(() => {
     const leadId = searchParams.get('id');
@@ -594,3 +599,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    

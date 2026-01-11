@@ -1,161 +1,822 @@
 
 import type { Lead, Etapa } from './types';
 
+function parseCurrency(value: string | null): number {
+    if (!value || typeof value !== 'string') return 0;
+    // Removes currency symbols, dots for thousands, and replaces comma with a dot for decimals.
+    const numberString = value.replace(/€/g, '').replace(/\./g, '').replace(/,/g, '.').trim();
+    return parseFloat(numberString) || 0;
+}
+
 export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
 
 export const LEADS: Lead[] = [
   {
-    id: "lead_1",
-    empresa: "Reyca S.A.",
-    web: "recambiosejesycajas.com",
-    sector: "Industrial (Recambios)",
-    zona: "Zona Sur",
-    direccion: "Pol. Ind. La Cantueña, Fuenlabrada",
-    coordenadas: { lat: 40.2911, lng: -3.8122 },
-    score: 96,
-    etapa: "Nuevo",
-    señales: ["Exportación", "Urgente", "Maquinaria"],
-    analisisIA: "Alta probabilidad de envíos urgentes internacionales. Distribuidor oficial detectado.", // This will be deprecated
-    decision: {
-      razon: "Fuerte señal de exportación B2B y recambios urgentes.",
-      confianza: "Alta"
+    "id": "lead_1",
+    "empresa": "ZZEN LABS SL.",
+    "web": "",
+    "sector": "Apparel and Consumer Goods",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28006",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B19975358",
+    "subIndustria": "5961 - Catalog and Mail-order Houses",
+    "facturacionAnual": 43046.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 45,
+    "etapa": "Nuevo",
+    "decision": {
+      "razon": "Facturación baja, microempresa con probable bajo volumen.",
+      "confianza": "Alta"
     },
-    resumen: {
-        que_hace: "Distribuidor de recambios para maquinaria industrial y vehículos pesados.",
-        por_que_encaja: "El sector de recambios implica envíos urgentes y de alto valor, a menudo internacionales para mantener operativas las máquinas de sus clientes. Su web menciona explícitamente 'exportación'.",
-        riesgos: "El peso medio del paquete podría ser alto. Hay que confirmar que entra en formato 'parcel' y no 'freight'."
+    "resumen": {
+      "que_hace": "Empresa de venta por catálogo y correo en el sector de bienes de consumo y ropa.",
+      "por_que_encaja": "El modelo de negocio implica envíos, pero la escala parece muy pequeña.",
+      "riesgos": "Volumen de envíos probablemente muy por debajo del objetivo de 50/día."
     },
-    icpFit: {
-      madrid_operativo: true,
-      internacional: true,
-      parcel_fit: 'unknown',
-      volumen_estimado: true,
-      exclusiones_detectadas: false,
-      gigante_obvio: false
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": 'unknown',
+      "parcel_fit": true,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
     },
-    evidencias: {
-      stack_ecommerce: "Web propia (no e-commerce transaccional)",
-      idiomas: ["ES"],
-      shipping_page: false,
-      returns_page: false,
-      tracking: false,
-      señales_almacen: true,
-      partner_3pl: false
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "Nacional",
+      "producto_probable": "Ropa y bienes de consumo"
     },
-    logistica: {
-      volumen_estimado_tier: "50-100",
-      tipo_cliente: "B2B",
-      destino_probable: "UE y Latam",
-      producto_probable: "Piezas y recambios de maquinaria",
-      red_flags: "Posible sobrepeso en algunos envíos."
+    "callPrep": {
+      "contacto_sugerido": "Gerente o Fundador",
+      "guion": "Hola, vemos que operan en el sector de venta por catálogo. Quería entender cómo gestionan su logística actual."
     },
-    callPrep: {
-      linkedin_empresa: "https://www.linkedin.com/company/reyca/",
-      contacto_sugerido: "Jefe de Logística o Director de Operaciones",
-      guion: "Hola, veo que sois un referente en recambios y mencionáis la exportación. Quería entender cómo gestionáis vuestros envíos urgentes internacionales para maquinaria, ya que es una de nuestras especialidades."
-    }
+    "datosOriginales": {
+      "cif": "B19975358",
+      "codigoPostal": "28006",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
   },
   {
-    id: "lead_2",
-    empresa: "Morrison Shoes",
-    web: "morrisonshoes.com",
-    sector: "Moda / Retail",
-    zona: "Corredor del Henares",
-    direccion: "Alcalá de Henares, Madrid",
-    coordenadas: { lat: 40.4816, lng: -3.3644 },
-    score: 92,
-    etapa: "Oportunidad",
-    señales: ["Shopify Plus", "Devoluciones UE", "Instagram Ads"],
-    analisisIA: "E-commerce en expansión. Tráfico web alto desde Alemania y Francia.",
-    decision: {
-      razon: "E-commerce D2C con alto volumen y operativa internacional clara.",
-      confianza: "Alta"
+    "id": "lead_2",
+    "empresa": "ZYXEL COMMUNICATIONS IBERIA SL.",
+    "web": "",
+    "sector": "High Tech",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28022",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B66112681",
+    "subIndustria": "5065 - Electronic Parts and Equipment, Nec",
+    "facturacionAnual": 9323532.00,
+    "rangoEmpleados": "B. 3 - 5",
+    "score": 88,
+    "etapa": "Investigando",
+    "decision": {
+      "razon": "Alta facturación en sector de electrónica, potencial para distribución B2B.",
+      "confianza": "Media"
     },
-    resumen: {
-        que_hace: "Marca de zapatillas y moda urbana con venta directa al consumidor (D2C).",
-        por_que_encaja: "Usa Shopify Plus, indicativo de alto volumen de pedidos. Tienen política de devoluciones para toda la UE y su web está en varios idiomas, confirmando su operativa internacional.",
-        riesgos: "El sector moda es muy competitivo en precios de envío."
+    "resumen": {
+      "que_hace": "Filial ibérica de Zyxel, proveedor de soluciones de redes y comunicaciones.",
+      "por_que_encaja": "La distribución de equipos electrónicos a nivel nacional/internacional puede generar un volumen de paquetería B2B considerable. Su facturación es muy elevada.",
+      "riesgos": "El modelo puede ser de grandes envíos a mayoristas (pallets) y no paquetería diaria."
     },
-    icpFit: {
-      madrid_operativo: true,
-      internacional: true,
-      parcel_fit: true,
-      volumen_estimado: true,
-      exclusiones_detectadas: false,
-      gigante_obvio: false
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": 'unknown',
+      "parcel_fit": 'unknown',
+      "volumen_estimado": 'unknown',
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
     },
-    evidencias: {
-      stack_ecommerce: "Shopify Plus",
-      idiomas: ["ES", "EN", "FR", "DE", "IT"],
-      shipping_page: true,
-      returns_page: true,
-      tracking: true,
-      señales_almacen: false,
-      partner_3pl: true
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2B",
+      "destino_probable": "Península",
+      "producto_probable": "Routers, switches, equipos de red"
     },
-    logistica: {
-      volumen_estimado_tier: "100-300",
-      tipo_cliente: "B2C",
-      destino_probable: "UE",
-      producto_probable: "Zapatillas, ropa, accesorios",
-      red_flags: ""
+    "callPrep": {
+      "contacto_sugerido": "Director de Logística o Canal de Distribución",
+      "guion": "Hola, con una facturación como la vuestra en Iberia, entiendo que la distribución de equipos Zyxel es un gran reto. ¿Cómo gestionan la paquetería para sus partners?"
     },
-    callPrep: {
-      linkedin_empresa: "https://www.linkedin.com/company/morrison-shoes/",
-      contacto_sugerido: "E-commerce Manager o Head of Operations",
-      guion: "Hola, soy de [tu empresa]. Vemos el gran crecimiento de Morrison y su expansión en Europa. Nos especializamos en optimizar la logística para marcas D2C como la vuestra. ¿Tenéis un momento para ver si podemos mejorar vuestros costes o tiempos de entrega internacionales?"
-    }
+    "datosOriginales": {
+      "cif": "B66112681",
+      "codigoPostal": "28022",
+      "telefono": "9.11792e+08",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2B",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "3. Medium"
+    },
+    "señales": [],
+    "analisisIA": ""
   },
   {
-    id: "lead_3",
-    empresa: "Laboratorios Heber",
-    web: "heberfarma.com",
-    zona: "Corredor del Henares",
-    direccion: "Alcalá de Henares, Madrid",
-    coordenadas: { lat: 40.485, lng: -3.37 },
-    score: 85,
-    etapa: "Investigando",
-    señales: ["B2B Internacional", "Producto Denso", "Ferias Internacionales"],
-    analisisIA: "Fabricante con red de distribución propia. Ideal para servicio Standard.",
-    decision: {
-      razon: "Fabricante B2B con distribución internacional, pero volumen diario por confirmar.",
-      confianza: "Media"
+    "id": "lead_3",
+    "empresa": "ZYXDENT CENTRO DIGITAL SL.",
+    "web": "",
+    "sector": "Healthcare",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28031",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B72717168",
+    "subIndustria": "3841 - Surgical and Medical Instruments",
+    "facturacionAnual": 65009.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 52,
+    "etapa": "Nuevo",
+    "decision": {
+      "razon": "Empresa de instrumental médico, pero muy pequeña y con facturación baja.",
+      "confianza": "Alta"
     },
-    resumen: {
-        que_hace: "Fabricante de productos de cosmética y farmacia que distribuye a profesionales y farmacias.",
-        por_que_encaja: "Asisten a ferias internacionales y su web menciona distribuidores en varios países. El producto es ideal para paquetería estándar.",
-        riesgos: "El modelo B2B puede implicar envíos más grandes y menos frecuentes (pallets) en lugar de 50+ paquetes diarios. Hay que confirmarlo."
+    "resumen": {
+      "que_hace": "Centro digital enfocado en instrumentos quirúrgicos y médicos.",
+      "por_que_encaja": "El sector salud a menudo requiere envíos urgentes y de alto valor.",
+      "riesgos": "El tamaño (microempresa) y baja facturación sugieren un volumen de envíos muy bajo."
     },
-    icpFit: {
-      madrid_operativo: true,
-      internacional: true,
-      parcel_fit: 'unknown',
-      volumen_estimado: 'unknown',
-      exclusiones_detectadas: false,
-      gigante_obvio: false
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": 'unknown',
+      "parcel_fit": true,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
     },
-    evidencias: {
-      stack_ecommerce: "No detectado",
-      idiomas: ["ES", "EN"],
-      shipping_page: false,
-      returns_page: false,
-      tracking: false,
-      señales_almacen: true,
-      partner_3pl: false
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2B",
+      "destino_probable": "Nacional",
+      "producto_probable": "Instrumental médico"
     },
-    logistica: {
-      volumen_estimado_tier: "unknown",
-      tipo_cliente: "B2B",
-      destino_probable: "UE y Latam",
-      producto_probable: "Cosmética, productos farmacéuticos",
-      red_flags: "Posible paletización."
+    "callPrep": {
+      "contacto_sugerido": "Gerente",
+      "guion": "Hola, quería saber cómo gestionan el envío de su instrumental médico a las clínicas con las que trabajan."
     },
-    callPrep: {
-      linkedin_empresa: "https://www.linkedin.com/company/heber-farma/",
-      contacto_sugerido: "Director de Exportación o Logística",
-      guion: "Hola, veo que tenéis una fuerte presencia internacional con distribuidores. Quería saber cómo gestionáis la logística para abastecer a esa red, especialmente en envíos que no llegan a ser un pallet completo."
-    }
+    "datosOriginales": {
+      "cif": "B72717168",
+      "codigoPostal": "28031",
+      "telefono": "9.1757e+08",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2B",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_4",
+    "empresa": "ZYTEC EUROPA S.L.",
+    "web": "http://www.zytec.es",
+    "sector": "Industrial Products",
+    "zona": "Otro",
+    "direccion": "LAS ROZAS DE MADRID, 28290",
+    "coordenadas": { "lat": 40.523, "lng": -3.874 },
+    "cif": "B85212405",
+    "subIndustria": "5084 - Industrial Machinery and Equipment",
+    "facturacionAnual": 3610678.00,
+    "rangoEmpleados": "C. 6 - 10",
+    "score": 94,
+    "etapa": "Oportunidad",
+    "decision": {
+      "razon": "Facturación sólida, sector industrial y actividad de 'Imports/Exports' explícita.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Empresa de maquinaria y equipamiento industrial.",
+      "por_que_encaja": "El campo 'Export/Import' confirma su actividad internacional. La facturación de >3M€ sugiere un volumen de operaciones considerable. El envío de maquinaria y repuestos encaja con la paquetería.",
+      "riesgos": "Algunos equipos podrían ser demasiado pesados o grandes (flete), hay que validarlo."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": true,
+      "parcel_fit": 'unknown',
+      "volumen_estimado": true,
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": true, "returns_page": false, "tracking": false, "señales_almacen": true, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "50-100",
+      "tipo_cliente": "B2B",
+      "destino_probable": "Internacional",
+      "producto_probable": "Maquinaria industrial, repuestos"
+    },
+    "callPrep": {
+      "contacto_sugerido": "Director de Operaciones o Export Manager",
+      "guion": "Hola, veo en vuestra web que sois expertos en maquinaria industrial y que tenéis actividad de exportación. Quería presentarme porque nos especializamos en optimizar la logística para este tipo de envíos."
+    },
+    "datosOriginales": {
+      "cif": "B85212405",
+      "codigoPostal": "28290",
+      "telefono": "9.1634e+08",
+      "exportImport": "Imports/Exports",
+      "b2bB2cPotencial": "B2B",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "2. Small"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_5",
+    "empresa": "ZYTE DATA SPAIN SL.",
+    "web": "",
+    "sector": "High Tech",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28001",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B88127915",
+    "subIndustria": "7379 - Computer Related Services, Nec",
+    "facturacionAnual": 106922.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 55,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Empresa de servicios informáticos. Probablemente no envía paquetes físicos.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Servicios relacionados con la informática y datos.",
+      "por_que_encaja": "No encaja. Es una empresa de servicios, no de productos físicos.",
+      "riesgos": "El modelo de negocio no implica logística de paquetería."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": 'unknown',
+      "parcel_fit": false,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "N/A",
+      "producto_probable": "N/A"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B88127915",
+      "codigoPostal": "28001",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2C",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_6",
+    "empresa": "ZYRONYS HEALTH SOLUTIONS SL.",
+    "web": "",
+    "sector": "High Tech",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28001",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B56735905",
+    "subIndustria": "7379 - Computer Related Services, Nec",
+    "facturacionAnual": 41289.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 48,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Servicios informáticos para el sector salud. No envía productos físicos.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Soluciones y servicios informáticos para el sector de la salud.",
+      "por_que_encaja": "No encaja. El modelo de negocio se basa en software o servicios, no en productos físicos.",
+      "riesgos": "Sin logística de paquetería."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": false,
+      "parcel_fit": false,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "N/A",
+      "producto_probable": "N/A"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B56735905",
+      "codigoPostal": "28001",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2C",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_7",
+    "empresa": "ZYRCULAR PLANT SLU",
+    "web": "",
+    "sector": "Other",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28001",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B88564448",
+    "subIndustria": "2099 - Food Preparations, Nec",
+    "facturacionAnual": 1672638.00,
+    "rangoEmpleados": "F. 51 - 100",
+    "score": 60,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Preparados alimenticios, lo cual es una exclusión (riesgo de cadena de frío/frescos).",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Produce y distribuye preparados alimenticios.",
+      "por_que_encaja": "Buen tamaño de empresa y facturación, con actividad de importación.",
+      "riesgos": "El producto ('Food Preparations') está en la lista de exclusiones por riesgo de requerir cadena de frío."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": true,
+      "parcel_fit": 'unknown',
+      "volumen_estimado": 'unknown',
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": true, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2B",
+      "destino_probable": "Internacional",
+      "producto_probable": "Alimentos preparados"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B88564448",
+      "codigoPostal": "28001",
+      "telefono": "1e+18",
+      "exportImport": "Imports",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_8",
+    "empresa": "ZYLARIS SOFTWARE SL.",
+    "web": "",
+    "sector": "High Tech",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28044",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B75957613",
+    "subIndustria": "7379 - Computer Related Services, Nec",
+    "facturacionAnual": 43046.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 46,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Empresa de software, sin envío de productos físicos.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Desarrollo de software y servicios informáticos.",
+      "por_que_encaja": "No encaja, es una empresa de servicios digitales.",
+      "riesgos": "Modelo de negocio no requiere paquetería."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": false,
+      "parcel_fit": false,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "N/A",
+      "producto_probable": "N/A"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B75957613",
+      "codigoPostal": "28044",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2C",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_9",
+    "empresa": "ZYL TECNOLOGIA, CONSULTORIA E INVERSIONES SL.",
+    "web": "No website disponible",
+    "sector": "High Tech",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28043",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B87632675",
+    "subIndustria": "7379 - Computer Related Services, Nec",
+    "facturacionAnual": 1066855.00,
+    "rangoEmpleados": "C. 6 - 10",
+    "score": 65,
+    "etapa": "Investigando",
+    "decision": {
+      "razon": "Consultoría tecnológica con buena facturación, pero el modelo de negocio es incierto.",
+      "confianza": "Baja"
+    },
+    "resumen": {
+      "que_hace": "Consultoría e inversiones en tecnología.",
+      "por_que_encaja": "La facturación de >1M€ es interesante.",
+      "riesgos": "Es muy probable que sea una empresa de servicios puros, sin logística de productos."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": false,
+      "parcel_fit": 'unknown',
+      "volumen_estimado": 'unknown',
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "N/A",
+      "producto_probable": "N/A"
+    },
+    "callPrep": {
+      "contacto_sugerido": "Gerente",
+      "guion": "Hola, quería entender un poco mejor el modelo de negocio de ZYL, ¿vuestra consultoría implica la distribución de algún tipo de hardware o producto?"
+    },
+    "datosOriginales": {
+      "cif": "B87632675",
+      "codigoPostal": "28043",
+      "telefono": "915360503",
+      "exportImport": "Data Not Available",
+      "upsCustomer": "NO"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_10",
+    "empresa": "ZYCRA CONSULTING SL",
+    "web": "",
+    "sector": "Professional Services",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28033",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B83573998",
+    "subIndustria": "8721 - Accounting, auditing, and bookkeeping",
+    "facturacionAnual": 83938.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 40,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Servicios profesionales (contabilidad). No envía productos.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Servicios de contabilidad, auditoría y teneduría de libros.",
+      "por_que_encaja": "No encaja. Es una empresa de servicios.",
+      "riesgos": "Modelo de negocio 100% digital o de servicios, sin paquetería."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": false,
+      "parcel_fit": false,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "N/A",
+      "producto_probable": "N/A"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B83573998",
+      "codigoPostal": "28033",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2C",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_11",
+    "empresa": "ZYC LITHIUM BATTERIES SL.",
+    "web": "",
+    "sector": "High Tech",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28027",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B10771137",
+    "subIndustria": "5065 - Electronic Parts and Equipment, Nec",
+    "facturacionAnual": 72717.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 62,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Venta de baterías de litio, que son consideradas mercancías peligrosas (DGR).",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Venta y distribución de baterías de litio.",
+      "por_que_encaja": "La venta de componentes electrónicos encaja con la paquetería.",
+      "riesgos": "Las baterías de litio son mercancías peligrosas (DGR) para el transporte aéreo, una exclusión clave."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": 'unknown',
+      "parcel_fit": true,
+      "volumen_estimado": 'unknown',
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2B",
+      "destino_probable": "Nacional",
+      "producto_probable": "Baterías de litio"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B10771137",
+      "codigoPostal": "28027",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2B",
+      "upsCustomer": "YES",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_12",
+    "empresa": "ZWIPIT SA",
+    "web": "",
+    "sector": "High Tech",
+    "zona": "Otro",
+    "direccion": "LAS ROZAS DE MADRID, 28232",
+    "coordenadas": { "lat": 40.523, "lng": -3.874 },
+    "cif": "A85734580",
+    "subIndustria": "5065 - Electronic Parts and Equipment, Nec",
+    "facturacionAnual": 1217480.00,
+    "rangoEmpleados": "D. 11 - 20",
+    "score": 91,
+    "etapa": "Contactado",
+    "decision": {
+      "razon": "Empresa de recompra de electrónica con facturación >1M€ y actividad de 'Imports/Exports'.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Recompra y venta de dispositivos electrónicos usados (móviles, tablets).",
+      "por_que_encaja": "El modelo de negocio implica una logística inversa y directa muy activa. La facturación y el tamaño son buenos, y la actividad de exportación está confirmada.",
+      "riesgos": "Márgenes ajustados en el sector de segunda mano."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": true,
+      "parcel_fit": true,
+      "volumen_estimado": true,
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": true, "returns_page": true, "tracking": true, "señales_almacen": true, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "100-300",
+      "tipo_cliente": "Mixto",
+      "destino_probable": "UE",
+      "producto_probable": "Electrónica de consumo"
+    },
+    "callPrep": {
+      "contacto_sugerido": "Director de Logística o Supply Chain",
+      "guion": "Hola, veo que Zwipit tiene un modelo de negocio muy interesante con la electrónica reacondicionada y que operan internacionalmente. ¿Cómo gestionan actualmente la logística, tanto de entrada como de salida, para ser competitivos?"
+    },
+    "datosOriginales": {
+      "cif": "A85734580",
+      "codigoPostal": "28232",
+      "telefono": "9.12777e+08",
+      "exportImport": "Imports/Exports",
+      "b2bB2cPotencial": "B2B",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_13",
+    "empresa": "ZWARK GLOBAL SL.",
+    "web": "",
+    "sector": "Apparel and Consumer Goods",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28014",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B09865064",
+    "subIndustria": "5021 - Furniture",
+    "facturacionAnual": 242460.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 68,
+    "etapa": "Investigando",
+    "decision": {
+      "razon": "Venta de muebles, lo que puede implicar envíos de gran tamaño.",
+      "confianza": "Media"
+    },
+    "resumen": {
+      "que_hace": "Comercio de muebles.",
+      "por_que_encaja": "El e-commerce de muebles está en auge.",
+      "riesgos": "Los muebles a menudo exceden las dimensiones y peso de la paquetería estándar, requiriendo servicios de 'freight' (flete)."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": 'unknown',
+      "parcel_fit": false,
+      "volumen_estimado": 'unknown',
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2B",
+      "destino_probable": "Nacional",
+      "producto_probable": "Muebles"
+    },
+    "callPrep": {
+      "contacto_sugerido": "Gerente",
+      "guion": "Hola, quería entender si vuestra línea de muebles se gestiona por paquetería o si trabajan principalmente con transporte de mercancías pesadas."
+    },
+    "datosOriginales": {
+      "cif": "B09865064",
+      "codigoPostal": "28014",
+      "telefono": "6.97415e+08",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2B",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_14",
+    "empresa": "ZV APAC SL.",
+    "web": "",
+    "sector": "Professional Services",
+    "zona": "Madrid Centro",
+    "direccion": "MADRID, 28015",
+    "coordenadas": { "lat": 40.416775, "lng": -3.70379 },
+    "cif": "B09725466",
+    "subIndustria": "8721 - Accounting, auditing, and bookkeeping",
+    "facturacionAnual": 36108.00,
+    "rangoEmpleados": "A. 1 - 2",
+    "score": 41,
+    "etapa": "Descartado",
+    "decision": {
+      "razon": "Servicios profesionales (contabilidad), sin envío de productos.",
+      "confianza": "Alta"
+    },
+    "resumen": {
+      "que_hace": "Empresa de servicios de contabilidad y auditoría.",
+      "por_que_encaja": "No encaja. Modelo de negocio de servicios.",
+      "riesgos": "Sin logística de productos físicos."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": false,
+      "parcel_fit": false,
+      "volumen_estimado": false,
+      "exclusiones_detectadas": true,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "unknown",
+      "tipo_cliente": "B2C",
+      "destino_probable": "N/A",
+      "producto_probable": "N/A"
+    },
+    "callPrep": {
+      "contacto_sugerido": "N/A",
+      "guion": "N/A"
+    },
+    "datosOriginales": {
+      "cif": "B09725466",
+      "codigoPostal": "28015",
+      "telefono": "1e+18",
+      "exportImport": "Data Not Available",
+      "b2bB2cPotencial": "B2C",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
+  },
+  {
+    "id": "lead_15",
+    "empresa": "ZUTTO SL.",
+    "web": "",
+    "sector": "Apparel and Consumer Goods",
+    "zona": "Otro",
+    "direccion": "LAS ROZAS DE MADRID, 28232",
+    "coordenadas": { "lat": 40.523, "lng": -3.874 },
+    "cif": "B87387957",
+    "subIndustria": "5719 - Miscellaneous Homefurnishings",
+    "facturacionAnual": 418938.00,
+    "rangoEmpleados": "B. 3 - 5",
+    "score": 82,
+    "etapa": "Nuevo",
+    "decision": {
+      "razon": "Artículos para el hogar con actividad de 'Imports/Exports' y facturación decente.",
+      "confianza": "Media"
+    },
+    "resumen": {
+      "que_hace": "Venta de artículos variados para el hogar.",
+      "por_que_encaja": "El campo 'Export/Import' es una señal positiva. La facturación es saludable para una empresa pequeña, lo que podría indicar un buen volumen de e-commerce.",
+      "riesgos": "La categoría 'miscellaneous' es muy amplia, hay que investigar qué tipo de productos venden para asegurar que son aptos para paquetería."
+    },
+    "icpFit": {
+      "madrid_operativo": true,
+      "internacional": true,
+      "parcel_fit": 'unknown',
+      "volumen_estimado": 'unknown',
+      "exclusiones_detectadas": false,
+      "gigante_obvio": false
+    },
+    "evidencias": { "shipping_page": false, "returns_page": false, "tracking": false, "señales_almacen": false, "partner_3pl": false },
+    "logistica": {
+      "volumen_estimado_tier": "50-100",
+      "tipo_cliente": "B2C",
+      "destino_probable": "Internacional",
+      "producto_probable": "Artículos para el hogar"
+    },
+    "callPrep": {
+      "contacto_sugerido": "E-commerce Manager o Gerente",
+      "guion": "Hola, vemos que en Zutto tienen actividad de importación/exportación. Nos gustaría saber cómo gestionan la logística para vuestra gama de productos del hogar."
+    },
+    "datosOriginales": {
+      "cif": "B87387957",
+      "codigoPostal": "28232",
+      "telefono": "1e+18",
+      "exportImport": "Imports/Exports",
+      "b2bB2cPotencial": "B2C",
+      "upsCustomer": "NO",
+      "enterpriseCategory": "1. Micro"
+    },
+    "señales": [],
+    "analisisIA": ""
   }
-];
+]
 
     
