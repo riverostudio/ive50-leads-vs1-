@@ -48,6 +48,7 @@ import {useToast} from '@/hooks/use-toast';
 import { LEADS } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
+import { isToday, isPast, parseISO } from 'date-fns';
 
 const AnimatedCounter = ({to}: {to: number}) => {
   const [count, setCount] = useState(0);
@@ -236,6 +237,7 @@ const Markers = ({ leads, onMarkerClick }: { leads: Lead[], onMarkerClick: (lead
     clusterer.current?.clearMarkers();
     
     const newMarkers = leads.reduce((acc, lead) => {
+        if (!lead.coordenadas) return acc;
         const marker = new google.maps.Marker({
             position: lead.coordenadas,
             // You can add a custom icon here based on score
@@ -264,11 +266,18 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
   
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
     switch (filter) {
       case 'Potenciales':
         return leads.filter(lead => lead.score >= 80);
-      case 'Nuevas':
-        return leads.filter(lead => lead.etapa === 'Nuevo');
+      case 'Para Hoy':
+        return leads.filter(lead => {
+          if (!lead.proximaAccion?.fecha) return false;
+          const actionDate = parseISO(lead.proximaAccion.fecha);
+          return isToday(actionDate) || isPast(actionDate);
+        });
       case 'Todas':
       default:
         return leads;
@@ -286,10 +295,10 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
   const handleMarkerClick = async (lead: Lead) => {
     setSelectedLead(lead);
     setDistanceInfo(null);
-    if (map) {
+    if (map && lead.coordenadas) {
       map.panTo(lead.coordenadas);
     }
-    if (userLocation?.coords) {
+    if (userLocation?.coords && lead.coordenadas) {
       setIsLoadingDistance(true);
       const result = await getDistanceMatrix(userLocation.coords, lead.coordenadas);
       if (result.data) {
@@ -316,7 +325,7 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
       <div className="flex justify-between items-center mb-4">
         <h3 className="font-semibold text-lg">Radar Madrid</h3>
         <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
-          {['Todas', 'Potenciales', 'Nuevas'].map((f) => (
+          {['Todas', 'Potenciales', 'Para Hoy'].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -356,7 +365,7 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
 
             <Markers leads={filteredLeads} onMarkerClick={handleMarkerClick} />
 
-            {selectedLead && (
+            {selectedLead && selectedLead.coordenadas && (
               <InfoWindow
                 position={selectedLead.coordenadas}
                 onCloseClick={() => setSelectedLead(null)}
