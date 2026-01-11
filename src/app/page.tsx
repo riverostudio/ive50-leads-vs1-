@@ -1,5 +1,13 @@
+
+'use client';
+
 import { AnimatedLoginForm } from "@/components/auth/animated-login-form";
+import { FirebaseClientProvider } from "@/firebase/client-provider";
 
 export default function LoginPage() {
-  return <AnimatedLoginForm />;
+  return (
+    <FirebaseClientProvider>
+      <AnimatedLoginForm />
+    </FirebaseClientProvider>
+  );
 }

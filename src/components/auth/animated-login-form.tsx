@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, Mail, Sparkles, Zap } from "lucide-react";
+import { useAuth, initiateAnonymousSignIn } from "@/firebase";
 
 interface PupilProps {
   size?: number;
@@ -192,6 +193,7 @@ export function AnimatedLoginForm() {
   const yellowRef = useRef<HTMLDivElement>(null);
   const orangeRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const auth = useAuth();
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -300,10 +302,15 @@ export function AnimatedLoginForm() {
     setError("");
     setIsLoading(true);
 
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    // For the demo, allow login with any credentials, or specific ones
-    router.push('/dashboard');
-    setIsLoading(false);
+    try {
+      initiateAnonymousSignIn(auth);
+      // The onAuthStateChanged listener in FirebaseProvider will handle the redirect
+      // after the sign-in is complete. We can optimistically navigate.
+      router.push('/dashboard');
+    } catch (err: any) {
+      setError(err.message);
+      setIsLoading(false);
+    }
   };
 
   return (
