@@ -1,9 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { LEADS } from '@/lib/data';
 import type { Lead } from '@/lib/types';
 import {
   Check,
@@ -34,6 +34,9 @@ import { Input } from '@/components/ui/input';
 import { getDistanceMatrix } from './actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 export const IcpChecklistItem = ({
@@ -366,24 +369,32 @@ function RegistrosPage() {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
+  const firestore = useFirestore();
+  const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
+  const { data: leads, isLoading } = useCollection<Lead>(leadsQuery);
+
   useEffect(() => {
     const leadId = searchParams.get('id');
     if (leadId) {
       setSelectedLeadId(leadId);
+    } else if (leads && leads.length > 0) {
+      setSelectedLeadId(leads[0].id);
     }
-  }, [searchParams]);
+  }, [searchParams, leads]);
 
   const filteredLeads = useMemo(() => {
-    return LEADS.filter(
+    if (!leads) return [];
+    return leads.filter(
       (lead) =>
         lead.empresa.toLowerCase().includes(searchTerm.toLowerCase()) ||
         lead.sector.toLowerCase().includes(searchTerm.toLowerCase())
     );
-  }, [searchTerm]);
+  }, [searchTerm, leads]);
 
   const selectedLead = useMemo(() => {
-    return LEADS.find((lead) => lead.id === selectedLeadId) || null;
-  }, [selectedLeadId]);
+    if (!leads) return null;
+    return leads.find((lead) => lead.id === selectedLeadId) || null;
+  }, [selectedLeadId, leads]);
 
   return (
     <div className="flex h-[calc(100vh-140px)] animate-in fade-in duration-500">
@@ -397,6 +408,11 @@ function RegistrosPage() {
           />
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">
+          {isLoading && (
+            <div className='p-4 space-y-3'>
+              {Array.from({length: 10}).map((_, i) => <Skeleton key={i} className='h-16 w-full rounded-lg' />)}
+            </div>
+          )}
           {filteredLeads.map((lead) => {
             const scoreColor =
               lead.score >= 90
@@ -444,7 +460,16 @@ function RegistrosPage() {
 
       {/* Right Panel: Detail */}
       <div className="flex-1">
-        <LeadDetail lead={selectedLead} />
+        {isLoading && !selectedLead ? (
+             <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                <div className="text-center">
+                    <Loader2 className="w-12 h-12 mx-auto mb-2 animate-spin" />
+                    <p>Cargando datos...</p>
+                </div>
+            </div>
+        ) : (
+            <LeadDetail lead={selectedLead} />
+        )}
       </div>
     </div>
   );

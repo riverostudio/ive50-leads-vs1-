@@ -3,7 +3,6 @@
 
 import React, {useState, useEffect, useMemo, useRef} from 'react';
 import Link from 'next/link';
-import {LEADS} from '@/lib/data';
 import {
   MapPin,
   Target,
@@ -44,6 +43,9 @@ import type {Lead} from '@/lib/types';
 import {getDistanceMatrix, geocodeAddress} from './actions';
 import {useUserLocation} from '@/hooks/use-user-location';
 import {useToast} from '@/hooks/use-toast';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const AnimatedCounter = ({to}: {to: number}) => {
   const [count, setCount] = useState(0);
@@ -78,18 +80,29 @@ const KpiCard = ({
   icon: Icon,
   color,
   change,
+  isLoading
 }: {
   title: string;
   value: number;
   icon: React.ElementType;
   color: string;
   change: string;
+  isLoading?: boolean;
 }) => {
   const colors: Record<string, string> = {
     verde: 'from-emerald-500 to-green-500',
     azul: 'from-blue-500 to-cyan-400',
     morado: 'from-purple-500 to-indigo-500',
   };
+
+  if (isLoading) {
+    return (
+        <div className="relative p-6 rounded-2xl bg-card border border-border shadow-lg shadow-black/5 overflow-hidden">
+            <Skeleton className="h-8 w-2/3 mb-2" />
+            <Skeleton className="h-10 w-1/3" />
+        </div>
+    )
+  }
 
   return (
     <div
@@ -204,7 +217,7 @@ const UserLocationBar = () => {
   );
 };
 
-const RadarMap = () => {
+const RadarMap = ({leads}: {leads: Lead[]}) => {
   const [filter, setFilter] = useState('Todas');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [distanceInfo, setDistanceInfo] = useState<DistanceInfo | null>(null);
@@ -215,16 +228,17 @@ const RadarMap = () => {
   const position = {lat: 40.416775, lng: -3.70379};
   
   const filteredLeads = useMemo(() => {
+    if (!leads) return [];
     switch (filter) {
       case 'Potenciales':
-        return LEADS.filter(lead => lead.score >= 80);
+        return leads.filter(lead => lead.score >= 80);
       case 'Nuevas':
-        return LEADS.filter(lead => lead.etapa === 'Nuevo');
+        return leads.filter(lead => lead.etapa === 'Nuevo');
       case 'Todas':
       default:
-        return LEADS;
+        return leads;
     }
-  }, [filter]);
+  }, [filter, leads]);
 
   if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
     return (
@@ -281,7 +295,6 @@ const RadarMap = () => {
         </div>
       </div>
       <div className="flex-1 relative bg-secondary/50 rounded-lg overflow-hidden">
-        
           <Map
             defaultCenter={position}
             defaultZoom={9}
@@ -421,11 +434,16 @@ const RadarMap = () => {
   );
 };
 
-const RadarMapWrapper = () => (
-    <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY!}>
-        <RadarMap />
-    </APIProvider>
-)
+const RadarMapWrapper = ({leads}: {leads: Lead[]}) => {
+    if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
+        return <div className='h-[600px] bg-card border rounded-2xl flex items-center justify-center text-muted-foreground'>Google Maps API Key not configured.</div>
+    }
+    return (
+        <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+            <RadarMap leads={leads}/>
+        </APIProvider>
+    )
+}
 
 const ScoreExplanationCard = () => (
   <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
@@ -502,17 +520,24 @@ const ScoreExplanationCard = () => (
 );
 
 export default function DashboardPage() {
-  const kpis = {
-    total: LEADS.length,
-    potenciales: LEADS.filter((l) => l.score >= 80).length,
-    pendientes: LEADS.filter(
-      (l) => l.score >= 80 && (l.etapa === 'Nuevo' || l.etapa === 'Investigando')
-    ).length,
-  };
+  const firestore = useFirestore();
+  const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
+  const { data: leads, isLoading } = useCollection<Lead>(leadsQuery);
+
+  const kpis = useMemo(() => {
+    if (!leads) return { total: 0, potenciales: 0, pendientes: 0 };
+    return {
+      total: leads.length,
+      potenciales: leads.filter((l) => l.score >= 80).length,
+      pendientes: leads.filter(
+        (l) => l.score >= 80 && (l.etapa === 'Nuevo' || l.etapa === 'Investigando')
+      ).length,
+    }
+  }, [leads]);
 
   const top5Leads = useMemo(
-    () => [...LEADS].sort((a, b) => b.score - a.score).slice(0, 5),
-    []
+    () => leads ? [...leads].sort((a, b) => b.score - a.score).slice(0, 5) : [],
+    [leads]
   );
 
   return (
@@ -524,6 +549,7 @@ export default function DashboardPage() {
           icon={Database}
           color="azul"
           change="+25"
+          isLoading={isLoading}
         />
         <KpiCard
           title="Potenciales (≥80)"
@@ -531,6 +557,7 @@ export default function DashboardPage() {
           icon={Target}
           color="verde"
           change="+8"
+          isLoading={isLoading}
         />
         <KpiCard
           title="Pendientes de Llamar"
@@ -538,16 +565,23 @@ export default function DashboardPage() {
           icon={Phone}
           color="morado"
           change="-2"
+          isLoading={isLoading}
         />
       </div>
 
        <div className="space-y-4">
           <UserLocationBar />
-          <RadarMapWrapper />
+          {isLoading && <Skeleton className='h-[600px] w-full rounded-2xl'/>}
+          {!isLoading && <RadarMapWrapper leads={leads || []} />}
        </div>
        
        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col">
           <h3 className="font-semibold text-lg mb-4">Enfoque de Hoy (Top 5)</h3>
+          {isLoading ? (
+             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                {Array.from({length: 5}).map((_, i) => <Skeleton key={i} className='h-40 rounded-xl'/>)}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {top5Leads.map((lead) => {
               const scoreColor =
@@ -617,6 +651,7 @@ export default function DashboardPage() {
               );
             })}
           </div>
+          )}
         </div>
 
       <div className="pt-2">
@@ -625,5 +660,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

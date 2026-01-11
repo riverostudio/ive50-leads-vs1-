@@ -1,15 +1,16 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { ETAPAS, LEADS } from '@/lib/data';
 import type { Etapa, Lead } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Phone, Mail, MessageSquare, Globe, MoveRight, ChevronRight } from 'lucide-react';
+import { Phone, Mail, MessageSquare, Globe, MoveRight, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { IcpChecklistItem, EvidenceItem } from '../registros/page'; // Re-using components
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -47,7 +48,9 @@ const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => vo
 
       <div className="flex flex-wrap gap-1.5 mt-3">
         <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-foreground font-medium">{lead.sector}</span>
-        <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-muted-foreground">{lead.señales[0]}</span>
+        {lead.señales && lead.señales[0] &&
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-muted-foreground">{lead.señales[0]}</span>
+        }
       </div>
 
       <div className="border-t border-dashed border-border my-3"></div>
@@ -132,6 +135,10 @@ const LeadDetailPanel = ({lead}: {lead: Lead | null}) => {
 export default function PipelinePage() {
   const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Seguimiento", "Descartado"];
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+
+  const firestore = useFirestore();
+  const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
+  const { data: leads, isLoading } = useCollection<Lead>(leadsQuery);
   
   return (
     <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
@@ -144,8 +151,14 @@ export default function PipelinePage() {
             </div>
             <div className="flex-1 overflow-x-auto pb-4">
               <div className="flex gap-6 min-w-max px-2 h-full">
-                {pipelineStages.map((etapa) => {
-                  const stageLeads = LEADS.filter(l => {
+                {isLoading ? (
+                     <div className='w-full flex items-center justify-center gap-2 text-muted-foreground'>
+                        <Loader2 className="w-6 h-6 animate-spin" />
+                        <span>Cargando leads...</span>
+                    </div>
+                ) : (
+                pipelineStages.map((etapa) => {
+                  const stageLeads = (leads || []).filter(l => {
                       if (etapa === 'Seguimiento') return l.etapa === 'Reunión' || l.etapa === 'Oportunidad';
                       return l.etapa === etapa;
                   });
@@ -179,7 +192,7 @@ export default function PipelinePage() {
                       </div>
                     </div>
                   )
-                })}
+                }))}
               </div>
             </div>
         </div>
@@ -189,5 +202,3 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
-
-    
