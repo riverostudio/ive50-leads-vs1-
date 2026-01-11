@@ -77,6 +77,7 @@ export async function enrichAndSaveLead(input: {
             ...enrichedData,
             id: uuidv4(), // Generate a new unique ID
             etapa: 'Investigando', // Set initial stage
+            historial: [],
         };
 
         // Save to Firestore non-blockingly
@@ -92,3 +93,5 @@ export async function enrichAndSaveLead(input: {
         return { error: errorMessage };
     }
 }
+
+    

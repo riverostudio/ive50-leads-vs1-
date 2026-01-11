@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import type { Lead } from '@/lib/types';
+import type { Lead, Etapa } from '@/lib/types';
 import {
   Check,
   ChevronRight,
@@ -22,6 +22,7 @@ import {
   Database,
   PlusCircle,
   Sparkles,
+  MoreHorizontal
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,56 @@ import {
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { enrichAndSaveLead } from './actions';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ETAPAS } from '@/lib/data';
+
+
+const stageConfig: Record<Etapa, { title: string; color: string }> = {
+  "Nuevo": { title: "Nuevos Leads", color: "cyan" },
+  "Investigando": { title: "Calificando", color: "purple" },
+  "Contactado": { title: "Llamar Hoy", color: "amber" },
+  "Reunión": { title: "Seguimiento", color: "blue" },
+  "Oportunidad": { title: "Oportunidad", color: "emerald" },
+  "Descartado": { title: "Cerrado", color: "zinc" },
+};
+
+const stageColors: Record<string, { bg: string; text: string; border: string }> = {
+  cyan: { bg: "bg-cyan-500/10", text: "text-cyan-600", border: "border-cyan-500" },
+  purple: { bg: "bg-purple-500/10", text: "text-purple-600", border: "border-purple-500" },
+  amber: { bg: "bg-amber-500/10", text: "text-amber-600", border: "border-amber-500" },
+  blue: { bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500" },
+  emerald: { bg: "bg-emerald-500/10", text: "text-emerald-600", border: "border-emerald-500" },
+  zinc: { bg: "bg-zinc-500/10", text: "text-zinc-600", border: "border-zinc-500" },
+};
+
+const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode }) => {
+    const config = stageConfig[lead.etapa] || stageConfig['Descartado'];
+    const colors = stageColors[config.color];
+
+    const handleSelectStage = (etapa: Etapa) => {
+        onUpdateLead({ ...lead, etapa });
+    };
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                {children ? children : (
+                    <Button variant="outline" size="sm" className={cn("text-xs font-semibold", colors.bg, colors.text, colors.border)}>
+                        {lead.etapa}
+                    </Button>
+                )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                {ETAPAS.map((etapa) => (
+                    <DropdownMenuItem key={etapa} onClick={() => handleSelectStage(etapa)}>
+                        {etapa}
+                        {lead.etapa === etapa && <Check className="w-4 h-4 ml-auto" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+};
 
 
 export const IcpChecklistItem = ({
@@ -203,7 +254,7 @@ export const EvidenceItem = ({
   );
 };
 
-const AddLeadForm = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }) => {
+const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean) => void, onAddLead: (newLead: Lead) => void }) => {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
@@ -237,12 +288,13 @@ const AddLeadForm = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }
             title: 'Error en el análisis',
             description: result.error,
         });
-      } else {
+      } else if (result.data) {
         toast({
             variant: 'default',
             title: "¡Lead enriquecido y guardado!",
             description: `${empresa} ha sido añadido a tus registros con un score de ${result.data?.score || 0}.`,
         });
+        onAddLead(result.data);
         onOpenChange(false);
       }
     });
@@ -276,7 +328,7 @@ const AddLeadForm = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }
   )
 }
 
-const LeadDetail = ({ lead }: { lead: Lead | null }) => {
+const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void }) => {
   if (!lead) {
     return (
       <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -324,6 +376,7 @@ const LeadDetail = ({ lead }: { lead: Lead | null }) => {
           </div>
         </div>
         <div className="flex items-center gap-2 mt-4 text-sm">
+           <StageSelector lead={lead} onUpdateLead={onUpdateLead} />
           <span className="px-2 py-1 bg-secondary rounded-md font-semibold">
             {lead.sector}
           </span>
@@ -337,7 +390,7 @@ const LeadDetail = ({ lead }: { lead: Lead | null }) => {
       <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
         {/* KPI Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard title="Etapa" value={lead.etapa} icon={GitBranch} />
+           <KpiCard title="Etapa" value={<StageSelector lead={lead} onUpdateLead={onUpdateLead} />} icon={GitBranch} />
           <KpiCard
             title="Tipo Cliente"
             value={lead.logistica.tipo_cliente}
@@ -451,6 +504,7 @@ function RegistrosPage() {
   
   const [leads, setLeads] = useState<Lead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     // Simulate fetching data
@@ -458,6 +512,21 @@ function RegistrosPage() {
     setIsLoading(false);
   }, []);
 
+  const handleUpdateLead = (updatedLead: Lead) => {
+    setLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
+    if (selectedLeadId === updatedLead.id) {
+        setSelectedLeadId(updatedLead.id); // Forces re-render of detail view
+    }
+    toast({
+      title: "Etapa actualizada",
+      description: `${updatedLead.empresa} se ha movido a ${updatedLead.etapa}.`
+    })
+  };
+
+  const handleAddLead = (newLead: Lead) => {
+    setLeads(prevLeads => [newLead, ...prevLeads]);
+    setSelectedLeadId(newLead.id);
+  }
 
   useEffect(() => {
     const leadId = searchParams.get('id');
@@ -469,16 +538,6 @@ function RegistrosPage() {
       setSelectedLeadId(sortedLeads[0].id);
     }
   }, [searchParams, leads, selectedLeadId]);
-  
-  useEffect(() => {
-    // If a new lead is added (leads array grows), select the newest one.
-    // This is a simple heuristic. A more robust way would be to check timestamps.
-    if (leads && leads.length > 0 && !selectedLeadId) {
-       const sortedLeads = [...leads].sort((a, b) => b.score - a.score);
-       setSelectedLeadId(sortedLeads[0].id);
-    }
-  }, [leads, selectedLeadId]);
-
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
@@ -520,7 +579,7 @@ function RegistrosPage() {
                         Introduce la web de la empresa. La IA se encargará de investigar, analizar y rellenar todos los datos.
                     </DialogDescription>
                 </DialogHeader>
-                <AddLeadForm onOpenChange={setIsFormOpen}/>
+                <AddLeadForm onOpenChange={setIsFormOpen} onAddLead={handleAddLead}/>
             </DialogContent>
           </Dialog>
         </div>
@@ -544,7 +603,7 @@ function RegistrosPage() {
                 key={lead.id}
                 onClick={() => setSelectedLeadId(lead.id)}
                 className={cn(
-                  'w-full text-left p-4 border-b border-border transition-colors',
+                  'w-full text-left p-4 border-b border-border transition-colors group relative',
                   isActive
                     ? `bg-${scoreColor}-500/10`
                     : 'hover:bg-secondary/50'
@@ -569,6 +628,13 @@ function RegistrosPage() {
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">{lead.sector}</p>
+                <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
+                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </StageSelector>
+                </div>
               </button>
             );
           })}
@@ -585,7 +651,7 @@ function RegistrosPage() {
                 </div>
             </div>
         ) : (
-            <LeadDetail lead={selectedLead} />
+            <LeadDetail lead={selectedLead} onUpdateLead={handleUpdateLead} />
         )}
       </div>
     </div>

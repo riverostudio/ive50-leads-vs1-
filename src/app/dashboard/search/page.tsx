@@ -2,9 +2,9 @@
 "use client";
 
 import React, { useState, useTransition, useEffect } from "react";
-import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles } from "lucide-react";
+import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles, MoreHorizontal } from "lucide-react";
 import { runAiSearch } from "./actions";
-import type { AiSearchForLeadsOutput } from "@/ai/flows/ai-search-for-leads";
+import type { AiSearchForLeadsOutput, Lead as AiLead } from "@/ai/flows/ai-search-for-leads";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -15,8 +15,10 @@ import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { collection } from "firebase/firestore";
 import { useFirestore } from "@/firebase";
 import { v4 as uuidv4 } from 'uuid';
-import type { Lead } from '@/lib/types';
-
+import type { Lead, Etapa } from '@/lib/types';
+import { useToast } from "@/hooks/use-toast";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ETAPAS } from "@/lib/data";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -51,7 +53,31 @@ const SourceItem = ({ icon: Icon, title, description }: { icon: React.ElementTyp
     </div>
 );
 
-const ResultCard = ({ lead, onSelect, onSave }: { lead: Lead, onSelect: (lead: Lead) => void, onSave: (lead: Lead) => void }) => {
+
+const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode }) => {
+    const handleSelectStage = (etapa: Etapa) => {
+        onUpdateLead({ ...lead, etapa });
+    };
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                {children}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                {ETAPAS.map((etapa) => (
+                    <DropdownMenuItem key={etapa} onClick={(e) => {e.stopPropagation(); handleSelectStage(etapa);}}>
+                        {etapa}
+                        {lead.etapa === etapa && <Check className="w-4 h-4 ml-auto" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+};
+
+
+const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onSelect: (lead: Lead) => void, onSave: (lead: Lead) => void, onUpdateStage: (lead: Lead) => void }) => {
     const [isSaved, setIsSaved] = useState(false);
     
     const handleSave = (e: React.MouseEvent) => {
@@ -64,7 +90,7 @@ const ResultCard = ({ lead, onSelect, onSave }: { lead: Lead, onSelect: (lead: L
     const scoreColor = lead.score && lead.score >= 90 ? 'text-emerald-500' : lead.score && lead.score >= 80 ? 'text-amber-500' : 'text-muted-foreground';
 
     return (
-        <div onClick={() => onSelect(lead)} className="bg-card border border-border rounded-2xl p-4 cursor-pointer transition-all duration-300 hover:shadow-xl hover:border-primary/50 hover:-translate-y-1">
+        <div onClick={() => onSelect(lead)} className="bg-card border border-border rounded-2xl p-4 cursor-pointer transition-all duration-300 hover:shadow-xl hover:border-primary/50 hover:-translate-y-1 group relative">
             <div className="flex justify-between items-start gap-4">
                 <div className="flex-1">
                     <h4 className="font-bold text-lg text-foreground">{lead.empresa}</h4>
@@ -91,6 +117,13 @@ const ResultCard = ({ lead, onSelect, onSave }: { lead: Lead, onSelect: (lead: L
                     <X className="w-4 h-4" />
                 </Button>
             </div>
+             <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
+                <StageSelector lead={lead} onUpdateLead={onUpdateStage}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </StageSelector>
+            </div>
         </div>
     )
 }
@@ -103,6 +136,8 @@ export default function SearchPage() {
     const [searchResult, setSearchResult] = useState<AiSearchForLeadsOutput | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+    const { toast } = useToast();
+
 
     const [searchPresets, setSearchPresets] = useState<Record<string, string>>({ zone: 'Todos', sector: 'Todos' });
     const [icpFilters, setIcpFilters] = useState({
@@ -164,7 +199,7 @@ export default function SearchPage() {
                 setProgress(100);
                 if (result.data) {
                     setSearchResult(result.data);
-                    setLogs(prev => [...prev, `✅ LISTO: ${result.data?.leads.length || 0} oportunidades encontradas y guardadas.`]);
+                    setLogs(prev => [...prev, `✅ LISTO: ${result.data?.leads.length || 0} oportunidades encontradas.`]);
                 } else if (result.error) {
                     setError(`Error en el análisis: ${result.error}`);
                     setLogs(prev => [...prev, `⛔ ERROR: No se pudo completar el escaneo.`]);
@@ -181,21 +216,28 @@ export default function SearchPage() {
         setIcpFilters(prev => ({ ...prev, [id]: checked }));
     }
 
-    const handleSaveLead = (lead: Lead) => {
+    const handleSaveLead = (leadToSave: AiLead) => {
         const leadsCollection = collection(firestore, 'leads');
-        const newLead: Omit<Lead, 'id'> & { id?: string } = {
-            ...lead,
+        
+        const newLead: Lead = {
+            id: uuidv4(),
             etapa: 'Nuevo',
-            // Default values for fields not provided by AI search
-            direccion: lead.zona,
-            coordenadas: { lat: 40.416775, lng: -3.703790 }, // Default to Madrid center, can be geocoded later
+            empresa: leadToSave.empresa,
+            web: leadToSave.web,
+            zona: leadToSave.zona as any,
+            sector: leadToSave.sector,
+            score: leadToSave.score || 70,
+            analisisIA: leadToSave.analisisIA,
+            señales: leadToSave.señales,
+            direccion: leadToSave.zona,
+            coordenadas: { lat: 40.416775, lng: -3.703790 },
             decision: {
-                razon: lead.analisisIA,
+                razon: leadToSave.analisisIA,
                 confianza: 'Media'
             },
             resumen: {
                 que_hace: 'Análisis pendiente.',
-                por_que_encaja: lead.analisisIA,
+                por_que_encaja: leadToSave.analisisIA,
                 riesgos: 'Análisis pendiente.'
             },
             icpFit: {
@@ -206,7 +248,7 @@ export default function SearchPage() {
                 exclusiones_detectadas: false,
                 gigante_obvio: false,
             },
-            evidencias: {},
+            evidencias: { shipping_page: false, returns_page: false, tracking: false, señales_almacen: false, partner_3pl: false },
             logistica: {
                 volumen_estimado_tier: 'unknown',
                 tipo_cliente: 'B2C',
@@ -217,9 +259,28 @@ export default function SearchPage() {
                 contacto_sugerido: 'Análisis pendiente.',
                 guion: 'Análisis pendiente.'
             },
-            id: uuidv4()
+            historial: [],
         };
+
         addDocumentNonBlocking(leadsCollection, newLead);
+        toast({
+            title: "Lead Guardado",
+            description: `${newLead.empresa} ha sido añadido a tus registros.`
+        });
+    }
+
+    const handleUpdateStage = (updatedLead: Lead) => {
+        if (!searchResult) return;
+
+        setSearchResult({
+            ...searchResult,
+            leads: searchResult.leads.map(l => l.web === updatedLead.web ? updatedLead : l) as AiLead[]
+        });
+        
+        toast({
+            title: "Etapa guardada temporalmente",
+            description: "La etapa se asignará cuando guardes el lead."
+        });
     }
 
     return (
@@ -324,7 +385,7 @@ export default function SearchPage() {
                             {searchResult.leads.length > 0 ? (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {searchResult.leads.map((lead, index) => (
-                                        <ResultCard key={index} lead={lead as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} />
+                                        <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
                                     ))}
                                 </div>
                             ) : (
@@ -377,3 +438,5 @@ export default function SearchPage() {
         </div>
     );
 }
+
+    
