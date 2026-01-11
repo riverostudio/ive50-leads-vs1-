@@ -520,6 +520,12 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
     const [isEnriching, startEnrichTransition] = useTransition();
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
 
+  useEffect(() => {
+    // Reset enrichment done state when lead changes
+    setIsEnrichmentDone(false);
+  }, [lead?.id]);
+
+
   if (!lead) {
     return (
       <div className="w-full h-full flex items-center justify-center text-muted-foreground bg-secondary/20">
@@ -925,5 +931,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    
