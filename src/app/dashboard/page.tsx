@@ -4,11 +4,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { LEADS } from '@/lib/data';
-import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap, Gauge, Brain, GitBranch, Globe, ShoppingCart, Building, Package } from 'lucide-react';
+import { MapPin, Target, Phone, ArrowRight, Bot, Database, TrendingUp, ChevronRight, Zap, Gauge, Brain, GitBranch, Globe, ShoppingCart, Building, Package, Car, Clock, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { APIProvider, AdvancedMarker, InfoWindow, Map } from '@vis.gl/react-google-maps';
 import type { Lead } from '@/lib/types';
+import { getDistanceMatrix } from './actions';
 
 
 const AnimatedCounter = ({ to }: { to: number }) => {
@@ -71,14 +72,32 @@ const KpiCard = ({ title, value, icon: Icon, color, change }: { title: string, v
   )
 }
 
+type DistanceInfo = {
+    distance: string;
+    duration: string;
+}
+
 const RadarMap = () => {
     const [filter, setFilter] = useState("Todas");
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+    const [distanceInfo, setDistanceInfo] = useState<DistanceInfo | null>(null);
+    const [isLoadingDistance, setIsLoadingDistance] = useState(false);
 
     const position = { lat: 40.416775, lng: -3.703790 };
 
     if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
         return <div className="flex items-center justify-center h-full bg-secondary/50 rounded-lg text-muted-foreground">Google Maps API Key is missing.</div>
+    }
+    
+    const handleMarkerClick = async (lead: Lead) => {
+        setSelectedLead(lead);
+        setDistanceInfo(null);
+        setIsLoadingDistance(true);
+        const result = await getDistanceMatrix(lead.coordenadas);
+        if (result.data) {
+            setDistanceInfo(result.data);
+        }
+        setIsLoadingDistance(false);
     }
 
     return (
@@ -104,7 +123,7 @@ const RadarMap = () => {
                         className="w-full h-full rounded-lg"
                     >
                        {LEADS.map(lead => (
-                           <AdvancedMarker key={lead.id} position={lead.coordenadas} onClick={() => setSelectedLead(lead)}>
+                           <AdvancedMarker key={lead.id} position={lead.coordenadas} onClick={() => handleMarkerClick(lead)}>
                                <span className="relative flex h-4 w-4">
                                    {lead.score > 90 && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
                                    <span className={cn("relative inline-flex rounded-full h-4 w-4 border-2 border-background", 
@@ -116,10 +135,33 @@ const RadarMap = () => {
 
                        {selectedLead && (
                            <InfoWindow position={selectedLead.coordenadas} onCloseClick={() => setSelectedLead(null)}>
-                               <div className='p-1'>
+                               <div className='p-1 min-w-48'>
                                  <p className='font-bold'>{selectedLead.empresa}</p>
                                  <p className='text-sm'>Score: <span className='font-bold'>{selectedLead.score}</span></p>
-                                 <Link href={`/dashboard/registros?id=${selectedLead.id}`} className="text-xs text-primary hover:underline mt-1 inline-block">Ver ficha</Link>
+                                 
+                                 <div className="border-t my-2"></div>
+
+                                 {isLoadingDistance && (
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        <span>Calculando ruta...</span>
+                                    </div>
+                                 )}
+
+                                 {distanceInfo && (
+                                     <div className="text-xs space-y-1">
+                                         <div className="flex items-center gap-2">
+                                             <Car className="w-4 h-4 text-primary" />
+                                             <span className='font-semibold'>{distanceInfo.distance}</span>
+                                         </div>
+                                         <div className="flex items-center gap-2">
+                                             <Clock className="w-4 h-4 text-primary" />
+                                             <span className='font-semibold'>{distanceInfo.duration}</span>
+                                         </div>
+                                     </div>
+                                 )}
+                                 
+                                 <Link href={`/dashboard/registros?id=${selectedLead.id}`} className="text-xs text-primary hover:underline mt-2 inline-block">Ver ficha completa</Link>
                                </div>
                            </InfoWindow>
                        )}
@@ -279,3 +321,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
