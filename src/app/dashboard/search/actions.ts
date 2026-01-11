@@ -1,6 +1,7 @@
+
 'use server';
 
-import { aiSearchForLeads, type AiSearchForLeadsOutput } from '@/ai/flows/ai-search-for-leads';
+import { aiSearchForLeads, type AiSearchForLeadsOutput, type Lead as AiLead } from '@/ai/flows/ai-search-for-leads';
 import { initializeFirebase } from '@/firebase';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection } from 'firebase/firestore';
@@ -9,6 +10,11 @@ import { v4 as uuidv4 } from 'uuid';
 
 
 export async function runAiSearch(query: string): Promise<{ data?: AiSearchForLeadsOutput; error?: string }> {
+  // Temporarily disabled as requested. Return an empty array.
+  if (true) {
+    return { data: { leads: [] } };
+  }
+
   try {
     const result = await aiSearchForLeads({ query });
     
@@ -19,7 +25,7 @@ export async function runAiSearch(query: string): Promise<{ data?: AiSearchForLe
 
         result.leads.forEach(lead => {
             const newLead: Omit<Lead, 'id'> & { id?: string } = {
-                ...lead,
+                ...(lead as AiLead),
                 etapa: 'Nuevo',
                 // Default values for fields not provided by AI search
                 direccion: lead.zona,

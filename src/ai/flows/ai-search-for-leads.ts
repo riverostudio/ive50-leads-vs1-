@@ -17,7 +17,7 @@ const AiSearchForLeadsInputSchema = z.object({
 });
 export type AiSearchForLeadsInput = z.infer<typeof AiSearchForLeadsInputSchema>;
 
-export const LeadSchema = z.object({
+const LeadSchema = z.object({
   empresa: z.string().describe('Name of the company.'),
   web: z.string().describe('Company website.'),
   zona: z.string().describe('Inferred location within Community of Madrid.'),
@@ -26,6 +26,7 @@ export const LeadSchema = z.object({
   señales: z.array(z.string()).describe('List of detected signals/evidence (max 3-4).'),
   score: z.number().optional().describe('A score from 0-100 indicating the lead potential.'),
 });
+// Type export is allowed
 export type Lead = z.infer<typeof LeadSchema>;
 
 
