@@ -26,7 +26,9 @@ import {
   Home,
   User,
   Search,
-  Info
+  Info,
+  BarChart,
+  ShieldCheck
 } from 'lucide-react';
 import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button';
@@ -445,72 +447,66 @@ const RadarMapWrapper = ({leads}: {leads: Lead[]}) => {
 }
 
 const ScoreExplanationCard = () => (
-  <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
+  <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/10">
     <div className="flex items-start gap-4">
-      <div className="p-3 bg-emerald-500/10 rounded-lg">
-        <Gauge className="w-6 h-6 text-emerald-500" />
+      <div className="p-3 bg-primary/10 rounded-lg">
+        <Brain className="w-6 h-6 text-primary" />
       </div>
       <div>
         <h3 className="font-bold text-foreground text-lg">
-          Potenciador de Leads: ¿Cómo funciona el Score?
+          HIVE Score: ¿Cómo funciona la nueva inteligencia?
         </h3>
         <p className="text-sm text-muted-foreground mt-1">
-          El score de 0 a 100 es una probabilidad estimada de que la empresa envíe
-          +50 paquetes internacionales al día. La IA lo calcula analizando y
-          ponderando cientos de señales digitales:
+          El score combina inteligencia digital con datos financieros y de riesgo para una calificación 360°. Así se distribuye su importancia:
         </p>
       </div>
     </div>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mt-4 pl-14">
       <div className="flex items-start gap-3">
         <div className="p-2 bg-secondary rounded-md">
+          <BarChart className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h4 className="font-semibold text-foreground">
+            Salud Financiera (≈40%)
+          </h4>
+          <p className="text-xs text-muted-foreground">
+            Analizamos el EBITDA, beneficio neto y deuda. Un lead que factura mucho pero pierde dinero es arriesgado.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-start gap-3">
+        <div className="p-2 bg-secondary rounded-md">
+          <ShieldCheck className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h4 className="font-semibold text-foreground">
+            Indicadores de Riesgo (≈30%)
+          </h4>
+          <p className="text-xs text-muted-foreground">
+            El rating predictivo y el comportamiento de pagos (Paydex) nos alertan de empresas que no podrán pagar.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-start gap-3">
+        <div className="p-2 bg-secondary rounded-md">
           <Bot className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <h4 className="font-semibold text-foreground">
-            Señales de Volumen (≈40%)
-          </h4>
+          <h4 className="font-semibold text-foreground">Señales Digitales y Volumen (≈30%)</h4>
           <p className="text-xs text-muted-foreground">
-            Un Shopify Plus suma más que un WooCommerce. Ofertas de "Warehouse
-            Manager" son un indicador potente.
+            Tecnologías web, ofertas de empleo logístico y presencia internacional para confirmar el potencial.
           </p>
         </div>
       </div>
       <div className="flex items-start gap-3">
         <div className="p-2 bg-secondary rounded-md">
-          <Globe className="w-5 h-5 text-primary" />
+          <Gauge className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <h4 className="font-semibold text-foreground">
-            Señales de Internacionalización (≈30%)
-          </h4>
+          <h4 className="font-semibold text-foreground">Calidad de Datos</h4>
           <p className="text-xs text-muted-foreground">
-            Múltiples idiomas, políticas de envío a otros países, presencia en
-            ferias internacionales.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-secondary rounded-md">
-          <GitBranch className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-semibold text-foreground">Fit con Paquetería (≈20%)</h4>
-          <p className="text-xs text-muted-foreground">
-            La cosmética o moda encajan mejor que la maquinaria pesada. Un modelo
-            D2C tiene más frecuencia.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-secondary rounded-md">
-          <TrendingUp className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-semibold text-foreground">Calidad de Datos (≈10%)</h4>
-          <p className="text-xs text-muted-foreground">
-            Señales más recientes y consistentes tienen más peso para asegurar la
-            relevancia.
+            La IA pondera la consistencia y actualidad de todas las fuentes para asegurar la máxima fiabilidad.
           </p>
         </div>
       </div>
@@ -665,5 +661,7 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
