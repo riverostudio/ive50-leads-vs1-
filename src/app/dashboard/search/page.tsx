@@ -4,13 +4,19 @@
 import React, { useState, useTransition, useEffect } from "react";
 import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles } from "lucide-react";
 import { runAiSearch } from "./actions";
-import type { AiSearchForLeadsOutput, Lead } from "@/ai/flows/ai-search-for-leads";
+import type { AiSearchForLeadsOutput } from "@/ai/flows/ai-search-for-leads";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { SearchBar } from "@/components/ui/search-bar";
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { collection } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
+import { v4 as uuidv4 } from 'uuid';
+import type { Lead } from '@/lib/types';
+
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -50,8 +56,8 @@ const ResultCard = ({ lead, onSelect, onSave }: { lead: Lead, onSelect: (lead: L
     
     const handleSave = (e: React.MouseEvent) => {
         e.stopPropagation();
-        setIsSaved(true);
         onSave(lead);
+        setIsSaved(true);
         setTimeout(() => setIsSaved(false), 2000);
     }
 
@@ -108,6 +114,8 @@ export default function SearchPage() {
         noGiants: true,
     });
     
+    const firestore = useFirestore();
+
     useEffect(() => {
         let interval: NodeJS.Timeout;
         if (isPending) {
@@ -156,7 +164,7 @@ export default function SearchPage() {
                 setProgress(100);
                 if (result.data) {
                     setSearchResult(result.data);
-                    setLogs(prev => [...prev, `✅ LISTO: ${result.data?.leads.length || 0} oportunidades encontradas.`]);
+                    setLogs(prev => [...prev, `✅ LISTO: ${result.data?.leads.length || 0} oportunidades encontradas y guardadas.`]);
                 } else if (result.error) {
                     setError(`Error en el análisis: ${result.error}`);
                     setLogs(prev => [...prev, `⛔ ERROR: No se pudo completar el escaneo.`]);
@@ -171,6 +179,47 @@ export default function SearchPage() {
 
     const handleIcpFilterChange = (id: string, checked: boolean) => {
         setIcpFilters(prev => ({ ...prev, [id]: checked }));
+    }
+
+    const handleSaveLead = (lead: Lead) => {
+        const leadsCollection = collection(firestore, 'leads');
+        const newLead: Omit<Lead, 'id'> & { id?: string } = {
+            ...lead,
+            etapa: 'Nuevo',
+            // Default values for fields not provided by AI search
+            direccion: lead.zona,
+            coordenadas: { lat: 40.416775, lng: -3.703790 }, // Default to Madrid center, can be geocoded later
+            decision: {
+                razon: lead.analisisIA,
+                confianza: 'Media'
+            },
+            resumen: {
+                que_hace: 'Análisis pendiente.',
+                por_que_encaja: lead.analisisIA,
+                riesgos: 'Análisis pendiente.'
+            },
+            icpFit: {
+                madrid_operativo: 'unknown',
+                internacional: 'unknown',
+                parcel_fit: 'unknown',
+                volumen_estimado: 'unknown',
+                exclusiones_detectadas: false,
+                gigante_obvio: false,
+            },
+            evidencias: {},
+            logistica: {
+                volumen_estimado_tier: 'unknown',
+                tipo_cliente: 'B2C',
+                destino_probable: 'Análisis pendiente.',
+                producto_probable: 'Análisis pendiente.',
+            },
+            callPrep: {
+                contacto_sugerido: 'Análisis pendiente.',
+                guion: 'Análisis pendiente.'
+            },
+            id: uuidv4()
+        };
+        addDocumentNonBlocking(leadsCollection, newLead);
     }
 
     return (
@@ -275,7 +324,7 @@ export default function SearchPage() {
                             {searchResult.leads.length > 0 ? (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {searchResult.leads.map((lead, index) => (
-                                        <ResultCard key={index} lead={lead} onSelect={setSelectedLead} onSave={(l) => console.log("Saving lead:", l)} />
+                                        <ResultCard key={index} lead={lead as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} />
                                     ))}
                                 </div>
                             ) : (
@@ -317,7 +366,7 @@ export default function SearchPage() {
                                 </div>
                             </div>
                              <div className="p-6 border-t mt-auto bg-card flex gap-2">
-                                <Button className="flex-1" onClick={() => { console.log('Saving lead'); setSelectedLead(null); }}><PlusCircle className="w-4 h-4 mr-2" /> Guardar y Cerrar</Button>
+                                <Button className="flex-1" onClick={() => { if(selectedLead) handleSaveLead(selectedLead); setSelectedLead(null); }}><PlusCircle className="w-4 h-4 mr-2" /> Guardar y Cerrar</Button>
                                 <Button variant="outline" onClick={() => setSelectedLead(null)}>Cerrar</Button>
                              </div>
                        </div>
