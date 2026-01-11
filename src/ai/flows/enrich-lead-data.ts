@@ -71,6 +71,12 @@ const CallPrepSchema = z.object({
   guion: z.string().describe('A personalized, quick opening script for a sales call.'),
 });
 
+const FuenteSchema = z.object({
+    dato: z.string().describe('The specific data point being sourced (e.g., "Facturación Anual 2023" or "Rating Predictivo").'),
+    url: z.string().url().describe('The direct URL where the information was found.'),
+    nombre: z.string().describe('The name of the source (e.g., "Registro Mercantil", "Informe Axesor", "Web de la empresa").')
+});
+
 // This is the full output schema the AI must conform to.
 const EnrichLeadOutputSchema = z.object({
   empresa: z.string(),
@@ -86,6 +92,7 @@ const EnrichLeadOutputSchema = z.object({
   evidencias: EvidenciasSchema,
   logistica: LogisticaSchema,
   callPrep: CallPrepSchema,
+  fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
   // Deprecated fields, AI should provide empty/default values
   señales: z.array(z.string()).describe('Provide an empty array for this deprecated field.'),
   analisisIA: z.string().describe('Provide an empty string for this deprecated field.'),
@@ -102,8 +109,8 @@ const enrichLeadDataPrompt = ai.definePrompt({
   name: 'enrichLeadDataPrompt',
   input: { schema: EnrichLeadInputSchema },
   output: { schema: EnrichLeadOutputSchema },
-  prompt: `You are an AI assistant specialized in B2B prospecting for an international parcel logistics company in Madrid.
-  Your task is to take basic company information and conduct a thorough investigation to enrich it with detailed, structured data.
+  prompt: `You are an expert senior business analyst, not just a data scraper. Your primary goal is accuracy and verifiability for a B2B logistics company in Madrid.
+  Your task is to take basic company information, conduct a thorough investigation, and enrich it with detailed, structured, and SOURCED data.
 
   **INPUT:**
   - Company: {{{empresa}}}
@@ -111,23 +118,27 @@ const enrichLeadDataPrompt = ai.definePrompt({
   - Sector (optional): {{{sector}}}
   - Zone (optional): {{{zona}}}
 
+  **CORE PRINCIPLES:**
+  1.  **ACCURACY FIRST:** If a data point cannot be verified from a reliable source (official company filings, reputable business directories like Informa/Axesor, the company's official site), you MUST state it is an estimation or not found. Do not invent data.
+  2.  **SOURCE EVERYTHING:** For every key financial, risk, or logistical data point you find, you MUST provide the source in the 'fuentes' array. This includes Annual Revenue, Credit Ratings, etc.
+  3.  **PRIORITIZE SOURCES:** Prefer primary sources (company website, official registries) and high-reputation financial data providers. Secondary sources like news articles can be used for context but should be noted as such.
+
   **CRITICAL REQUIREMENTS (Your primary filter):**
-  1.  **Location (Strict):** The company MUST have a physical operational headquarters, warehouse, or shipping center within the Community of Madrid, Spain. A commercial office is not enough. You must find and provide the full address.
-  2.  **Logistic Activity:** The core business must involve moving physical goods (B2B or B2C).
-  3.  **Minimum Volume (Critical Inference):** The company must ship at least 50 packages per day on a regular basis. You must detect signals that strongly correlate with this volume.
-  4.  **International Destination:** They must ship outside of Spain.
-  5.  **Parcel Format:** Shipments are primarily parcels (under 25kg), not systematic palletizing or freight (LTL/FTL).
-  6.  **Merchandise Exclusions:** EXCLUDE companies dealing with: dangerous goods, cold chain, fresh food, or heavy industrial cargo.
-  7.  **"Obvious Giants" Exclusion:** EXCLUDE massive, saturated players like Amazon, El Corte Inglés, Zara, etc.
+  1.  **Location (Strict):** Find the physical OPERATIONAL headquarters in the Community of Madrid. A commercial office is not enough. Provide the full address.
+  2.  **Logistic Activity:** Core business must involve moving physical goods (B2B or B2C).
+  3.  **Minimum Volume (Critical Inference):** Must ship >50 packages/day. Detect signals that strongly correlate with this volume.
+  4.  **International:** Must ship outside of Spain.
+  5.  **Exclusions:** Exclude dangerous goods, cold chain, fresh food, heavy industrial cargo, and obvious giants (Amazon, Zara, etc.).
 
   **TASK:**
-  Thoroughly research the company's website and the public web. Then, populate **ALL** fields in the JSON output schema with your findings. Be methodical.
-  - For the 'score', provide a number from 0-100 representing the probability that the lead meets all the critical requirements, especially the >50 international parcels/day rule.
-  - For 'coordenadas', geocode the physical address you find.
-  - For boolean fields in 'icpFit', use 'true', 'false', or 'unknown' if you cannot determine the answer.
-  - The 'guion' in 'callPrep' should be a concise, powerful opening line for a cold call that references a specific finding from your research.
+  Thoroughly research the company. Populate ALL fields in the JSON output schema.
+  - 'score': A 0-100 probability that the lead meets ALL critical requirements.
+  - 'coordenadas': Geocode the physical address.
+  - 'icpFit': Use 'true', 'false', or 'unknown'.
+  - 'fuentes': For each key metric, provide the source.
+  - 'guion': A concise, powerful opening line for a cold call that references a specific finding from your research.
 
-  Provide your complete analysis in the specified JSON format.`,
+  Provide your complete, SOURCED analysis in the specified JSON format.`,
 });
 
 const enrichLeadDataFlow = ai.defineFlow(
@@ -144,3 +155,4 @@ const enrichLeadDataFlow = ai.defineFlow(
     return output;
   }
 );
+

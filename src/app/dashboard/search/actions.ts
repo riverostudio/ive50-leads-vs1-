@@ -10,11 +10,6 @@ import { v4 as uuidv4 } from 'uuid';
 
 
 export async function runAiSearch(query: string): Promise<{ data?: AiSearchForLeadsOutput; error?: string }> {
-  // Temporarily disabled as requested. Return an empty array.
-  if (true) {
-    return { data: { leads: [] } };
-  }
-
   try {
     const result = await aiSearchForLeads({ query });
     
@@ -47,7 +42,7 @@ export async function runAiSearch(query: string): Promise<{ data?: AiSearchForLe
                     exclusiones_detectadas: false,
                     gigante_obvio: false,
                 },
-                evidencias: {},
+                evidencias: { shipping_page: false, returns_page: false, tracking: false, señales_almacen: false, partner_3pl: false },
                 logistica: {
                     volumen_estimado_tier: 'unknown',
                     tipo_cliente: 'B2C',
@@ -72,3 +67,4 @@ export async function runAiSearch(query: string): Promise<{ data?: AiSearchForLe
     return { error: errorMessage };
   }
 }
+

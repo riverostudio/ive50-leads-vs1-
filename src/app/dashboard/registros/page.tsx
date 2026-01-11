@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import type { Lead, Etapa } from '@/lib/types';
+import type { Lead, Etapa, Fuente } from '@/lib/types';
 import {
   Check,
   ChevronRight,
@@ -39,7 +39,8 @@ import {
   Phone,
   Mail,
   TrendingUp,
-  TrendingDown
+  TrendingDown,
+  Info
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,13 @@ import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LEADS } from '@/lib/data';
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
     Dialog,
     DialogContent,
     DialogDescription,
@@ -67,6 +75,8 @@ import { motion } from 'framer-motion';
 import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -441,18 +451,61 @@ const RiskGauge = ({ score }: { score: number | undefined }) => {
     );
 };
 
-const MetricItem = ({ label, value, isCurrency = false }: { label: string, value: number | string | undefined | null, isCurrency?: boolean }) => (
+const SourcePopover = ({ fuente }: { fuente: Fuente }) => (
+    <Popover>
+        <PopoverTrigger asChild>
+            <button className="ml-1 text-muted-foreground hover:text-primary transition-colors">
+                <Info className="w-3 h-3" />
+            </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-80 text-sm">
+            <div className="grid gap-4">
+                <div className="space-y-2">
+                    <h4 className="font-medium leading-none">Fuente del Dato</h4>
+                    <p className="text-xs text-muted-foreground">
+                        Información verificada por la IA.
+                    </p>
+                </div>
+                <div className="grid gap-2">
+                    <div className="grid grid-cols-3 items-center gap-4">
+                        <span className="col-span-1 font-semibold text-xs">Dato</span>
+                        <span className="col-span-2 text-xs">{fuente.dato}</span>
+                    </div>
+                    <div className="grid grid-cols-3 items-center gap-4">
+                        <span className="col-span-1 font-semibold text-xs">Fuente</span>
+                        <span className="col-span-2 text-xs">{fuente.nombre}</span>
+                    </div>
+                    <div className="grid grid-cols-3 items-center gap-4">
+                        <span className="col-span-1 font-semibold text-xs">URL</span>
+                        <a href={fuente.url} target="_blank" rel="noopener noreferrer" className="col-span-2 text-xs text-primary hover:underline truncate">
+                            {fuente.url}
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </PopoverContent>
+    </Popover>
+);
+
+
+const MetricItem = ({ label, value, fuente, isCurrency = false }: { label: string, value: number | string | undefined | null, fuente?: Fuente, isCurrency?: boolean }) => (
     <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-        <p className="text-muted-foreground">{label}</p>
+        <p className="text-muted-foreground flex items-center">
+            {label}
+            {fuente && <SourcePopover fuente={fuente} />}
+        </p>
         <div className="font-semibold text-foreground text-right">
             {typeof value === 'number' ? <AnimatedCounter to={value} isCurrency={isCurrency} /> : (value || <span className="text-muted-foreground/70">N/A</span>)}
         </div>
     </div>
 );
 
-const RiskMetricItem = ({ label, value, children }: { label: string, value?: React.ReactNode, children?: React.ReactNode }) => (
+const RiskMetricItem = ({ label, value, fuente, children }: { label: string, value?: React.ReactNode, fuente?: Fuente, children?: React.ReactNode }) => (
     <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-        <p className="text-muted-foreground">{label}</p>
+        <p className="text-muted-foreground flex items-center">
+            {label}
+            {fuente && <SourcePopover fuente={fuente} />}
+        </p>
         <div className="font-semibold text-foreground text-right">
             {children || value || <span className="text-muted-foreground/70">N/A</span>}
         </div>
@@ -463,6 +516,8 @@ const RiskMetricItem = ({ label, value, children }: { label: string, value?: Rea
 const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void }) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
+    const [isEnriching, startEnrichTransition] = useTransition();
+    const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
 
   if (!lead) {
     return (
@@ -505,8 +560,30 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
         });
     };
 
+    const handleEnrichLead = () => {
+        startEnrichTransition(async () => {
+            toast({
+                title: "Iniciando análisis...",
+                description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
+            });
+            const result = await enrichAndSaveLead({ empresa: lead.empresa, web: lead.web });
+            if (result.data) {
+                onUpdateLead(result.data);
+                setIsEnrichmentDone(true);
+            } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Error en el análisis',
+                    description: result.error,
+                });
+            }
+        });
+    };
+
     const fin = lead.metricasFinancieras;
     const risk = lead.metricasRiesgo;
+
+    const findSource = (dato: string) => lead.fuentes?.find(f => f.dato.toLowerCase() === dato.toLowerCase());
 
   return (
     <div className="h-full flex flex-col bg-secondary/30">
@@ -548,6 +625,10 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
           <span className="px-2 py-1 bg-secondary rounded-md font-semibold">
             {lead.zona}
           </span>
+          <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm" className="ml-auto">
+                {isEnriching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                Enriquecer con IA
+          </Button>
         </div>
       </div>
 
@@ -572,11 +653,11 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <InfoCard icon={BarChart} title="Salud Financiera">
-                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual || lead.facturacionAnual} isCurrency />
-                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} isCurrency />
-                <MetricItem label="Activo Total" value={fin?.activoTotal} isCurrency />
-                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} isCurrency />
-                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} isCurrency />
+                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual || lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency />
+                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} fuente={findSource('Resultado Ejercicio')} isCurrency />
+                <MetricItem label="Activo Total" value={fin?.activoTotal} fuente={findSource('Activo Total')} isCurrency />
+                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} fuente={findSource('Patrimonio Neto')} isCurrency />
+                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} fuente={findSource('Deuda Financiera')} isCurrency />
                 <div className="flex justify-between items-center text-sm py-1.5">
                     <p className="text-muted-foreground">Crec. Ventas</p>
                     <TrendIndicator value={fin?.crecimientoVentas} />
@@ -586,13 +667,13 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 <div className="mb-2">
                      <RiskGauge score={risk?.ratingPredictivo} />
                 </div>
-                <RiskMetricItem label="Límite Crédito Rec.">
+                <RiskMetricItem label="Límite Crédito Rec." fuente={findSource('Limite Credito Recomendado')}>
                     <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
                 </RiskMetricItem>
-                <RiskMetricItem label="Retraso Pago (Paydex)">
+                <RiskMetricItem label="Retraso Pago (Paydex)" fuente={findSource('Paydex')}>
                     <span>{risk?.paydex || 'N/A'} días</span>
                 </RiskMetricItem>
-                <RiskMetricItem label="Impagos Registrados">
+                <RiskMetricItem label="Impagos Registrados" fuente={findSource('Impagos Registrados')}>
                     {(risk?.impagosRegistrados?.existe === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
                 </RiskMetricItem>
             </InfoCard>
@@ -657,6 +738,20 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             </div>
         </InfoCard>
       </div>
+
+       <AlertDialog open={isEnrichmentDone} onOpenChange={setIsEnrichmentDone}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>¡Análisis Completado!</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        El perfil de <span className='font-bold text-foreground'>{lead.empresa}</span> ha sido enriquecido con éxito por la IA.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogAction onClick={() => setIsEnrichmentDone(false)}>Ver Lead Actualizado</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 };
@@ -682,10 +777,6 @@ function RegistrosPage() {
     if (selectedLeadId === updatedLead.id) {
         setSelectedLeadId(updatedLead.id); // Forces re-render of detail view
     }
-    toast({
-      title: "Etapa actualizada",
-      description: `${updatedLead.empresa} se ha movido a ${updatedLead.etapa}.`
-    })
   };
 
   const handleAddLead = (newLead: Lead) => {
@@ -797,7 +888,7 @@ function RegistrosPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">{lead.sector}</p>
                 <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                    <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
@@ -819,7 +910,7 @@ function RegistrosPage() {
                 </div>
             </div>
         ) : (
-            <LeadDetail lead={selectedLead} onUpdateLead={handleUpdateLead} />
+            <LeadDetail lead={selectedLead} onUpdateLead={onUpdateLead} />
         )}
       </div>
     </div>
@@ -833,3 +924,4 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+

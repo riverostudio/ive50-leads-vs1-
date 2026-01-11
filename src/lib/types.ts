@@ -26,6 +26,12 @@ export interface MetricasRiesgo {
   reclamacionesAdministrativas?: boolean;
 }
 
+export interface Fuente {
+    dato: string;
+    url: string;
+    nombre: string;
+}
+
 export interface Lead {
   id: string;
   // Identidad
@@ -122,6 +128,8 @@ export interface Lead {
     texto: string;
     fecha: string;
   };
+
+  fuentes?: Fuente[];
 
   // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
   /** @deprecated */
