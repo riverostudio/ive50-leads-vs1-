@@ -5,13 +5,14 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { LEADS } from '@/lib/data';
 import type { Lead, Confidence, Etapa } from '@/lib/types';
-import { Bot, Check, CheckCircle2, ChevronDown, Circle, Filter, Gauge, Info, Link as LinkIcon, MapPin, Microscope, Phone, Search, ShieldCheck, Target, ThumbsDown, ThumbsUp, X, Zap, Globe, ShoppingCart, Package, Users, AlertTriangle, MoveRight, CheckCircle } from 'lucide-react';
+import { Bot, Check, CheckCircle2, ChevronDown, Circle, Filter, Gauge, Info, Link as LinkIcon, MapPin, Microscope, Phone, Search, ShieldCheck, Target, ThumbsDown, ThumbsUp, X, Zap, Globe, ShoppingCart, Package, Users, AlertTriangle, MoveRight, CheckCircle, Car, Clock, Loader2, Route } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { getDistanceMatrix } from '../actions';
 
 
 // --- Re-usable Components (from previous version, may need adjustment) ---
@@ -77,16 +78,20 @@ const ConfidenceBadge = ({ confidence }: { confidence: Confidence }) => {
     return <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded-full", config[confidence])}>{confidence}</span>
 };
 
-const KpiCard = ({ icon: Icon, title, value, subValue }: { icon: React.ElementType, title: string, value: string, subValue?: string }) => (
+const KpiCard = ({ icon: Icon, title, value, subValue, children }: { icon: React.ElementType, title: string, value?: string, subValue?: string, children?: React.ReactNode }) => (
     <div className="bg-secondary/40 border border-border/80 rounded-xl p-4 flex flex-col justify-between h-full">
         <div className="flex items-center gap-2 text-muted-foreground">
             <Icon className="w-4 h-4" />
             <span className="text-xs font-medium">{title}</span>
         </div>
-        <div>
-            <p className="text-lg font-bold text-foreground truncate">{value}</p>
-            {subValue && <p className="text-xs text-muted-foreground">{subValue}</p>}
-        </div>
+        {children ? (
+             <div className="flex items-end h-full">{children}</div>
+        ) : (
+            <div>
+                <p className="text-lg font-bold text-foreground truncate">{value}</p>
+                {subValue && <p className="text-xs text-muted-foreground">{subValue}</p>}
+            </div>
+        )}
     </div>
 );
 
@@ -100,6 +105,10 @@ function RegistrosPageContent() {
   const [scoreFilter, setScoreFilter] = useState('all');
   const [zoneFilter, setZoneFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+
+  type DistanceInfo = { distance: string; duration: string };
+  const [distanceInfo, setDistanceInfo] = useState<DistanceInfo | null>(null);
+  const [isLoadingDistance, setIsLoadingDistance] = useState(false);
 
   const filteredAndSortedLeads = useMemo(() => {
     let leads = allLeads.filter(lead => 
@@ -115,22 +124,40 @@ function RegistrosPageContent() {
 
   useEffect(() => {
     const selectedId = searchParams.get('id');
-    if (selectedId) {
-      const leadFromUrl = allLeads.find(l => l.id === selectedId);
-      if (leadFromUrl) {
-        setSelectedLead(leadFromUrl);
-        return;
-      }
-    }
+    const currentLeadId = selectedLead?.id;
+
+    let leadToSelect: Lead | null = null;
     
-    if (filteredAndSortedLeads.length > 0) {
-      if (!selectedLead || !filteredAndSortedLeads.some(l => l.id === selectedLead.id)) {
-        setSelectedLead(filteredAndSortedLeads[0]);
+    if (selectedId) {
+      leadToSelect = allLeads.find(l => l.id === selectedId) || null;
+    } else if (filteredAndSortedLeads.length > 0) {
+      if (!currentLeadId || !filteredAndSortedLeads.some(l => l.id === currentLeadId)) {
+        leadToSelect = filteredAndSortedLeads[0];
+      } else {
+        leadToSelect = selectedLead;
       }
-    } else {
-      setSelectedLead(null);
     }
-  }, [searchParams, filteredAndSortedLeads, allLeads, selectedLead]);
+
+    setSelectedLead(leadToSelect);
+    
+  }, [searchParams, filteredAndSortedLeads, allLeads, selectedLead?.id]);
+
+
+  useEffect(() => {
+    if (selectedLead) {
+        const fetchDistance = async () => {
+            setIsLoadingDistance(true);
+            setDistanceInfo(null);
+            const result = await getDistanceMatrix(selectedLead.coordenadas);
+            if (result.data) {
+                setDistanceInfo(result.data);
+            }
+            setIsLoadingDistance(false);
+        };
+        fetchDistance();
+    }
+  }, [selectedLead]);
+
 
   const uniqueZones = useMemo(() => [...new Set(allLeads.map(l => l.zona))], [allLeads]);
   const uniqueStages = useMemo(() => [...new Set(allLeads.map(l => l.etapa))], [allLeads]);
@@ -343,7 +370,21 @@ function RegistrosPageContent() {
                     <KpiCard icon={Globe} title="Internacional" value={selectedLead.decision?.confianza || 'Media'} subValue={selectedLead.logistica.destino_probable} />
                     <KpiCard icon={Package} title="Volumen Estimado" value={selectedLead.logistica.volumen_estimado_tier} subValue="envíos/día" />
                     <KpiCard icon={ShoppingCart} title="Plataforma" value={selectedLead.evidencias.stack_ecommerce || 'N/A'} subValue={selectedLead.logistica.tipo_cliente} />
-                    <KpiCard icon={Target} title="ICP Fit" value="95%" subValue="6 de 6 criterios" />
+                    <KpiCard icon={Route} title="Ruta">
+                      {isLoadingDistance ? (
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Calculando...</span>
+                          </div>
+                      ) : distanceInfo ? (
+                          <div className='space-y-1'>
+                             <p className="text-lg font-bold text-foreground truncate">{distanceInfo.duration}</p>
+                             <p className="text-xs text-muted-foreground">{distanceInfo.distance}</p>
+                          </div>
+                      ) : (
+                          <div className="text-sm text-muted-foreground">-</div>
+                      )}
+                    </KpiCard>
                 </div>
                 
                 <Accordion type="multiple" defaultValue={['evidencias', 'contacto']} className="w-full space-y-4">
@@ -404,3 +445,5 @@ export default function RegistrosPage() {
     </Suspense>
   );
 }
+
+    
