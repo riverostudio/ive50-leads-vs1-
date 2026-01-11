@@ -38,11 +38,13 @@ const ResumenSchema = z.object({
   riesgos: z.string().describe('Potential risks or red flags (e.g., "might ship heavy freight, not parcels").'),
 });
 
+const BoolOrUnknown = z.union([z.boolean(), z.enum(['unknown'])]);
+
 const IcpFitSchema = z.object({
-  madrid_operativo: z.boolean().or(z.literal('unknown')).describe('Does the company have operational headquarters (warehouse, etc.) in Madrid?'),
-  internacional: z.boolean().or(z.literal('unknown')).describe('Does the company ship internationally?'),
-  parcel_fit: z.boolean().or(z.literal('unknown')).describe('Are their products suitable for parcel shipping (<25kg)?'),
-  volumen_estimado: z.boolean().or(z.literal('unknown')).describe('Is the estimated shipping volume over 50 parcels/day?'),
+  madrid_operativo: BoolOrUnknown.describe('Does the company have operational headquarters (warehouse, etc.) in Madrid?'),
+  internacional: BoolOrUnknown.describe('Does the company ship internationally?'),
+  parcel_fit: BoolOrUnknown.describe('Are their products suitable for parcel shipping (<25kg)?'),
+  volumen_estimado: BoolOrUnknown.describe('Is the estimated shipping volume over 50 parcels/day?'),
   exclusiones_detectadas: z.boolean().describe('Were any exclusion criteria met (e.g., dangerous goods, cold chain)?'),
   gigante_obvio: z.boolean().describe('Is this an obvious giant like Amazon, Zara, etc.?'),
 });
@@ -155,5 +157,3 @@ const enrichLeadDataFlow = ai.defineFlow(
     return output;
   }
 );
-
-
