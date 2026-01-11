@@ -157,6 +157,32 @@ const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpda
     )
 };
 
+const ContactPopover = ({ lead, icon: Icon, type, value }: { lead: Lead; icon: React.ElementType; type: string; value?: string | null }) => {
+    if (!value) return null;
+    
+    let href = value;
+    if (type === 'tel' && value) href = `tel:${value}`;
+    if (type === 'mailto' && value) href = `mailto:${value}`;
+    if ((type === 'web' || type === 'linkedin') && value && !value.startsWith('http')) href = `https://${value}`;
+
+    return (
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10">
+                    <Icon className="w-4 h-4" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="center" className="w-auto p-3">
+                <div className="text-center space-y-1">
+                    <p className="text-sm font-semibold">{lead.callPrep.contacto_sugerido || lead.empresa}</p>
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline font-mono">
+                        {value}
+                    </a>
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+};
 
 const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lead: Lead) => void, onUpdateLead: (lead: Lead) => void }) => {
   const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
@@ -172,28 +198,24 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, scale: 0.8 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-        onClick={() => onSelect(lead)} 
         className={cn(
             "bg-card border-l-4 rounded-lg p-4 transition-all duration-200 group relative shadow-md hover:shadow-lg hover:-translate-y-0.5",
             colors.border
         )}
     >
-        <div className="cursor-pointer">
+        <div className="cursor-pointer" onClick={() => onSelect(lead)}>
             <div className="flex justify-between items-start">
                 <p className="font-bold text-foreground group-hover:text-primary transition-colors pr-4 truncate flex-1">{lead.empresa}</p>
                 <div className="flex items-center gap-2">
                     <span className={cn('text-sm font-bold', `text-${scoreColor}-500`)}>{lead.score}</span>
-                    <div className='opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                        <MoreHorizontal className="w-4 h-4 text-muted-foreground cursor-pointer"/>
-                    </div>
                 </div>
             </div>
             
-            <p className="text-sm font-semibold text-muted-foreground mt-2">
-              <AnimatedCounter to={lead.facturacionAnual || 0} isCurrency />
+            <p className="text-xs text-muted-foreground italic mt-2 border-l-2 pl-2">
+                "{lead.decision.razon}"
             </p>
             
-            <div className="mt-3 space-y-2">
+            <div className="mt-4 space-y-2">
                 <NextActionEditor lead={lead} onUpdateLead={onUpdateLead}>
                     <div className={cn("p-1.5 -m-1.5 rounded-md hover:bg-secondary", isActionPast ? 'bg-red-500/10' : '')}>
                         {lead.proximaAccion?.texto ? (
@@ -210,25 +232,13 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
                         )}
                     </div>
                 </NextActionEditor>
-
-                <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
-                    <div className="flex items-center gap-1.5" title="Tipo Cliente">
-                        {lead.logistica.tipo_cliente === 'B2B' ? <Building className="w-3 h-3"/> : <Briefcase className="w-3 h-3"/>}
-                        <span>{lead.logistica.tipo_cliente}</span>
-                    </div>
-                    {lead.icpFit.internacional && (
-                        <div className="flex items-center gap-1.5" title="Internacional">
-                            <Globe className="w-3 h-3 text-sky-500" />
-                        </div>
-                    )}
-                    {lead.logistica.volumen_estimado_tier !== 'unknown' && (
-                        <div className="flex items-center gap-1.5" title="Volumen Estimado">
-                            <Package className="w-3 h-3" />
-                            <span>{lead.logistica.volumen_estimado_tier}</span>
-                        </div>
-                    )}
-                </div>
             </div>
+        </div>
+        <div className="border-t mt-3 pt-2 flex justify-end items-center gap-1" onClick={e => e.stopPropagation()}>
+            <ContactPopover lead={lead} icon={Phone} type="tel" value={lead.datosOriginales?.telefono} />
+            <ContactPopover lead={lead} icon={Mail} type="mailto" value={"contacto@placeholder.com"} />
+            <ContactPopover lead={lead} icon={Globe} type="web" value={lead.web} />
+            <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep.linkedin_empresa} />
         </div>
     </motion.div>
   );
@@ -536,8 +546,7 @@ export default function PipelinePage() {
                   const stageLeads = (leads || []).filter(l => l.etapa === etapa);
                   const config = stageConfig[etapa] || stageConfig['Descartado'];
                   const colors = stageColors[config.color];
-                  const totalValue = stageLeads.reduce((sum, lead) => sum + (lead.facturacionAnual || 0), 0);
-
+                  
                   return (
                     <div key={etapa} className="w-80 flex-shrink-0 flex flex-col">
                       <div className={cn("flex justify-between items-center mb-4 px-2 pb-2 border-b-2", colors.border)}>
@@ -548,8 +557,8 @@ export default function PipelinePage() {
                         <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${colors.bg} ${colors.text}`}>{stageLeads.length}</span>
                       </div>
                       <div className='px-2 mb-3'>
-                         <p className="text-lg font-bold text-foreground/90"><AnimatedCounter to={totalValue} isCurrency /></p>
-                         <p className="text-xs text-muted-foreground -mt-1">{stageLeads.length} leads en esta etapa</p>
+                         <p className="text-lg font-bold text-foreground/90">{stageLeads.length} leads</p>
+                         <p className="text-xs text-muted-foreground -mt-1">en esta etapa</p>
                       </div>
 
                        <div className="space-y-3 h-full overflow-y-auto custom-scrollbar pr-2 pb-10 bg-secondary/30 rounded-lg p-2">
@@ -580,5 +589,3 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
-
-      
