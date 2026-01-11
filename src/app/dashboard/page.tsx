@@ -232,7 +232,7 @@ const RadarMap = () => {
   };
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
+    <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-[600px]">
       <div className="flex justify-between items-center mb-4">
         <h3 className="font-semibold text-lg">Radar Madrid</h3>
         <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
@@ -265,9 +265,9 @@ const RadarMap = () => {
             {userLocation?.coords && (
               <AdvancedMarker position={userLocation.coords} title={'Tu ubicación'}>
                  <Pin
-                    background={'#4f46e5'}
-                    glyphColor={'#fff'}
-                    borderColor={'#fff'}
+                    background={'hsl(var(--primary))'}
+                    glyphColor={'hsl(var(--primary-foreground))'}
+                    borderColor={'hsl(var(--primary-foreground))'}
                   >
                     <User className="w-5 h-5" />
                   </Pin>
@@ -467,14 +467,14 @@ export default function DashboardPage() {
         />
       </div>
 
-       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
+       <div className="space-y-4">
           <UserLocationBar />
           <RadarMap />
-        </div>
-        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
+       </div>
+       
+       <div className="bg-card border border-border rounded-2xl p-6 flex flex-col">
           <h3 className="font-semibold text-lg mb-4">Enfoque de Hoy (Top 5)</h3>
-          <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {top5Leads.map((lead) => {
               const scoreColor =
                 lead.score >= 90
@@ -490,60 +490,53 @@ export default function DashboardPage() {
                 >
                   <div
                     className={cn(
-                      'p-4 rounded-xl border-l-4 transition-all duration-300',
+                      'p-4 h-full flex flex-col justify-between rounded-xl border-l-4 transition-all duration-300',
                       `border-${scoreColor}-500`,
                       `bg-${scoreColor}-500/5 hover:bg-${scoreColor}-500/10`,
                       `hover:shadow-lg hover:shadow-${scoreColor}-500/10`
                     )}
                   >
-                    <div className="flex justify-between items-start">
-                      <p className="font-bold text-base text-foreground">
-                        {lead.empresa}
+                    <div>
+                      <div className="flex justify-between items-start">
+                        <p className="font-bold text-base text-foreground">
+                          {lead.empresa}
+                        </p>
+                        <span
+                          className={cn(
+                            'font-bold text-lg',
+                            `text-${scoreColor}-500`
+                          )}
+                        >
+                          {lead.score}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1 italic">
+                        "{lead.decision?.razon}"
                       </p>
-                      <span
-                        className={cn(
-                          'font-bold text-lg',
-                          `text-${scoreColor}-500`
-                        )}
-                      >
-                        {lead.score}
-                      </span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1 italic">
-                      "{lead.decision?.razon}"
-                    </p>
-                    <div className="flex items-center gap-4 text-xs mt-3 text-muted-foreground">
-                      <div className="flex items-center gap-1.5" title="Zona">
-                        <MapPin className="w-3 h-3" />
-                        <span>{lead.zona}</span>
-                      </div>
-                      <div
-                        className="flex items-center gap-1.5"
-                        title="Internacional"
-                      >
-                        <Globe className="w-3 h-3 text-sky-500" />
-                        <span>{lead.icpFit.internacional ? 'Sí' : 'No'}</span>
-                      </div>
-                      <div
-                        className="flex items-center gap-1.5"
-                        title="Tipo Cliente"
-                      >
-                        {lead.logistica.tipo_cliente === 'B2B' ? (
-                          <Building className="w-3 h-3 text-purple-500" />
-                        ) : (
-                          <ShoppingCart className="w-3 h-3 text-emerald-500" />
-                        )}
-                        <span>{lead.logistica.tipo_cliente}</span>
-                      </div>
-                    </div>
-                    <div className="flex justify-end mt-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-auto px-2 py-1 text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        Ver Ficha <ChevronRight className="w-4 h-4 ml-1" />
-                      </Button>
+                    <div className="mt-3">
+                        <div className="flex items-center gap-4 text-xs mt-3 text-muted-foreground">
+                        <div className="flex items-center gap-1.5" title="Zona">
+                            <MapPin className="w-3 h-3" />
+                            <span>{lead.zona}</span>
+                        </div>
+                        <div
+                            className="flex items-center gap-1.5"
+                            title="Internacional"
+                        >
+                            <Globe className="w-3 h-3 text-sky-500" />
+                            <span>{lead.icpFit.internacional ? 'Sí' : 'No'}</span>
+                        </div>
+                        </div>
+                        <div className="flex justify-end mt-2">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-auto px-2 py-1 text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                            Ver Ficha <ChevronRight className="w-4 h-4 ml-1" />
+                        </Button>
+                        </div>
                     </div>
                   </div>
                 </Link>
@@ -551,7 +544,6 @@ export default function DashboardPage() {
             })}
           </div>
         </div>
-      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Link href="/dashboard/search" className="block group">
