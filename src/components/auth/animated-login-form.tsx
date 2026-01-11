@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, Mail, Sparkles, Zap, Loader2 } from "lucide-react";
-import { useAuth, initiateEmailSignIn } from "@/firebase";
+import { useAuth, initiateEmailSignIn, initiateEmailSignUp } from "@/firebase";
 
 interface PupilProps {
   size?: number;
@@ -176,6 +177,7 @@ const EyeBall = ({
 };
 
 export function AnimatedLoginForm() {
+  const [isLoginView, setIsLoginView] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -303,12 +305,36 @@ export function AnimatedLoginForm() {
     setIsLoading(true);
 
     try {
-      initiateEmailSignIn(auth, email, password);
-      // The onAuthStateChanged listener in FirebaseProvider will handle the redirect
-      // after the sign-in is complete. We can optimistically navigate.
+      if (isLoginView) {
+        initiateEmailSignIn(auth, email, password);
+      } else {
+        initiateEmailSignUp(auth, email, password);
+      }
       router.push('/dashboard');
     } catch (err: any) {
-      setError(err.message);
+      let friendlyMessage = "Ha ocurrido un error. Por favor, inténtalo de nuevo.";
+      if (err.code) {
+        switch (err.code) {
+            case 'auth/user-not-found':
+                friendlyMessage = 'No se ha encontrado ninguna cuenta con este email.';
+                break;
+            case 'auth/wrong-password':
+                friendlyMessage = 'La contraseña no es correcta. Inténtalo de nuevo.';
+                break;
+            case 'auth/email-already-in-use':
+                friendlyMessage = 'Este email ya está registrado. Intenta iniciar sesión.';
+                break;
+            case 'auth/weak-password':
+                friendlyMessage = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
+                break;
+            case 'auth/invalid-email':
+                friendlyMessage = 'El formato del email no es válido.';
+                break;
+            default:
+                friendlyMessage = err.message;
+        }
+      }
+      setError(friendlyMessage);
       setIsLoading(false);
     }
   };
@@ -590,7 +616,7 @@ export function AnimatedLoginForm() {
           {/* Header */}
           <div className="text-center mb-10">
             <h1 className="text-3xl font-bold tracking-tight mb-2">
-              ¡Bienvenido de nuevo!
+              {isLoginView ? '¡Bienvenido de nuevo!' : 'Crea tu cuenta'}
             </h1>
             <p className="text-muted-foreground text-sm">
               Accede al Sistema de Inteligencia Comercial
@@ -646,26 +672,28 @@ export function AnimatedLoginForm() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Checkbox id="remember" />
-                <Label
-                  htmlFor="remember"
-                  className="text-sm font-normal cursor-pointer"
+            {isLoginView && (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="remember" />
+                  <Label
+                    htmlFor="remember"
+                    className="text-sm font-normal cursor-pointer"
+                  >
+                    Recordar sesión
+                  </Label>
+                </div>
+                <a
+                  href="#"
+                  className="text-sm text-primary hover:underline font-medium"
                 >
-                  Recordar sesión
-                </Label>
+                  ¿Olvidaste tu contraseña?
+                </a>
               </div>
-              <a
-                href="#"
-                className="text-sm text-primary hover:underline font-medium"
-              >
-                ¿Olvidaste tu contraseña?
-              </a>
-            </div>
+            )}
 
             {error && (
-              <div className="p-3 text-sm text-red-400 bg-red-950/20 border border-red-900/30 rounded-lg">
+              <div className="p-3 text-sm text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg">
                 {error}
               </div>
             )}
@@ -677,20 +705,27 @@ export function AnimatedLoginForm() {
               disabled={isLoading}
             >
               {isLoading && <Loader2 className="animate-spin mr-2" />}
-              {isLoading ? "Accediendo..." : "Acceder"}
+              {isLoading ? (isLoginView ? 'Accediendo...' : 'Creando cuenta...') : (isLoginView ? 'Acceder' : 'Crear Cuenta')}
             </Button>
           </form>
 
-          {/* Social Login */}
-          <div className="mt-6">
-            <Button
-              variant="outline"
-              className="w-full h-12 bg-background border-border hover:bg-accent"
-              type="button"
-            >
-              <Mail className="mr-2 size-5" />
-              Acceder con Google
-            </Button>
+          {/* Social Login & Toggle */}
+          <div className="mt-6 text-center text-sm text-muted-foreground">
+            {isLoginView ? (
+                <>
+                    ¿No tienes cuenta?{' '}
+                    <button onClick={() => { setIsLoginView(false); setError(''); }} className="font-semibold text-primary hover:underline">
+                        Crear una
+                    </button>
+                </>
+            ) : (
+                <>
+                    ¿Ya tienes una cuenta?{' '}
+                    <button onClick={() => { setIsLoginView(true); setError(''); }} className="font-semibold text-primary hover:underline">
+                        Acceder
+                    </button>
+                </>
+            )}
           </div>
 
         </div>
@@ -698,4 +733,5 @@ export function AnimatedLoginForm() {
     </div>
   );
 }
+
     
