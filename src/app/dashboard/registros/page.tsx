@@ -1,604 +1,458 @@
 'use client';
 
-import React, {useState, useEffect, useMemo} from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
-import {LEADS} from '@/lib/data';
+import { useSearchParams } from 'next/navigation';
+import { LEADS } from '@/lib/data';
+import type { Lead } from '@/lib/types';
 import {
-  MapPin,
-  Target,
-  Phone,
-  ArrowRight,
-  Bot,
-  Database,
-  TrendingUp,
+  Check,
   ChevronRight,
-  Zap,
-  Gauge,
-  Brain,
-  GitBranch,
   Globe,
-  ShoppingCart,
-  Building,
+  Bot,
   Package,
+  Building,
   Car,
   Clock,
   Loader2,
-  Home,
-  User,
-  Search,
+  MapPin,
+  FileText,
+  Briefcase,
+  GitBranch,
 } from 'lucide-react';
-import {cn} from '@/lib/utils';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import {
-  APIProvider,
-  AdvancedMarker,
-  InfoWindow,
-  Map,
-  Pin,
-} from '@vis.gl/react-google-maps';
-import type {Lead} from '@/lib/types';
-import {getDistanceMatrix, geocodeAddress} from './actions';
-import {useUserLocation} from '@/hooks/use-user-location';
-import {useToast} from '@/hooks/use-toast';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { getDistanceMatrix } from './actions';
+import { useUserLocation } from '@/hooks/use-user-location';
+import { StyledCard } from '@/components/ui/styled-card';
 
-const AnimatedCounter = ({to}: {to: number}) => {
-  const [count, setCount] = useState(0);
 
-  useEffect(() => {
-    let startTimestamp: number | null = null;
-    const duration = 1500; // Increased duration for a smoother feel
-
-    const step = (timestamp: number) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      const newCount = Math.floor(progress * to);
-
-      setCount(newCount);
-
-      if (progress < 1) {
-        requestAnimationFrame(step);
-      } else {
-        setCount(to); // Ensure it ends on the exact number
-      }
-    };
-
-    requestAnimationFrame(step);
-  }, [to]);
-
-  return <span>{count}</span>;
-};
-
-const KpiCard = ({
-  title,
+export const IcpChecklistItem = ({
+  label,
   value,
-  icon: Icon,
-  color,
-  change,
 }: {
-  title: string;
-  value: number;
-  icon: React.ElementType;
-  color: string;
-  change: string;
+  label: string;
+  value: boolean | 'unknown';
 }) => {
-  const colors: Record<string, string> = {
-    verde: 'from-emerald-500 to-green-500',
-    azul: 'from-blue-500 to-cyan-400',
-    morado: 'from-purple-500 to-indigo-500',
+  const statusClasses = {
+    true: 'bg-emerald-500/10 text-emerald-600',
+    false: 'bg-red-500/10 text-red-600',
+    unknown: 'bg-amber-500/10 text-amber-600',
+  };
+  const statusText = {
+    true: 'Sí',
+    false: 'No',
+    unknown: '?',
   };
 
   return (
     <div
       className={cn(
-        'relative p-6 rounded-2xl bg-card border border-border shadow-lg shadow-black/5 overflow-hidden',
-        color
+        'flex items-center justify-between p-2 rounded-lg text-sm',
+        statusClasses[value.toString()]
       )}
     >
-      <div className="absolute top-0 right-0 h-24 w-24 bg-white/10 rounded-bl-full"></div>
-      <div className="relative z-10">
-        <div className="flex justify-between items-start">
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="text-4xl font-bold text-foreground">
-              <AnimatedCounter to={value} />
-            </p>
-          </div>
-          <div className={cn('p-3 rounded-xl', `bg-${color}/10`)}>
-            <Icon className={cn('w-6 h-6', `text-${color}`)} />
-          </div>
-        </div>
-        <div className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-          <TrendingUp className="w-4 h-4 text-emerald-500" />
-          <span>{change} esta semana</span>
-        </div>
-      </div>
+      <span className="font-medium">{label}</span>
+      <span className="font-bold text-xs px-2 py-1 rounded-full bg-background/50">
+        {statusText[value.toString()]}
+      </span>
     </div>
   );
 };
 
-type DistanceInfo = {
-  distance: string;
-  duration: string;
-};
 
-const UserLocationBar = () => {
-  const {userLocation, setUserLocation} = useUserLocation();
-  const [address, setAddress] = useState(userLocation?.address || '');
-  const [isLoading, setIsLoading] = useState(false);
-  const {toast} = useToast();
-
-  const handleSaveLocation = async () => {
-    if (!address) {
-      toast({
-        variant: 'destructive',
-        title: 'Dirección vacía',
-        description: 'Por favor, introduce una dirección.',
-      });
-      return;
-    }
-    setIsLoading(true);
-    const result = await geocodeAddress(address);
-    if (result.data) {
-      setUserLocation({address, coords: result.data});
-      toast({
-        title: 'Ubicación guardada',
-        description: `Tu ubicación de origen se ha establecido en ${address}.`,
-      });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Error al geocodificar',
-        description:
-          result.error || 'No se pudo encontrar la dirección introducida.',
-      });
-    }
-    setIsLoading(false);
-  };
-
-  if (userLocation) {
-    return (
-      <div className="bg-card border rounded-xl p-3 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-2">
-          <Home className="w-5 h-5 text-primary" />
-          <div>
-            <p className="text-xs text-muted-foreground">Tu ubicación actual</p>
-            <p className="font-semibold text-sm">{userLocation.address}</p>
-          </div>
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => setUserLocation(null)}>
-          Cambiar
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="bg-card border rounded-xl p-3 space-y-2 shadow-sm">
-      <label className="text-sm font-semibold flex items-center gap-2">
-        <MapPin className="w-5 h-5 text-primary" />
-        ¿Dónde estás ubicado?
-      </label>
-      <div className="flex gap-2">
-        <Input
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="Ej: Plaza de Castilla, Madrid"
-          onKeyDown={(e) => e.key === 'Enter' && handleSaveLocation()}
-        />
-        <Button onClick={handleSaveLocation} disabled={isLoading}>
-          {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            'Guardar'
-          )}
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground px-1">
-        Tu ubicación se usa para calcular distancias y tiempos de ruta.
-      </p>
-    </div>
-  );
-};
-
-const RadarMap = () => {
-  const [filter, setFilter] = useState('Todas');
-  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
-  const [distanceInfo, setDistanceInfo] = useState<DistanceInfo | null>(null);
-  const [isLoadingDistance, setIsLoadingDistance] = useState(false);
-  const {userLocation} = useUserLocation();
-
-  const position = {lat: 40.416775, lng: -3.70379};
-
-  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
-    return (
-      <div className="flex items-center justify-center h-full bg-secondary/50 rounded-lg text-muted-foreground">
-        Google Maps API Key is missing.
-      </div>
-    );
-  }
-
-  const handleMarkerClick = async (lead: Lead) => {
-    setSelectedLead(lead);
-    setDistanceInfo(null);
-    if (userLocation?.coords) {
-      setIsLoadingDistance(true);
-      const result = await getDistanceMatrix(userLocation.coords, lead.coordenadas);
-      if (result.data) {
-        setDistanceInfo(result.data);
-      }
-      setIsLoadingDistance(false);
-    }
-  };
-
-  return (
-    <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="font-semibold text-lg">Radar Madrid</h3>
-        <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
-          {['Todas', 'Potenciales', 'Nuevas'].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={cn(
-                'px-3 py-1 text-xs font-medium rounded-md transition-colors',
-                filter === f
-                  ? 'bg-background shadow-sm text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="flex-1 relative bg-secondary/50 rounded-lg overflow-hidden">
-        <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
-          <Map
-            defaultCenter={position}
-            defaultZoom={9}
-            mapId="c833b1282a5c9339"
-            gestureHandling={'greedy'}
-            disableDefaultUI={true}
-            className="w-full h-full rounded-lg"
-          >
-            {userLocation?.coords && (
-              <AdvancedMarker position={userLocation.coords} title={'Tu ubicación'}>
-                 <Pin
-                    background={'#4f46e5'}
-                    glyphColor={'#fff'}
-                    borderColor={'#fff'}
-                  >
-                    <User className="w-5 h-5" />
-                  </Pin>
-              </AdvancedMarker>
-            )}
-
-            {LEADS.map((lead) => (
-              <AdvancedMarker
-                key={lead.id}
-                position={lead.coordenadas}
-                onClick={() => handleMarkerClick(lead)}
-              >
-                <span className="relative flex h-4 w-4">
-                  {lead.score > 90 && (
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  )}
-                  <span
-                    className={cn(
-                      'relative inline-flex rounded-full h-4 w-4 border-2 border-background',
-                      lead.score > 90
-                        ? 'bg-emerald-500'
-                        : lead.score > 80
-                        ? 'bg-amber-500'
-                        : 'bg-zinc-500'
-                    )}
-                  ></span>
-                </span>
-              </AdvancedMarker>
-            ))}
-
-            {selectedLead && (
-              <InfoWindow
-                position={selectedLead.coordenadas}
-                onCloseClick={() => setSelectedLead(null)}
-              >
-                <div className="p-1 min-w-48">
-                  <p className="font-bold">{selectedLead.empresa}</p>
-                  <p className="text-sm">
-                    Score: <span className="font-bold">{selectedLead.score}</span>
-                  </p>
-
-                  <div className="border-t my-2"></div>
-                  
-                  {!userLocation && <p className='text-xs text-amber-600'>Define tu ubicación para calcular la ruta.</p>}
-
-                  {isLoadingDistance && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Calculando ruta...</span>
-                    </div>
-                  )}
-
-                  {distanceInfo && (
-                    <div className="text-xs space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Car className="w-4 h-4 text-primary" />
-                        <span className="font-semibold">
-                          {distanceInfo.distance}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-primary" />
-                        <span className="font-semibold">
-                          {distanceInfo.duration}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  <Link
-                    href={`/dashboard/registros?id=${selectedLead.id}`}
-                    className="text-xs text-primary hover:underline mt-2 inline-block"
-                  >
-                    Ver ficha completa
-                  </Link>
-                </div>
-              </InfoWindow>
-            )}
-          </Map>
-        </APIProvider>
-      </div>
-    </div>
-  );
-};
-
-const ScoreExplanationCard = () => (
-  <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
-    <div className="flex items-start gap-4">
-      <div className="p-3 bg-emerald-500/10 rounded-lg">
-        <Gauge className="w-6 h-6 text-emerald-500" />
+const KpiCard = ({
+  title,
+  value,
+  icon: Icon,
+}: {
+  title: string;
+  value: React.ReactNode;
+  icon: React.ElementType;
+}) => (
+  <StyledCard className="p-4">
+    <div className="flex items-center gap-3">
+      <div className="p-2 bg-primary/10 rounded-lg">
+        <Icon className="w-5 h-5 text-primary" />
       </div>
       <div>
-        <h3 className="font-bold text-foreground text-lg">
-          Potenciador de Leads: ¿Cómo funciona el Score?
-        </h3>
-        <p className="text-sm text-muted-foreground mt-1">
-          El score de 0 a 100 es una probabilidad estimada de que la empresa envíe
-          +50 paquetes internacionales al día. La IA lo calcula analizando y
-          ponderando cientos de señales digitales:
-        </p>
+        <p className="text-xs text-muted-foreground">{title}</p>
+        <div className="text-base font-bold text-foreground">{value}</div>
       </div>
     </div>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mt-4 pl-14">
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-secondary rounded-md">
-          <Bot className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-semibold text-foreground">
-            Señales de Volumen (≈40%)
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            Un Shopify Plus suma más que un WooCommerce. Ofertas de "Warehouse
-            Manager" son un indicador potente.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-secondary rounded-md">
-          <Globe className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-semibold text-foreground">
-            Señales de Internacionalización (≈30%)
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            Múltiples idiomas, políticas de envío a otros países, presencia en
-            ferias internacionales.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-secondary rounded-md">
-          <GitBranch className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-semibold text-foreground">Fit con Paquetería (≈20%)</h4>
-          <p className="text-xs text-muted-foreground">
-            La cosmética o moda encajan mejor que la maquinaria pesada. Un modelo
-            D2C tiene más frecuencia.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-secondary rounded-md">
-          <TrendingUp className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-semibold text-foreground">Calidad de Datos (≈10%)</h4>
-          <p className="text-xs text-muted-foreground">
-            Señales más recientes y consistentes tienen más peso para asegurar la
-            relevancia.
-          </p>
-        </div>
-      </div>
-    </div>
-  </div>
+  </StyledCard>
 );
 
-export default function DashboardPage() {
-  const kpis = {
-    total: LEADS.length,
-    potenciales: LEADS.filter((l) => l.score >= 80).length,
-    pendientes: LEADS.filter(
-      (l) => l.score >= 80 && (l.etapa === 'Nuevo' || l.etapa === 'Investigando')
-    ).length,
+const RouteKpiCard = ({ lead }: { lead: Lead }) => {
+  const [distanceInfo, setDistanceInfo] = useState<{
+    distance: string;
+    duration: string;
+  } | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { userLocation } = useUserLocation();
+
+  useEffect(() => {
+    const calculateRoute = async () => {
+      if (!userLocation || !lead) return;
+
+      setIsLoading(true);
+      setError(null);
+      setDistanceInfo(null);
+
+      const result = await getDistanceMatrix(
+        userLocation.coords,
+        lead.coordenadas
+      );
+
+      if (result.data) {
+        setDistanceInfo(result.data);
+      } else {
+        setError(result.error || 'No se pudo calcular la ruta.');
+      }
+      setIsLoading(false);
+    };
+
+    calculateRoute();
+  }, [lead, userLocation]);
+
+  const renderContent = () => {
+    if (!userLocation) {
+      return (
+        <span className="text-xs text-amber-600">
+          Define tu ubicación para calcular.
+        </span>
+      );
+    }
+    if (isLoading) {
+      return (
+        <div className="flex items-center gap-2 text-xs">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span>Calculando...</span>
+        </div>
+      );
+    }
+    if (error) {
+      return <span className="text-xs text-red-600">{error}</span>;
+    }
+    if (distanceInfo) {
+      return (
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5">
+            <Car className="w-4 h-4 text-muted-foreground" />
+            <span>{distanceInfo.distance}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-muted-foreground" />
+            <span>{distanceInfo.duration}</span>
+          </div>
+        </div>
+      );
+    }
+    return null;
   };
 
-  const top5Leads = useMemo(
-    () => [...LEADS].sort((a, b) => b.score - a.score).slice(0, 5),
-    []
-  );
+  return <KpiCard title="Ruta desde tu ubicación" value={renderContent()} icon={MapPin} />;
+};
+
+
+export const EvidenceItem = ({
+  title,
+  value,
+}: {
+  title: string;
+  value: string | string[] | boolean;
+}) => {
+  const renderValue = () => {
+    if (typeof value === 'boolean') {
+      return value ? (
+        <span className="font-bold text-emerald-600">Detectado</span>
+      ) : (
+        <span className="text-muted-foreground">No detectado</span>
+      );
+    }
+    if (Array.isArray(value)) {
+      return value.join(', ');
+    }
+    return value;
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <KpiCard
-          title="Total Empresas"
-          value={kpis.total}
-          icon={Database}
-          color="azul"
-          change="+25"
-        />
-        <KpiCard
-          title="Potenciales (≥80)"
-          value={kpis.potenciales}
-          icon={Target}
-          color="verde"
-          change="+8"
-        />
-        <KpiCard
-          title="Pendientes de Llamar"
-          value={kpis.pendientes}
-          icon={Phone}
-          color="morado"
-          change="-2"
-        />
-      </div>
+    <div className="flex justify-between items-center text-sm py-2 border-b border-border/50">
+      <p className="text-muted-foreground">{title}</p>
+      <p className="font-semibold text-foreground text-right">{renderValue()}</p>
+    </div>
+  );
+};
 
-       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
-          <UserLocationBar />
-          <RadarMap />
+const LeadDetail = ({ lead }: { lead: Lead | null }) => {
+  if (!lead) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+        <div className="text-center">
+          <Database className="w-12 h-12 mx-auto mb-2" />
+          <p>Selecciona un lead para ver los detalles</p>
         </div>
-        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-full">
-          <h3 className="font-semibold text-lg mb-4">Enfoque de Hoy (Top 5)</h3>
-          <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-2">
-            {top5Leads.map((lead) => {
-              const scoreColor =
-                lead.score >= 90
-                  ? 'emerald'
-                  : lead.score >= 80
-                  ? 'amber'
-                  : 'zinc';
-              return (
-                <Link
-                  key={lead.id}
-                  href={`/dashboard/registros?id=${lead.id}`}
-                  className="block group"
-                >
-                  <div
-                    className={cn(
-                      'p-4 rounded-xl border-l-4 transition-all duration-300',
-                      `border-${scoreColor}-500`,
-                      `bg-${scoreColor}-500/5 hover:bg-${scoreColor}-500/10`,
-                      `hover:shadow-lg hover:shadow-${scoreColor}-500/10`
-                    )}
-                  >
-                    <div className="flex justify-between items-start">
-                      <p className="font-bold text-base text-foreground">
-                        {lead.empresa}
-                      </p>
-                      <span
-                        className={cn(
-                          'font-bold text-lg',
-                          `text-${scoreColor}-500`
-                        )}
-                      >
-                        {lead.score}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1 italic">
-                      "{lead.decision?.razon}"
-                    </p>
-                    <div className="flex items-center gap-4 text-xs mt-3 text-muted-foreground">
-                      <div className="flex items-center gap-1.5" title="Zona">
-                        <MapPin className="w-3 h-3" />
-                        <span>{lead.zona}</span>
-                      </div>
-                      <div
-                        className="flex items-center gap-1.5"
-                        title="Internacional"
-                      >
-                        <Globe className="w-3 h-3 text-sky-500" />
-                        <span>{lead.icpFit.internacional ? 'Sí' : 'No'}</span>
-                      </div>
-                      <div
-                        className="flex items-center gap-1.5"
-                        title="Tipo Cliente"
-                      >
-                        {lead.logistica.tipo_cliente === 'B2B' ? (
-                          <Building className="w-3 h-3 text-purple-500" />
-                        ) : (
-                          <ShoppingCart className="w-3 h-3 text-emerald-500" />
-                        )}
-                        <span>{lead.logistica.tipo_cliente}</span>
-                      </div>
-                    </div>
-                    <div className="flex justify-end mt-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-auto px-2 py-1 text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        Ver Ficha <ChevronRight className="w-4 h-4 ml-1" />
-                      </Button>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+      </div>
+    );
+  }
+
+  const scoreColor =
+    lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
+
+  return (
+    <div className="h-full flex flex-col">
+      {/* Header */}
+      <div className="p-6 border-b border-border">
+        <div className="flex justify-between items-start">
+          <div>
+            <h2 className="text-2xl font-bold text-foreground">
+              {lead.empresa}
+            </h2>
+            <a
+              href={`https://${lead.web}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-primary hover:underline flex items-center gap-1"
+            >
+              {lead.web} <Globe className="w-3 h-3" />
+            </a>
           </div>
+          <div className="text-center">
+            <p
+              className={cn(
+                'text-4xl font-bold',
+                `text-${scoreColor}-500`
+              )}
+            >
+              {lead.score}
+            </p>
+            <p className="text-xs text-muted-foreground font-semibold">
+              HIVE SCORE
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 mt-4 text-sm">
+          <span className="px-2 py-1 bg-secondary rounded-md font-semibold">
+            {lead.sector}
+          </span>
+          <span className="px-2 py-1 bg-secondary rounded-md font-semibold">
+            {lead.zona}
+          </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Link href="/dashboard/search" className="block group">
-          <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-emerald-500/10 rounded-lg">
-                  <Bot className="w-6 h-6 text-emerald-500" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-foreground text-lg">
-                    Buscador IA
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Encuentra nuevos leads con IA
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform" />
-            </div>
-          </div>
-        </Link>
-        <Link href="/dashboard/registros" className="block group">
-          <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-emerald-500/10 rounded-lg">
-                  <Database className="w-6 h-6 text-emerald-500" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-foreground text-lg">
-                    Registros de Empresas
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Analiza y califica tu base de datos
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform" />
-            </div>
-          </div>
-        </Link>
-      </div>
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+        {/* KPI Row */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard title="Etapa" value={lead.etapa} icon={GitBranch} />
+          <KpiCard
+            title="Tipo Cliente"
+            value={lead.logistica.tipo_cliente}
+            icon={lead.logistica.tipo_cliente === 'B2B' ? Building : Briefcase}
+          />
+          <KpiCard
+            title="Volumen Estimado"
+            value={`${lead.logistica.volumen_estimado_tier} env/día`}
+            icon={Package}
+          />
+          <RouteKpiCard lead={lead} />
+        </div>
 
-      <div className="pt-2">
-        <ScoreExplanationCard />
+        {/* AI Analysis */}
+        <StyledCard>
+          <div className="flex items-start gap-4">
+            <div className="p-2 bg-primary/10 rounded-lg mt-1">
+              <Bot className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-foreground">
+                Análisis Ejecutivo IA
+              </h3>
+              <p className="text-sm text-emerald-600 font-semibold mt-2">
+                ¿Por qué encaja?
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {lead.resumen.por_que_encaja}
+              </p>
+              <p className="text-sm text-red-600 font-semibold mt-2">
+                Posibles Riesgos
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {lead.resumen.riesgos}
+              </p>
+            </div>
+          </div>
+        </StyledCard>
+
+        {/* ICP & Evidences */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <StyledCard>
+            <h3 className="font-semibold text-foreground mb-3">
+              ICP Fit (Checklist)
+            </h3>
+            <div className="space-y-2">
+              <IcpChecklistItem
+                label="Ubicación Madrid (Operativa)"
+                value={lead.icpFit.madrid_operativo}
+              />
+              <IcpChecklistItem
+                label="Actividad Internacional"
+                value={lead.icpFit.internacional}
+              />
+              <IcpChecklistItem
+                label="Formato Parcel (<25kg)"
+                value={lead.icpFit.parcel_fit}
+              />
+              <IcpChecklistItem
+                label="Volumen >50/día (Estimado)"
+                value={lead.icpFit.volumen_estimado}
+              />
+            </div>
+          </StyledCard>
+          <StyledCard>
+            <h3 className="font-semibold text-foreground mb-3">
+              Evidencias Digitales
+            </h3>
+            <div className="space-y-1">
+              <EvidenceItem
+                title="E-commerce"
+                value={lead.evidencias.stack_ecommerce || 'N/A'}
+              />
+              <EvidenceItem
+                title="Idiomas"
+                value={lead.evidencias.idiomas || []}
+              />
+              <EvidenceItem
+                title="Página de Envíos"
+                value={lead.evidencias.shipping_page}
+              />
+              <EvidenceItem
+                title="Ofertas de Almacén"
+                value={lead.evidencias.señales_almacen}
+              />
+            </div>
+          </StyledCard>
+        </div>
+
+         {/* Call Prep */}
+        <StyledCard>
+           <h3 className="font-semibold text-foreground mb-3">
+              Guion de Llamada Rápido
+            </h3>
+            <div className="p-4 bg-secondary/50 rounded-lg border border-dashed border-primary/30">
+                <p className='text-sm text-foreground/90'>{lead.callPrep.guion}</p>
+                 <p className="text-xs text-muted-foreground mt-3">Posible contacto: <span className='font-semibold'>{lead.callPrep.contacto_sugerido}</span></p>
+            </div>
+        </StyledCard>
+
       </div>
     </div>
+  );
+};
+
+function RegistrosPage() {
+  const searchParams = useSearchParams();
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    const leadId = searchParams.get('id');
+    if (leadId) {
+      setSelectedLeadId(leadId);
+    }
+  }, [searchParams]);
+
+  const filteredLeads = useMemo(() => {
+    return LEADS.filter(
+      (lead) =>
+        lead.empresa.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        lead.sector.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [searchTerm]);
+
+  const selectedLead = useMemo(() => {
+    return LEADS.find((lead) => lead.id === selectedLeadId) || null;
+  }, [selectedLeadId]);
+
+  return (
+    <div className="flex h-[calc(100vh-140px)] animate-in fade-in duration-500">
+      {/* Left Panel: List */}
+      <div className="w-full max-w-sm border-r border-border flex flex-col">
+        <div className="p-4 border-b border-border">
+          <Input
+            placeholder="Buscar por empresa o sector..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          {filteredLeads.map((lead) => {
+            const scoreColor =
+              lead.score >= 90
+                ? 'emerald'
+                : lead.score >= 80
+                ? 'amber'
+                : 'zinc';
+            const isActive = lead.id === selectedLeadId;
+
+            return (
+              <button
+                key={lead.id}
+                onClick={() => setSelectedLeadId(lead.id)}
+                className={cn(
+                  'w-full text-left p-4 border-b border-border transition-colors',
+                  isActive
+                    ? `bg-${scoreColor}-500/10`
+                    : 'hover:bg-secondary/50'
+                )}
+              >
+                <div className="flex justify-between items-start">
+                  <p
+                    className={cn(
+                      'font-bold text-foreground',
+                      isActive && `text-${scoreColor}-600`
+                    )}
+                  >
+                    {lead.empresa}
+                  </p>
+                  <span
+                    className={cn(
+                      'font-bold text-lg',
+                      `text-${scoreColor}-500`
+                    )}
+                  >
+                    {lead.score}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">{lead.sector}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Right Panel: Detail */}
+      <div className="flex-1">
+        <LeadDetail lead={selectedLead} />
+      </div>
+    </div>
+  );
+}
+
+export default function RegistrosPageWrapper() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <RegistrosPage />
+    </Suspense>
   );
 }

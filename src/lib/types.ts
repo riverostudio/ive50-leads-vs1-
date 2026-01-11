@@ -1,7 +1,10 @@
 
+
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
 export type Zona = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Norte";
 export type Confidence = "Alta" | "Media" | "Baja";
+export type Coordenadas = { lat: number; lng: number };
+
 
 export interface Lead {
   id: string;
