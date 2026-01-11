@@ -70,6 +70,15 @@ export interface Lead {
     guion: string;
   };
 
+  datosOriginales?: {
+    telefono?: string;
+    codigoPostal?: string;
+    exportImport?: string;
+    competidor?: string;
+    upsCustomer?: string;
+    enterpriseCategory?: string;
+  };
+
   // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
   /** @deprecated */
   señales: string[];

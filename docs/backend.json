@@ -123,6 +123,18 @@
             "guion": { "type": "string" }
           }
         },
+        "datosOriginales": {
+            "type": "object",
+            "description": "Contenedor para datos originales del Excel que no mapean directamente a campos principales.",
+            "properties": {
+                "telefono": { "type": "string" },
+                "codigoPostal": { "type": "string" },
+                "exportImport": { "type": "string" },
+                "competidor": { "type": "string" },
+                "upsCustomer": { "type": "string" },
+                "enterpriseCategory": { "type": "string" }
+            }
+        },
         "señales": {
           "type": "array",
           "description": "DEPRECATED: An array of signals or indicators associated with the lead.",
