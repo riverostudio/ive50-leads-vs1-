@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { SearchBar } from "@/components/ui/search-bar";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -187,23 +188,12 @@ export default function SearchPage() {
 
             {/* Search Form */}
             <div className="space-y-4">
-                <form onSubmit={handleSearch} className="relative group">
-                    <div className="absolute -inset-1 bg-gradient-to-r from-primary to-accent rounded-2xl blur opacity-10 group-hover:opacity-20 transition duration-500"></div>
-                    <div className="relative flex items-center bg-card rounded-2xl border border-border p-2 shadow-lg shadow-black/5">
-                        <Search className="ml-4 w-6 h-6 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                            className="w-full bg-transparent border-none focus:ring-0 text-foreground placeholder:text-muted-foreground text-lg h-14 px-4 font-light outline-none"
-                        />
-                        <Button type="submit" disabled={isPending} className="px-6 py-3 rounded-xl font-bold transition-all flex items-center gap-2 text-base h-auto">
-                            {isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Bot className="w-5 h-5" />}
-                            <span>Escanear</span>
-                        </Button>
-                    </div>
-                </form>
+                <SearchBar 
+                    value={query}
+                    onChange={setQuery}
+                    onSubmit={handleSearch}
+                    placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                />
                 
                 <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
