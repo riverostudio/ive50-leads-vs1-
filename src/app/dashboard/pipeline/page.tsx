@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { 
     Phone, Mail, Globe, Save, Loader2, Edit,
     Building, Briefcase, BarChart, TrendingUp, TrendingDown, Shield, Handshake, Target,
-    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal
+    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -16,7 +16,7 @@ import { IcpChecklistItem } from '../registros/page';
 import { LEADS } from '@/lib/data';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isPast } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -25,56 +25,55 @@ import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 
 
-const stageConfig: Record<Etapa, { title: string; color: string }> = {
-  "Nuevo": { title: "Nuevos Leads", color: "cyan" },
-  "Investigando": { title: "Calificando", color: "purple" },
-  "Contactado": { title: "Llamar Hoy", color: "amber" },
-  "Reunión": { title: "Seguimiento", color: "blue" },
-  "Oportunidad": { title: "Oportunidad", color: "emerald" },
-  "Descartado": { title: "Cerrado", color: "zinc" },
+const stageConfig: Record<Etapa, { title: string; color: string; icon: React.ElementType }> = {
+  "Nuevo": { title: "Nuevos Leads", color: "cyan", icon: Target },
+  "Investigando": { title: "Calificando", color: "purple", icon: NotebookText },
+  "Contactado": { title: "Contactar", color: "amber", icon: Phone },
+  "Reunión": { title: "Reunión", color: "blue", icon: Users },
+  "Oportunidad": { title: "Oportunidad", color: "emerald", icon: Handshake },
+  "Descartado": { title: "Cerrado", color: "zinc", icon: XCircle },
 };
 
 const stageColors: Record<string, { bg: string; text: string; border: string }> = {
-  cyan: { bg: "bg-cyan-500/10", text: "text-cyan-600", border: "border-cyan-500" },
-  purple: { bg: "bg-purple-500/10", text: "text-purple-600", border: "border-purple-500" },
-  amber: { bg: "bg-amber-500/10", text: "text-amber-600", border: "border-amber-500" },
-  blue: { bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500" },
+  cyan: { bg: "bg-cyan-500/10", text: "text-cyan-500", border: "border-cyan-500" },
+  purple: { bg: "bg-purple-500/10", text: "text-purple-500", border: "border-purple-500" },
+  amber: { bg: "bg-amber-500/10", text: "text-amber-500", border: "border-amber-500" },
+  blue: { bg: "bg-blue-500/10", text: "text-blue-500", border: "border-blue-500" },
   emerald: { bg: "bg-emerald-500/10", text: "text-emerald-600", border: "border-emerald-500" },
   zinc: { bg: "bg-zinc-500/10", text: "text-zinc-600", border: "border-zinc-500" },
 };
 
-const ContactPopover = ({ lead, trigger }: { lead: Lead; trigger: React.ReactNode }) => {
-    const contactName = lead.callPrep.contacto_sugerido || lead.empresa;
-    
-    return (
-        <Popover>
-            <PopoverTrigger asChild onClick={(e) => e.stopPropagation()}>
-                {trigger}
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-3 space-y-2 text-sm" side="top" align="center">
-                <p className="font-semibold text-foreground">Contactar con:</p>
-                <p className="text-primary font-bold text-base">{contactName}</p>
-                <div className="border-t pt-2 space-y-1">
-                    {lead.datosOriginales?.telefono && lead.datosOriginales.telefono.length > 5 && (
-                        <a href={`tel:${lead.datosOriginales.telefono}`} className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
-                            <Phone className="w-4 h-4" /> {lead.datosOriginales.telefono}
-                        </a>
-                    )}
-                    {lead.web && (
-                         <a href={lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
-                            <Globe className="w-4 h-4" /> {lead.web}
-                        </a>
-                    )}
-                    {lead.callPrep.linkedin_empresa && (
-                        <a href={lead.callPrep.linkedin_empresa} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
-                            <Linkedin className="w-4 h-4" /> Perfil de Empresa
-                        </a>
-                    )}
-                </div>
-            </PopoverContent>
-        </Popover>
-    );
+const AnimatedCounter = ({ to, isCurrency = false, className }: { to: number; isCurrency?: boolean; className?: string }) => {
+    const [count, setCount] = useState(0);
+  
+    useEffect(() => {
+      let startTimestamp: number | null = null;
+      const duration = 1200;
+  
+      const step = (timestamp: number) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        setCount(progress * to);
+  
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+            setCount(to);
+        }
+      };
+      requestAnimationFrame(step);
+    }, [to]);
+  
+    const formatNumber = (num: number) => {
+        if (isCurrency) {
+            return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(num);
+        }
+        return new Intl.NumberFormat('es-ES').format(parseFloat(num.toFixed(0)));
+    }
+
+    return <span className={className}>{formatNumber(count)}</span>;
 };
+
 
 const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (updatedLead: Lead) => void, children: React.ReactNode }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -160,87 +159,82 @@ const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpda
 
 
 const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lead: Lead) => void, onUpdateLead: (lead: Lead) => void }) => {
-  const scoreColor = lead.score >= 90 ? 'text-emerald-500' : lead.score >= 80 ? 'text-amber-500' : 'text-muted-foreground';
+  const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
+  const stageConfigItem = stageConfig[lead.etapa] || stageConfig['Descartado'];
+  const colors = stageColors[stageConfigItem.color];
+  const nextActionDate = lead.proximaAccion?.fecha ? parseISO(lead.proximaAccion.fecha) : null;
+  const isActionPast = nextActionDate && isPast(nextActionDate) && lead.etapa !== 'Descartado';
 
   return (
-    <div className="bg-card border border-border rounded-xl p-4 transition-all duration-200 group relative hover:shadow-lg hover:border-primary/50">
-      <div onClick={() => onSelect(lead)} className="cursor-pointer">
-        <div className="flex justify-between items-start">
-          <p className="font-bold text-foreground group-hover:text-primary transition-colors pr-10 truncate">{lead.empresa}</p>
-          <span className={`text-xl font-bold ${scoreColor}`}>{lead.score}</span>
-        </div>
-        
-        <p className="text-xs text-muted-foreground italic mt-1">"{lead.decision?.razon}"</p>
-
-        <div className="flex flex-wrap gap-1.5 mt-3">
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-foreground font-medium">{lead.sector}</span>
-        </div>
-
-        <div className="border-t border-dashed border-border my-3"></div>
-
-        <NextActionEditor lead={lead} onUpdateLead={onUpdateLead}>
-          <div className="p-2 -m-2 rounded-lg hover:bg-secondary cursor-pointer">
-            <p className="text-xs font-semibold text-muted-foreground">Próxima acción:</p>
-            {lead.proximaAccion ? (
-                <p className="text-sm font-bold text-foreground flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-primary" /> 
-                    {lead.proximaAccion.texto} - {format(parseISO(lead.proximaAccion.fecha), "d MMM", { locale: es })}
-                </p>
-            ) : (
-                 <p className="text-sm font-bold text-amber-600">Definir próxima acción</p>
-            )}
-          </div>
-        </NextActionEditor>
-      </div>
-
-      <div className="flex items-center gap-1 mt-3 border-t border-border pt-3">
-        <ContactPopover 
-            lead={lead} 
-            trigger={<Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"><Phone className="w-4 h-4" /></Button>}
-        />
-        <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"><Mail className="w-4 h-4" /></Button>
-        {lead.callPrep.linkedin_empresa && (
-          <a href={lead.callPrep.linkedin_empresa} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-            <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary">
-              <Linkedin className="w-4 h-4" />
-            </Button>
-          </a>
+    <motion.div 
+        layout
+        initial={{ opacity: 0, y: 50, scale: 0.9 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.8 }}
+        transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+        onClick={() => onSelect(lead)} 
+        className={cn(
+            "bg-card border-l-4 rounded-lg p-4 transition-all duration-200 group relative shadow-md hover:shadow-lg hover:-translate-y-0.5",
+            colors.border
         )}
-      </div>
-    </div>
+    >
+        <div className="cursor-pointer">
+            <div className="flex justify-between items-start">
+                <p className="font-bold text-foreground group-hover:text-primary transition-colors pr-4 truncate flex-1">{lead.empresa}</p>
+                <div className="flex items-center gap-2">
+                    <span className={cn('text-sm font-bold', `text-${scoreColor}-500`)}>{lead.score}</span>
+                    <div className='opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
+                        <MoreHorizontal className="w-4 h-4 text-muted-foreground cursor-pointer"/>
+                    </div>
+                </div>
+            </div>
+            
+            <p className="text-sm font-semibold text-muted-foreground mt-2">
+              <AnimatedCounter to={lead.facturacionAnual || 0} isCurrency />
+            </p>
+            
+            <div className="mt-3 space-y-2">
+                <NextActionEditor lead={lead} onUpdateLead={onUpdateLead}>
+                    <div className={cn("p-1.5 -m-1.5 rounded-md hover:bg-secondary", isActionPast ? 'bg-red-500/10' : '')}>
+                        {lead.proximaAccion?.texto ? (
+                            <div className="flex items-center gap-2 text-xs">
+                                <CalendarIcon className={cn("w-3.5 h-3.5", isActionPast ? 'text-red-500' : 'text-primary')} />
+                                <span className={cn("font-semibold", isActionPast ? 'text-red-600' : 'text-foreground')}>{lead.proximaAccion.texto}</span>
+                                <span className={cn("font-medium", isActionPast ? 'text-red-500' : 'text-muted-foreground')}>- {format(parseISO(lead.proximaAccion.fecha), "d MMM", { locale: es })}</span>
+                            </div>
+                        ) : (
+                             <div className="flex items-center gap-2 text-xs text-amber-600 font-semibold">
+                                <CalendarIcon className="w-3.5 h-3.5" />
+                                <span>Definir próxima acción</span>
+                            </div>
+                        )}
+                    </div>
+                </NextActionEditor>
+
+                <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
+                    <div className="flex items-center gap-1.5" title="Tipo Cliente">
+                        {lead.logistica.tipo_cliente === 'B2B' ? <Building className="w-3 h-3"/> : <Briefcase className="w-3 h-3"/>}
+                        <span>{lead.logistica.tipo_cliente}</span>
+                    </div>
+                    {lead.icpFit.internacional && (
+                        <div className="flex items-center gap-1.5" title="Internacional">
+                            <Globe className="w-3 h-3 text-sky-500" />
+                        </div>
+                    )}
+                    {lead.logistica.volumen_estimado_tier !== 'unknown' && (
+                        <div className="flex items-center gap-1.5" title="Volumen Estimado">
+                            <Package className="w-3 h-3" />
+                            <span>{lead.logistica.volumen_estimado_tier}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    </motion.div>
   );
 };
 
 // -- Visual Components for LeadDetailPanel --
-
-const AnimatedCounter = ({ to, isCurrency = false }: { to: number; isCurrency?: boolean }) => {
-    const [count, setCount] = useState(0);
-  
-    useEffect(() => {
-      let startTimestamp: number | null = null;
-      const duration = 1200;
-  
-      const step = (timestamp: number) => {
-        if (!startTimestamp) startTimestamp = timestamp;
-        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-        setCount(progress * to);
-  
-        if (progress < 1) {
-          requestAnimationFrame(step);
-        }
-      };
-      requestAnimationFrame(step);
-    }, [to]);
-  
-    const formatNumber = (num: number) => {
-        if (isCurrency) {
-            return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(num);
-        }
-        return new Intl.NumberFormat('es-ES').format(parseFloat(num.toFixed(0)));
-    }
-
-    return <span>{formatNumber(count)}</span>;
-};
 
 const TrendIndicator = ({ value }: { value: number | undefined }) => {
     if (value === undefined || value === null) return <span className="text-muted-foreground">-</span>;
@@ -257,10 +251,17 @@ const TrendIndicator = ({ value }: { value: number | undefined }) => {
 
 const RiskGauge = ({ score }: { score: number | undefined }) => {
     if (score === undefined || score === null) return <div className='text-center text-muted-foreground'>N/A</div>;
-    const rotation = (score / 100) * 180 - 90;
+    // Animate from 0 to score
+    const [animatedScore, setAnimatedScore] = useState(0);
+    useEffect(() => {
+        const animation = requestAnimationFrame(() => setAnimatedScore(score));
+        return () => cancelAnimationFrame(animation);
+    }, [score]);
+
+    const rotation = (animatedScore / 100) * 180 - 90;
     let color = 'hsl(var(--primary))';
-    if (score < 40) color = 'hsl(var(--destructive))';
-    else if (score < 70) color = '#f59e0b'; // amber-500
+    if (animatedScore < 40) color = 'hsl(var(--destructive))';
+    else if (animatedScore < 70) color = '#f59e0b'; // amber-500
   
     return (
         <div className="relative w-40 h-20 mx-auto">
@@ -268,13 +269,17 @@ const RiskGauge = ({ score }: { score: number | undefined }) => {
                 <div className="absolute w-full h-full bg-muted rounded-t-full"></div>
                 <div className="absolute w-full h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-red-500 rounded-t-full opacity-70"></div>
             </div>
-            <div 
-                className="absolute bottom-0 left-1/2 w-1 h-1/2 bg-foreground origin-bottom transition-transform duration-1000 ease-out"
-                style={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
-            ></div>
+            <motion.div 
+                className="absolute bottom-0 left-1/2 w-1 h-1/2 bg-foreground origin-bottom"
+                initial={{ transform: 'translateX(-50%) rotate(-90deg)' }}
+                animate={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
+                transition={{ type: "spring", stiffness: 100, damping: 15 }}
+            >
+                <div className='absolute -top-1 -left-1 w-3 h-3 rounded-full bg-foreground border-2 border-card'></div>
+            </motion.div>
             <div className="absolute bottom-0 left-0 right-0 h-4 bg-card"></div>
             <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
-                <div className="text-2xl font-bold" style={{ color }}>{score}</div>
+                <div className="text-2xl font-bold" style={{ color }}><AnimatedCounter to={score} /></div>
                 <div className="text-xs text-muted-foreground uppercase">Riesgo</div>
             </div>
         </div>
@@ -333,7 +338,7 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
             ...(lead.historial || []),
             {
                 fecha: new Date().toISOString(),
-                usuario: 'Álvaro',
+                usuario: 'Álvaro', // Assuming current user
                 nota: newNote,
             }
         ];
@@ -351,127 +356,140 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
     
     return (
         <div className="h-full flex flex-col bg-secondary/30">
-            <SheetHeader className="p-4 border-b bg-card/95 backdrop-blur-sm sticky top-0 z-10">
-                <div className="flex justify-between items-start">
-                    <div>
-                        <SheetTitle className="text-xl font-bold">{lead.empresa}</SheetTitle>
-                        <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
-                            {lead.web} <Globe className="w-3 h-3" />
-                        </a>
-                    </div>
-                    <div className="text-center">
-                        <div className={cn("text-3xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
-                            <AnimatedCounter to={lead.score} />
-                        </div>
-                        <div className="text-xs font-semibold text-muted-foreground">HIVE SCORE</div>
-                    </div>
-                </div>
-            </SheetHeader>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
-                <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
-                    <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
-                    <ul className="space-y-2 text-sm mt-3">
-                        <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen.por_que_encaja || 'Análisis pendiente'}</li>
-                        <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen.riesgos || 'Análisis pendiente'}</li>
-                    </ul>
-                </InfoCard>
-
-                <InfoCard icon={Target} title="ICP Fit (Checklist)">
-                    <div className="space-y-1.5">
-                        <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
-                        <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
-                        <IcpChecklistItem label="Formato Parcel (<25kg)" value={lead.icpFit.parcel_fit} />
-                        <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
-                    </div>
-                </InfoCard>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <InfoCard icon={BarChart} title="Salud Financiera">
-                        <MetricItem label="Facturación Anual" value={fin?.ebitda} isCurrency />
-                        <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} isCurrency />
-                        <MetricItem label="Activo Total" value={fin?.activoTotal} isCurrency />
-                        <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} isCurrency />
-                        <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} isCurrency />
-                        <div className="flex justify-between items-center text-sm py-1.5">
-                            <p className="text-muted-foreground">Crec. Ventas</p>
-                            <TrendIndicator value={fin?.crecimientoVentas} />
-                        </div>
-                    </InfoCard>
-                    <InfoCard icon={Shield} title="Indicadores de Riesgo">
-                        <div className="mb-2">
-                             <RiskGauge score={risk?.ratingPredictivo} />
-                        </div>
-                        <RiskMetricItem label="Límite Crédito Rec.">
-                            <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
-                        </RiskMetricItem>
-                        <RiskMetricItem label="Retraso Pago (Paydex)">
-                            <span>{risk?.paydex || 0} días</span>
-                        </RiskMetricItem>
-                        <RiskMetricItem label="Impagos Registrados">
-                            {risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
-                        </RiskMetricItem>
-                    </InfoCard>
-                </div>
-
-                <InfoCard icon={Handshake} title="Inteligencia de Contacto">
-                     <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
-                        <div>
-                            <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
-                            <p className="font-semibold text-foreground text-base">{lead.callPrep.contacto_sugerido || 'Análisis pendiente'}</p>
-                        </div>
-                         {lead.callPrep.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
+            <AnimatePresence>
+            {lead && (
+                <motion.div 
+                    key={lead.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className="h-full flex flex-col"
+                >
+                    <SheetHeader className="p-4 border-b bg-card/95 backdrop-blur-sm sticky top-0 z-10">
+                        <div className="flex justify-between items-start">
                             <div>
-                                <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
-                                <div className="flex flex-wrap gap-2 mt-1">
-                                    {lead.callPrep.linkedinDirectivos.map((url, i) => (
-                                        <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 font-semibold">Perfil {i+1}</a>
-                                    ))}
+                                <SheetTitle className="text-xl font-bold">{lead.empresa}</SheetTitle>
+                                <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                                    {lead.web} <Globe className="w-3 h-3" />
+                                </a>
+                            </div>
+                            <div className="text-center">
+                                <div className={cn("text-3xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
+                                    <AnimatedCounter to={lead.score} />
+                                </div>
+                                <div className="text-xs font-semibold text-muted-foreground">HIVE SCORE</div>
+                            </div>
+                        </div>
+                    </SheetHeader>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+                        <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
+                            <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
+                            <ul className="space-y-2 text-sm mt-3">
+                                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen.por_que_encaja || 'Análisis pendiente'}</li>
+                                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen.riesgos || 'Análisis pendiente'}</li>
+                            </ul>
+                        </InfoCard>
+
+                        <InfoCard icon={Target} title="ICP Fit (Checklist)">
+                            <div className="space-y-1.5">
+                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
+                                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
+                                <IcpChecklistItem label="Formato Parcel (<25kg)" value={lead.icpFit.parcel_fit} />
+                                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
+                            </div>
+                        </InfoCard>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <InfoCard icon={BarChart} title="Salud Financiera">
+                                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual || lead.facturacionAnual} isCurrency />
+                                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} isCurrency />
+                                <MetricItem label="Activo Total" value={fin?.activoTotal} isCurrency />
+                                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} isCurrency />
+                                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} isCurrency />
+                                <div className="flex justify-between items-center text-sm py-1.5">
+                                    <p className="text-muted-foreground">Crec. Ventas</p>
+                                    <TrendIndicator value={fin?.crecimientoVentas} />
+                                </div>
+                            </InfoCard>
+                            <InfoCard icon={Shield} title="Indicadores de Riesgo">
+                                <div className="mb-2">
+                                     <RiskGauge score={risk?.ratingPredictivo} />
+                                </div>
+                                <RiskMetricItem label="Límite Crédito Rec.">
+                                    <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
+                                </RiskMetricItem>
+                                <RiskMetricItem label="Retraso Pago (Paydex)">
+                                    <span>{risk?.paydex || 'N/A'} días</span>
+                                </RiskMetricItem>
+                                <RiskMetricItem label="Impagos Registrados">
+                                    {(risk?.impagosRegistrados?.existe === undefined) ? <span className='text-muted-foreground/70'>Desconocido</span> : risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
+                                </RiskMetricItem>
+                            </InfoCard>
+                        </div>
+
+                        <InfoCard icon={Handshake} title="Inteligencia de Contacto">
+                             <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
+                                <div>
+                                    <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
+                                    <p className="font-semibold text-foreground text-base">{lead.callPrep.contacto_sugerido || 'Análisis pendiente'}</p>
+                                </div>
+                                 {lead.callPrep.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
+                                    <div>
+                                        <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
+                                        <div className="flex flex-wrap gap-2 mt-1">
+                                            {lead.callPrep.linkedinDirectivos.map((url, i) => (
+                                                <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 font-semibold">Perfil {i+1}</a>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
+                                    <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
+                                    <p className='text-sm text-foreground/90'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
                                 </div>
                             </div>
-                        )}
-                        <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
-                            <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
-                            <p className='text-sm text-foreground/90'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
-                        </div>
-                    </div>
-                </InfoCard>
-                
-                <InfoCard icon={NotebookText} title="Historial y Notas">
-                    <div className="space-y-3">
-                        <div className="space-y-2">
-                             <Textarea 
-                                value={newNote}
-                                onChange={(e) => setNewNote(e.target.value)}
-                                className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
-                                rows={3} 
-                                placeholder="Añadir notas de la llamada, próxima acción..."
-                            />
-                            <Button onClick={handleSaveNote} size="sm" className="w-full">
-                                <Save className="w-4 h-4 mr-2" /> Guardar Nota
-                            </Button>
-                        </div>
+                        </InfoCard>
                         
-                        {(lead.historial && lead.historial.length > 0) ? (
-                            <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-                                {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
-                                    <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
-                                        <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
-                                        <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
-                                            <User className="w-3 h-3" /> {item.usuario}
-                                            <span className="text-muted-foreground/50">•</span>
-                                            <Calendar className="w-3 h-3" /> {format(parseISO(item.fecha), "d MMM yyyy, HH:mm", { locale: es })}
-                                        </p>
+                        <InfoCard icon={NotebookText} title="Historial y Notas">
+                            <div className="space-y-3">
+                                <div className="space-y-2">
+                                     <Textarea 
+                                        value={newNote}
+                                        onChange={(e) => setNewNote(e.target.value)}
+                                        className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
+                                        rows={3} 
+                                        placeholder="Añadir notas de la llamada, próxima acción..."
+                                    />
+                                    <Button onClick={handleSaveNote} size="sm" className="w-full">
+                                        <Save className="w-4 h-4 mr-2" /> Guardar Nota
+                                    </Button>
+                                </div>
+                                
+                                {(lead.historial && lead.historial.length > 0) ? (
+                                    <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+                                        {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
+                                            <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
+                                                <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
+                                                <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
+                                                    <User className="w-3 h-3" /> {item.usuario}
+                                                    <span className="text-muted-foreground/50">•</span>
+                                                    <Calendar className="w-3 h-3" /> {format(parseISO(item.fecha), "d MMM yyyy, HH:mm", { locale: es })}
+                                                </p>
+                                            </div>
+                                        ))}
                                     </div>
-                                ))}
+                                ) : (
+                                    <div className="text-sm text-center text-muted-foreground italic py-4">
+                                        No hay acciones previas.
+                                    </div>
+                                )}
                             </div>
-                        ) : (
-                            <div className="text-sm text-center text-muted-foreground italic py-4">
-                                No hay acciones previas.
-                            </div>
-                        )}
+                        </InfoCard>
                     </div>
-                </InfoCard>
-            </div>
+                </motion.div>
+             )}
+             </AnimatePresence>
         </div>
     );
 };
@@ -492,7 +510,9 @@ export default function PipelinePage() {
 
   const handleUpdateLead = (updatedLead: Lead) => {
     setLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
-    setSelectedLead(updatedLead); // Keep the panel open with updated info
+    if (selectedLead && selectedLead.id === updatedLead.id) {
+        setSelectedLead(updatedLead); // Keep the panel open with updated info
+    }
   };
   
   return (
@@ -501,11 +521,11 @@ export default function PipelinePage() {
             <div className="px-2 pb-4 flex justify-between items-center">
                  <h2 className="text-xl font-semibold text-foreground">Flujo de Ventas</h2>
                  <Button className="bg-primary/90 hover:bg-primary">
-                    ▶ Modo Llamadas
+                    <Phone className="w-4 h-4 mr-2" /> Modo Llamadas
                  </Button>
             </div>
             <div className="flex-1 overflow-x-auto pb-4">
-              <div className="flex gap-6 min-w-max px-2 h-full">
+              <div className="flex gap-4 min-w-max px-2 h-full">
                 {isLoading ? (
                      <div className='w-full flex items-center justify-center gap-2 text-muted-foreground'>
                         <Loader2 className="w-6 h-6 animate-spin" />
@@ -516,31 +536,37 @@ export default function PipelinePage() {
                   const stageLeads = (leads || []).filter(l => l.etapa === etapa);
                   const config = stageConfig[etapa] || stageConfig['Descartado'];
                   const colors = stageColors[config.color];
+                  const totalValue = stageLeads.reduce((sum, lead) => sum + (lead.facturacionAnual || 0), 0);
 
                   return (
                     <div key={etapa} className="w-80 flex-shrink-0 flex flex-col">
                       <div className={cn("flex justify-between items-center mb-4 px-2 pb-2 border-b-2", colors.border)}>
                         <h3 className={`font-bold uppercase text-sm tracking-wider flex items-center gap-2 ${colors.text}`}>
+                          <config.icon className="w-4 h-4" />
                           {config.title}
                         </h3>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${colors.bg} ${colors.text}`}>{stageLeads.length}</span>
                       </div>
+                      <div className='px-2 mb-3'>
+                         <p className="text-lg font-bold text-foreground/90"><AnimatedCounter to={totalValue} isCurrency /></p>
+                         <p className="text-xs text-muted-foreground -mt-1">{stageLeads.length} leads en esta etapa</p>
+                      </div>
+
                        <div className="space-y-3 h-full overflow-y-auto custom-scrollbar pr-2 pb-10 bg-secondary/30 rounded-lg p-2">
-                        {stageLeads.length > 0 ? (
-                            <SheetTrigger asChild>
-                                <div>
-                                    {stageLeads.map(lead => (
-                                        <div key={lead.id} className="mb-3">
-                                            <LeadCard lead={lead} onSelect={setSelectedLead} onUpdateLead={handleUpdateLead} />
-                                        </div>
-                                    ))}
-                                </div>
-                            </SheetTrigger>
-                        ) : (
-                          <div className="text-center text-xs text-muted-foreground py-10">
-                            No hay leads en esta etapa
-                          </div>
-                        )}
+                        <AnimatePresence>
+                            {stageLeads.length > 0 ? (
+                                stageLeads.map(lead => (
+                                    <LeadCard key={lead.id} lead={lead} onSelect={setSelectedLead} onUpdateLead={handleUpdateLead} />
+                                ))
+                            ) : (
+                              <div className="text-center text-xs text-muted-foreground py-10 px-4">
+                                Arrastra un lead aquí o cambia su etapa para añadirlo.
+                              </div>
+                            )}
+                        </AnimatePresence>
+                        <Button variant="ghost" className='w-full text-muted-foreground hover:text-primary mt-2'>
+                            <Plus className="w-4 h-4 mr-2"/> Añadir lead
+                        </Button>
                       </div>
                     </div>
                   )
@@ -555,4 +581,4 @@ export default function PipelinePage() {
   );
 }
 
-    
+      
