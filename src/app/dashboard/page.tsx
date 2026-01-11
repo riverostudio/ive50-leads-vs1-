@@ -98,7 +98,7 @@ const RadarMap = () => {
                     <Map
                         defaultCenter={position}
                         defaultZoom={9}
-                        mapId="hive50_map_style"
+                        mapId="c833b1282a5c9339"
                         gestureHandling={'greedy'}
                         disableDefaultUI={true}
                         className="w-full h-full rounded-lg"
