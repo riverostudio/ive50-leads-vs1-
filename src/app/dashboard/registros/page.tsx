@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
@@ -890,7 +889,7 @@ function RegistrosPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">{lead.sector}</p>
                 <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                    <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
+                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
@@ -912,7 +911,7 @@ function RegistrosPage() {
                 </div>
             </div>
         ) : (
-            <LeadDetail lead={selectedLead} onUpdateLead={onUpdateLead} />
+            <LeadDetail lead={selectedLead} onUpdateLead={handleUpdateLead} />
         )}
       </div>
     </div>
@@ -926,3 +925,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
