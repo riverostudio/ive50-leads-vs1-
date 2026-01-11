@@ -764,11 +764,14 @@ function RegistrosPage() {
             const isActive = lead.id === selectedLeadId;
 
             return (
-              <button
+              <div
                 key={lead.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedLeadId(lead.id)}
+                onKeyDown={(e) => e.key === 'Enter' && setSelectedLeadId(lead.id)}
                 className={cn(
-                  'w-full text-left p-4 border-b border-border transition-colors group relative',
+                  'w-full text-left p-4 border-b border-border transition-colors group relative cursor-pointer',
                   isActive
                     ? `bg-${scoreColor}-500/10`
                     : 'hover:bg-secondary/50'
@@ -800,7 +803,7 @@ function RegistrosPage() {
                         </Button>
                     </StageSelector>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
