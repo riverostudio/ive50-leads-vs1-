@@ -1,16 +1,20 @@
 
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import type { Etapa, Lead } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Phone, Mail, MessageSquare, Globe, MoveRight, ChevronRight, Loader2 } from 'lucide-react';
+import { Phone, Mail, MessageSquare, Globe, MoveRight, ChevronRight, Loader2, Edit, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { IcpChecklistItem, EvidenceItem } from '../registros/page'; // Re-using components
 import { LEADS } from '@/lib/data';
-
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { format, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -70,14 +74,45 @@ const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => vo
 };
 
 
-const LeadDetailPanel = ({lead}: {lead: Lead | null}) => {
+const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead: (updatedLead: Lead) => void}) => {
+    const [newNote, setNewNote] = useState('');
+    const { toast } = useToast();
+
     if (!lead) return null;
+
+    const handleSaveNote = () => {
+        if (!newNote.trim()) {
+            toast({
+                variant: 'destructive',
+                title: 'Nota vacía',
+                description: 'Por favor, escribe algo en la nota.',
+            });
+            return;
+        }
+
+        const updatedHistory = [
+            ...(lead.historial || []),
+            {
+                fecha: new Date().toISOString(),
+                usuario: 'Álvaro', // This would be dynamic in a real app
+                nota: newNote,
+            }
+        ];
+
+        onUpdateLead({ ...lead, historial: updatedHistory });
+        setNewNote('');
+        toast({
+            title: 'Nota guardada',
+            description: `Se ha añadido una nueva nota al historial de ${lead.empresa}.`,
+        });
+    };
+    
 
     return (
         <div className="h-full flex flex-col">
              <SheetHeader className="p-6 border-b bg-card/95 backdrop-blur-sm sticky top-0">
                 <SheetTitle className="text-2xl font-bold">{lead.empresa}</SheetTitle>
-                <a href={lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
                     {lead.web} <Globe className="w-3 h-3" />
                 </a>
             </SheetHeader>
@@ -119,12 +154,39 @@ const LeadDetailPanel = ({lead}: {lead: Lead | null}) => {
                  </div>
                  <hr className='border-border' />
                 {/* Historial */}
-                <div className='space-y-3'>
+                <div className='space-y-4'>
                     <h3 className="font-semibold text-lg">Historial y Notas</h3>
-                    <div className="text-sm text-muted-foreground italic">
-                        No hay acciones previas.
+                    <div className="space-y-4">
+                        <div className="space-y-2">
+                             <Textarea 
+                                value={newNote}
+                                onChange={(e) => setNewNote(e.target.value)}
+                                className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
+                                rows={4} 
+                                placeholder="Añadir notas de la llamada, próxima acción..."
+                            />
+                            <Button onClick={handleSaveNote} size="sm" className="w-full">
+                                <Save className="w-4 h-4 mr-2" /> Guardar Nota
+                            </Button>
+                        </div>
+                        
+                        {(lead.historial && lead.historial.length > 0) ? (
+                            <div className="space-y-4">
+                                {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
+                                    <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
+                                        <p className="font-semibold text-foreground">{item.nota}</p>
+                                        <p className="text-xs text-muted-foreground mt-2">
+                                            {item.usuario} - {format(parseISO(item.fecha), "d 'de' LLLL 'de' yyyy 'a las' HH:mm", { locale: es })}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-sm text-center text-muted-foreground italic py-4">
+                                No hay acciones previas.
+                            </div>
+                        )}
                     </div>
-                    <textarea className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" rows={4} placeholder="Añadir notas de la llamada..."></textarea>
                 </div>
             </div>
         </div>
@@ -144,6 +206,11 @@ export default function PipelinePage() {
     setLeads(LEADS);
     setIsLoading(false);
   }, []);
+
+  const handleUpdateLead = (updatedLead: Lead) => {
+    setLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
+    setSelectedLead(updatedLead); // Keep the panel open with updated info
+  };
   
   return (
     <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
@@ -163,10 +230,7 @@ export default function PipelinePage() {
                     </div>
                 ) : (
                 pipelineStages.map((etapa) => {
-                  const stageLeads = (leads || []).filter(l => {
-                      if (etapa === 'Seguimiento') return l.etapa === 'Reunión' || l.etapa === 'Oportunidad';
-                      return l.etapa === etapa;
-                  });
+                  const stageLeads = (leads || []).filter(l => l.etapa === etapa);
                   const config = stageConfig[etapa] || stageConfig['Descartado'];
                   const colors = stageColors[config.color];
 
@@ -202,10 +266,8 @@ export default function PipelinePage() {
             </div>
         </div>
         <SheetContent className="w-full sm:max-w-2xl p-0 bg-card border-l overflow-hidden">
-            <LeadDetailPanel lead={selectedLead} />
+            <LeadDetailPanel lead={selectedLead} onUpdateLead={handleUpdateLead} />
         </SheetContent>
     </Sheet>
   );
 }
-
-    

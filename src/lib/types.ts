@@ -78,6 +78,12 @@ export interface Lead {
     upsCustomer?: string;
     enterpriseCategory?: string;
   };
+  
+  historial?: {
+    fecha: string;
+    usuario: string;
+    nota: string;
+  }[];
 
   // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
   /** @deprecated */

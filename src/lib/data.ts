@@ -61,6 +61,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -115,6 +116,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "3. Medium"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -169,6 +171,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -223,6 +226,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "2. Small"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -277,6 +281,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -331,6 +336,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -384,6 +390,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -438,6 +445,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -490,6 +498,7 @@ export const LEADS: Lead[] = [
       "exportImport": "Data Not Available",
       "upsCustomer": "NO"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -544,6 +553,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -598,6 +608,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "YES",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -652,6 +663,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -706,6 +718,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -760,6 +773,7 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   },
@@ -814,9 +828,8 @@ export const LEADS: Lead[] = [
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
+    "historial": [],
     "señales": [],
     "analisisIA": ""
   }
 ]
-
-    

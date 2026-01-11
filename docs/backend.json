@@ -135,6 +135,19 @@
                 "enterpriseCategory": { "type": "string" }
             }
         },
+        "historial": {
+            "type": "array",
+            "description": "A log of interactions and notes for the lead.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "fecha": { "type": "string", "format": "date-time" },
+                    "usuario": { "type": "string" },
+                    "nota": { "type": "string" }
+                },
+                "required": ["fecha", "usuario", "nota"]
+            }
+        },
         "señales": {
           "type": "array",
           "description": "DEPRECATED: An array of signals or indicators associated with the lead.",
