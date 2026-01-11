@@ -1,0 +1,67 @@
+/**
+ * # Core Philosophy
+ * This ruleset enforces a collaborative data model for a lead management system.
+ * The primary security principle is that all authenticated users are considered trusted
+ * collaborators with full access to create, read, update, and delete any lead data.
+ * Access is denied to any unauthenticated (anonymous) user.
+ *
+ * # Data Structure
+ * The data is organized in a single top-level collection:
+ * - /leads/{leadId}: Stores individual lead documents.
+ *
+ * # Key Security Decisions
+ * - **Authenticated Access Only**: All operations (read and write) require the user to be signed in.
+ * - **No Document Ownership**: There is no concept of a lead being "owned" by a specific user. Any authenticated user can modify or delete any lead, treating the system as a shared workspace.
+ * - **No Public Access**: No data is readable by the public or unauthenticated users.
+ * - **No User Listing**: User data is not stored in Firestore, so there are no rules governing user profiles or a user collection.
+ *
+ * # Denormalization for Authorization
+ * Since the authorization model is uniform for all authenticated users and does not depend on
+ * per-document ownership or roles, denormalization of authorization data is not required.
+ *
+ * # Structural Segregation
+ * Not applicable, as all data shares the same security profile within a single collection.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Ensures a user is signed in and the document they are trying
+     * to modify or delete actually exists.
+     */
+    function isAuthenticatedAndDocExists() {
+      return isSignedIn() && resource != null;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    /**
+     * @description Allows any authenticated user to read, create, update, and delete any lead document.
+     * @path        /leads/{leadId}
+     * @allow       An authenticated user (create) a new lead document.
+     * @deny        An unauthenticated user (get) a lead document.
+     * @principle   Grants full data access to all authenticated users, treating the collection as a shared, collaborative space.
+     */
+    match /leads/{leadId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAuthenticatedAndDocExists();
+      allow delete: if isAuthenticatedAndDocExists();
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "Lead": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Lead",
+      "type": "object",
+      "description": "Represents a potential customer or sales opportunity.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the lead.",
+          "format": "uuid"
+        },
+        "empresa": {
+          "type": "string",
+          "description": "The name of the company."
+        },
+        "web": {
+          "type": "string",
+          "description": "The company's website address.",
+          "format": "uri"
+        },
+        "zona": {
+          "type": "string",
+          "description": "The geographical zone the company is located in.",
+          "format": "enum",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sector": {
+          "type": "string",
+          "description": "The industry sector the company belongs to."
+        },
+        "score": {
+          "type": "number",
+          "description": "A score representing the lead's potential, from 0 to 100."
+        },
+        "etapa": {
+          "type": "string",
+          "description": "The current stage of the lead in the sales pipeline.",
+          "format": "enum",
+          "items": {
+            "type": "string"
+          }
+        },
+        "señales": {
+          "type": "array",
+          "description": "An array of signals or indicators associated with the lead.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "analisisIA": {
+          "type": "string",
+          "description": "AI-generated analysis of the lead."
+        },
+        "sincronizado": {
+          "type": "boolean",
+          "description": "Indicates whether the lead is synchronized with another system."
+        },
+        "n8nActivo": {
+          "type": "boolean",
+          "description": "Indicates if the lead has an active n8n workflow."
+        }
+      },
+      "required": [
+        "id",
+        "empresa",
+        "web",
+        "zona",
+        "sector",
+        "score",
+        "etapa",
+        "señales",
+        "analisisIA",
+        "sincronizado",
+        "n8nActivo"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/leads/{leadId}",
+        "definition": {
+          "entityName": "Lead",
+          "schema": {
+            "$ref": "#/backend/entities/Lead"
+          },
+          "description": "Collection to store lead data. All documents have the same security requirements.",
+          "params": [
+            {
+              "name": "leadId",
+              "description": "The unique identifier for each lead document."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to manage lead data and AI-driven lead generation for the Hive50 Leads application. It emphasizes authorization independence through denormalization and structural segregation for clarity and security.\n\n*   **Authorization Independence:** Since the application primarily focuses on lead data accessible to all authenticated users (no specific roles or ownership), there's no strict requirement for denormalizing authorization data into subcollections. Access control is primarily managed at the collection level.\n*   **QAPs (Query Access Patterns):** The design uses structural segregation, placing all lead data in a single collection (`/leads`), which simplifies querying and listing operations. Since no private data is stored alongside public data in this collection, security rules can efficiently control access to the entire collection without complex filtering.\n*   **Invariants:** Timestamps can be added to the Lead schema and secured via rules to ensure data integrity.\n\nThis structure balances simplicity, scalability, and security, optimizing for the given application requirements."
+  }
+}
