@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, Mail, Sparkles, Zap } from "lucide-react";
-import { useAuth, initiateAnonymousSignIn } from "@/firebase";
+import { Eye, EyeOff, Mail, Sparkles, Zap, Loader2 } from "lucide-react";
+import { useAuth, initiateEmailSignIn } from "@/firebase";
 
 interface PupilProps {
   size?: number;
@@ -303,7 +303,7 @@ export function AnimatedLoginForm() {
     setIsLoading(true);
 
     try {
-      initiateAnonymousSignIn(auth);
+      initiateEmailSignIn(auth, email, password);
       // The onAuthStateChanged listener in FirebaseProvider will handle the redirect
       // after the sign-in is complete. We can optimistically navigate.
       router.push('/dashboard');
@@ -608,7 +608,7 @@ export function AnimatedLoginForm() {
                 type="email"
                 placeholder="usuario@hive50.ai"
                 value={email}
-                autoComplete="off"
+                autoComplete="email"
                 onChange={(e) => setEmail(e.target.value)}
                 onFocus={() => setIsTyping(true)}
                 onBlur={() => setIsTyping(false)}
@@ -627,6 +627,7 @@ export function AnimatedLoginForm() {
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   value={password}
+                  autoComplete="current-password"
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   className="h-12 pr-10 bg-secondary/50 border-border focus:border-primary"
@@ -675,6 +676,7 @@ export function AnimatedLoginForm() {
               size="lg"
               disabled={isLoading}
             >
+              {isLoading && <Loader2 className="animate-spin mr-2" />}
               {isLoading ? "Accediendo..." : "Acceder"}
             </Button>
           </form>
@@ -696,3 +698,4 @@ export function AnimatedLoginForm() {
     </div>
   );
 }
+    
