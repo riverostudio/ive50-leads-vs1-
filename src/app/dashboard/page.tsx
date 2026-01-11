@@ -267,6 +267,7 @@ const RadarMap = () => {
             mapId="c833b1282a5c9339"
             gestureHandling={'greedy'}
             disableDefaultUI={true}
+            zoomControl={true}
             className="w-full h-full rounded-lg"
           >
             {userLocation?.coords && (
