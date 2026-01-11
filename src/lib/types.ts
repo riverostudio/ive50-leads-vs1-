@@ -15,6 +15,11 @@ export interface Lead {
   zona: ZonaMadrid;
   direccion: string;
   coordenadas: Coordenadas;
+  // Nuevos campos del Excel
+  cif?: string;
+  subIndustria?: string;
+  facturacionAnual?: number;
+  rangoEmpleados?: string;
   
   // Scoring
   score: number; // 0-100
