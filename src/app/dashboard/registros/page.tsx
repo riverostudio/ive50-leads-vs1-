@@ -58,6 +58,8 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -924,4 +926,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
