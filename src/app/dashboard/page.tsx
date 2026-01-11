@@ -1,6 +1,6 @@
 'use client';
 
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo, useRef} from 'react';
 import Link from 'next/link';
 import {LEADS} from '@/lib/data';
 import {
@@ -36,6 +36,7 @@ import {
   InfoWindow,
   Map,
   Pin,
+  useMap,
 } from '@vis.gl/react-google-maps';
 import type {Lead} from '@/lib/types';
 import {getDistanceMatrix, geocodeAddress} from './actions';
@@ -207,6 +208,7 @@ const RadarMap = () => {
   const [distanceInfo, setDistanceInfo] = useState<DistanceInfo | null>(null);
   const [isLoadingDistance, setIsLoadingDistance] = useState(false);
   const {userLocation} = useUserLocation();
+  const map = useMap();
 
   const position = {lat: 40.416775, lng: -3.70379};
 
@@ -230,6 +232,11 @@ const RadarMap = () => {
       setIsLoadingDistance(false);
     }
   };
+  
+  const handleCenterMap = () => {
+    if (!map) return;
+    map.panTo(userLocation?.coords || position);
+  }
 
   return (
     <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-[600px]">
@@ -253,7 +260,7 @@ const RadarMap = () => {
         </div>
       </div>
       <div className="flex-1 relative bg-secondary/50 rounded-lg overflow-hidden">
-        <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+        
           <Map
             defaultCenter={position}
             defaultZoom={9}
@@ -265,9 +272,9 @@ const RadarMap = () => {
             {userLocation?.coords && (
               <AdvancedMarker position={userLocation.coords} title={'Tu ubicación'}>
                  <Pin
-                    background={'hsl(var(--primary))'}
-                    glyphColor={'hsl(var(--primary-foreground))'}
-                    borderColor={'hsl(var(--primary-foreground))'}
+                    background={'#A855F7'}
+                    glyphColor={'#FFFFFF'}
+                    borderColor={'#FFFFFF'}
                   >
                     <User className="w-5 h-5" />
                   </Pin>
@@ -347,11 +354,19 @@ const RadarMap = () => {
               </InfoWindow>
             )}
           </Map>
-        </APIProvider>
+        <Button size="icon" variant="secondary" onClick={handleCenterMap} className="absolute top-2 right-2 rounded-full shadow-lg">
+            <Target className="w-5 h-5"/>
+        </Button>
       </div>
     </div>
   );
 };
+
+const RadarMapWrapper = () => (
+    <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY!}>
+        <RadarMap />
+    </APIProvider>
+)
 
 const ScoreExplanationCard = () => (
   <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
@@ -469,7 +484,7 @@ export default function DashboardPage() {
 
        <div className="space-y-4">
           <UserLocationBar />
-          <RadarMap />
+          <RadarMapWrapper />
        </div>
        
        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col">
