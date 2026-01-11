@@ -34,10 +34,6 @@ export function Header() {
         </div>
       </div>
       <div className="flex items-center gap-4">
-        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary border border-border">
-          <span className="text-xs text-zinc-500">API Status:</span>
-          <span className="text-xs font-bold text-emerald-500">Normal</span>
-        </div>
         <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-[2px]">
           <div className="w-full h-full rounded-full bg-background flex items-center justify-center">
             <span className="font-bold text-foreground text-xs">YO</span>
