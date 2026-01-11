@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import type { ZonaMadrid, Confidence, Lead } from '@/lib/types';
 
 
@@ -79,7 +79,7 @@ const EnrichLeadOutputSchema = z.object({
   zona: z.enum(["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"]),
   direccion: z.string().describe('The full physical address of the company\'s operational headquarters in Madrid.'),
   coordenadas: CoordenadasSchema,
-  score: z.number().min(0).max(100).describe('The HIVE score from 0-100, representing the lead\'s potential.'),
+  score: z.number().min(0).max(100).describe('The Score from 0-100, representing the lead\'s potential.'),
   decision: DecisionSchema,
   resumen: ResumenSchema,
   icpFit: IcpFitSchema,

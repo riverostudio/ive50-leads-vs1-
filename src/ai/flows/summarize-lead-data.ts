@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -41,7 +42,7 @@ Company: {{{empresa}}}
 Website: {{{web}}}
 Location: {{{zona}}}
 Sector: {{{sector}}}
-Hive Score: {{{score}}}
+Score: {{{score}}}
 Signals: {{#each señales}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
 AI Analysis: {{{analisisIA}}}
 

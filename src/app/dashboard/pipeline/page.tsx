@@ -388,7 +388,7 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
                                 <div className={cn("text-3xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
                                     <AnimatedCounter to={lead.score} />
                                 </div>
-                                <div className="text-xs font-semibold text-muted-foreground">HIVE SCORE</div>
+                                <div className="text-xs font-semibold text-muted-foreground">SCORE</div>
                             </div>
                         </div>
                     </SheetHeader>

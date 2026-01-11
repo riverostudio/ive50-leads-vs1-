@@ -536,7 +536,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
               {lead.score}
             </p>
             <p className="text-xs text-muted-foreground font-semibold">
-              HIVE SCORE
+              SCORE
             </p>
           </div>
         </div>

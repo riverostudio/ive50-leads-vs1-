@@ -28,7 +28,9 @@ import {
   Search,
   Info,
   BarChart,
-  ShieldCheck
+  ShieldCheck,
+  AlertTriangle,
+  Calendar,
 } from 'lucide-react';
 import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button';
@@ -318,11 +320,28 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
     map.setZoom(userLocation?.coords ? 12 : 9);
   }
 
-  const legendItems = [
-    { color: 'bg-emerald-500', label: 'Alto Potencial (90+)', score: 90 },
-    { color: 'bg-amber-500', label: 'Potencial Medio (80-89)', score: 80 },
-    { color: 'bg-zinc-500', label: 'Bajo Potencial (<80)', score: 0 },
-  ];
+  const allLegends = {
+    todas: [
+        { color: 'bg-emerald-500', label: 'Alto Potencial (90+)' },
+        { color: 'bg-amber-500', label: 'Potencial Medio (80-89)' },
+        { color: 'bg-zinc-500', label: 'Bajo Potencial (<80)' },
+    ],
+    potenciales: [
+        { color: 'bg-emerald-500', label: 'Alto Potencial (90+)' },
+        { color: 'bg-amber-500', label: 'Potencial Medio (80-89)' },
+    ],
+    paraHoy: [
+        { icon: AlertTriangle, color: 'text-red-500', label: 'Acción Vencida' },
+        { icon: Calendar, color: 'text-blue-500', label: 'Acción para Hoy' },
+    ]
+  };
+
+  const activeLegend = useMemo(() => {
+      if (filter === 'Potenciales') return allLegends.potenciales;
+      if (filter === 'Para Hoy') return allLegends.paraHoy;
+      return allLegends.todas;
+  }, [filter]);
+
 
   return (
     <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-[600px]">
@@ -448,15 +467,19 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
             <Target className="w-5 h-5"/>
         </Button>
         <div className="absolute bottom-2 left-2 bg-card/80 backdrop-blur-sm p-2 rounded-lg shadow-lg border border-border">
-          <h4 className="text-xs font-bold mb-2 px-1">Leyenda de Score</h4>
-          <div className="space-y-1.5">
-            {legendItems.map(item => (
-              <div key={item.label} className="flex items-center gap-2">
-                <span className={cn('w-3 h-3 rounded-full', item.color)}></span>
-                <span className="text-xs text-muted-foreground">{item.label}</span>
-              </div>
-            ))}
-          </div>
+            <h4 className="text-xs font-bold mb-2 px-1">Leyenda</h4>
+            <div className="space-y-1.5">
+                {activeLegend.map(item => (
+                <div key={item.label} className="flex items-center gap-2">
+                    {item.color && item.icon ? (
+                       <item.icon className={cn('w-3 h-3', item.color)} />
+                    ) : (
+                       <span className={cn('w-3 h-3 rounded-full', item.color)}></span>
+                    )}
+                    <span className="text-xs text-muted-foreground">{item.label}</span>
+                </div>
+                ))}
+            </div>
         </div>
       </div>
     </div>
@@ -482,10 +505,10 @@ const ScoreExplanationCard = () => (
       </div>
       <div>
         <h3 className="font-bold text-foreground text-lg">
-          HIVE Score: ¿Cómo funciona la nueva inteligencia?
+          Score: ¿Cómo funciona la inteligencia?
         </h3>
         <p className="text-sm text-muted-foreground mt-1">
-          El score combina inteligencia digital con datos financieros y de riesgo para una calificación 360°. Así se distribuye su importancia:
+          La puntuación es un Índice de Calidad 360° que combina inteligencia digital con datos financieros y de riesgo. Así se distribuye su importancia:
         </p>
       </div>
     </div>
@@ -583,7 +606,7 @@ export default function DashboardPage() {
         />
         <KpiCard
           title="Potenciales (≥80)"
-          description="Leads con score HIVE ≥ 80"
+          description="Leads con score ≥ 80"
           value={kpis.potenciales}
           icon={Target}
           color="verde"
