@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Lead } from '@/lib/types';
@@ -21,22 +21,15 @@ import {
   GitBranch,
   Database,
   PlusCircle,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { getDistanceMatrix, geocodeAddress } from './actions';
+import { getDistanceMatrix } from './actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -49,8 +42,8 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
-import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
+import { enrichAndSaveLead } from './actions';
 
 
 export const IcpChecklistItem = ({
@@ -212,9 +205,7 @@ export const EvidenceItem = ({
 };
 
 const AddLeadForm = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }) => {
-  const firestore = useFirestore();
-  const leadsCollection = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
   const [empresa, setEmpresa] = useState('');
@@ -224,102 +215,62 @@ const AddLeadForm = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!empresa || !web || !sector || !zona) {
+    if (!empresa || !web) {
       toast({
         variant: 'destructive',
-        title: 'Campos incompletos',
-        description: 'Por favor, rellena todos los campos del formulario.',
+        title: 'Campos requeridos',
+        description: 'El nombre de la empresa y la web son obligatorios.',
       });
       return;
     }
-    setIsLoading(true);
+    
+    startTransition(async () => {
+      toast({
+        title: "Analizando empresa...",
+        description: `La IA está investigando a ${empresa}. Esto puede tardar un momento.`,
+      });
 
-    // Geocode address to get coordinates. Let's use zona for a rough geocode
-    const geocodeResult = await geocodeAddress(`${zona}, Madrid, Spain`);
-    const coordenadas = geocodeResult.data || { lat: 40.416775, lng: -3.703790 }; // Default to Madrid center
+      const result = await enrichAndSaveLead({ empresa, web, sector, zona });
 
-    const newLead: Lead = {
-      id: uuidv4(),
-      empresa,
-      web,
-      sector,
-      zona: zona as Lead['zona'],
-      direccion: zona, // Simple for now
-      coordenadas,
-      score: 0, // Manual leads start at 0
-      etapa: 'Investigando',
-      señales: ['Entrada Manual'],
-      analisisIA: 'Lead añadido manualmente, pendiente de análisis.',
-      decision: {
-        razon: 'Lead añadido manualmente.',
-        confianza: 'Baja',
-      },
-      resumen: {
-        que_hace: 'Pendiente de análisis.',
-        por_que_encaja: 'Pendiente de análisis.',
-        riesgos: 'Pendiente de análisis.',
-      },
-      icpFit: {
-        madrid_operativo: 'unknown',
-        internacional: 'unknown',
-        parcel_fit: 'unknown',
-        volumen_estimado: 'unknown',
-        exclusiones_detectadas: false,
-        gigante_obvio: false,
-      },
-      evidencias: {
-        shipping_page: false,
-        returns_page: false,
-        tracking: false,
-        señales_almacen: false,
-        partner_3pl: false,
-      },
-      logistica: {
-        volumen_estimado_tier: 'unknown',
-        tipo_cliente: 'B2C',
-        destino_probable: 'Pendiente de análisis.',
-        producto_probable: 'Pendiente de análisis.',
-      },
-      callPrep: {
-        contacto_sugerido: 'Pendiente de análisis.',
-        guion: 'Pendiente de análisis.',
+      if (result.error) {
+        toast({
+            variant: 'destructive',
+            title: 'Error en el análisis',
+            description: result.error,
+        });
+      } else {
+        toast({
+            variant: 'default',
+            title: "¡Lead enriquecido y guardado!",
+            description: `${empresa} ha sido añadido a tus registros con un score de ${result.data?.score || 0}.`,
+        });
+        onOpenChange(false);
       }
-    };
-    
-    // Non-blocking write to Firestore
-    addDocumentNonBlocking(leadsCollection, newLead);
-
-    toast({
-        title: "Lead añadido",
-        description: `${empresa} ha sido añadido a la base de datos.`,
     });
-    
-    setIsLoading(false);
-    onOpenChange(false);
   };
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
         <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="empresa" className="text-right">Empresa</Label>
-            <Input id="empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="col-span-3" placeholder="Nombre de la empresa" />
+            <Input id="empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="col-span-3" placeholder="Nombre de la empresa" required/>
         </div>
         <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="web" className="text-right">Web</Label>
-            <Input id="web" value={web} onChange={(e) => setWeb(e.target.value)} className="col-span-3" placeholder="ejemplo.com" />
+            <Input id="web" value={web} onChange={(e) => setWeb(e.target.value)} className="col-span-3" placeholder="ejemplo.com" required/>
         </div>
         <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="sector" className="text-right">Sector</Label>
-            <Input id="sector" value={sector} onChange={(e) => setSector(e.target.value)} className="col-span-3" placeholder="Ej: Moda, Cosmética..." />
+            <Input id="sector" value={sector} onChange={(e) => setSector(e.target.value)} className="col-span-3" placeholder="Opcional (Ej: Moda, Cosmética...)" />
         </div>
         <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="zona" className="text-right">Zona</Label>
-            <Input id="zona" value={zona} onChange={(e) => setZona(e.target.value)} className="col-span-3" placeholder="Ej: Fuenlabrada, Centro..." />
+            <Input id="zona" value={zona} onChange={(e) => setZona(e.target.value)} className="col-span-3" placeholder="Opcional (Ej: Fuenlabrada, Centro...)" />
         </div>
         <DialogFooter>
-            <Button type="submit" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Guardar Empresa
+            <Button type="submit" disabled={isPending}>
+                {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                Guardar y Analizar
             </Button>
         </DialogFooter>
     </form>
@@ -508,13 +459,27 @@ function RegistrosPage() {
     if (leadId) {
       setSelectedLeadId(leadId);
     } else if (leads && leads.length > 0 && !selectedLeadId) {
-      setSelectedLeadId(leads[0].id);
+      // Automatically select the first lead if none is selected
+      const sortedLeads = [...leads].sort((a, b) => b.score - a.score);
+      setSelectedLeadId(sortedLeads[0].id);
     }
   }, [searchParams, leads, selectedLeadId]);
+  
+  useEffect(() => {
+    // If a new lead is added (leads array grows), select the newest one.
+    // This is a simple heuristic. A more robust way would be to check timestamps.
+    if (leads && leads.length > 0 && !selectedLeadId) {
+       const sortedLeads = [...leads].sort((a, b) => b.score - a.score);
+       setSelectedLeadId(sortedLeads[0].id);
+    }
+  }, [leads, selectedLeadId]);
+
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
-    return leads.filter(
+    const sorted = [...leads].sort((a, b) => b.score - a.score);
+    if (!searchTerm) return sorted;
+    return sorted.filter(
       (lead) =>
         lead.empresa.toLowerCase().includes(searchTerm.toLowerCase()) ||
         lead.sector.toLowerCase().includes(searchTerm.toLowerCase())
@@ -539,16 +504,15 @@ function RegistrosPage() {
           />
           <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Añadir Lead
+                <Button variant="outline" size="icon" className="shrink-0">
+                    <PlusCircle className="h-4 w-4" />
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="sm:max-w-[480px]">
                 <DialogHeader>
-                    <DialogTitle>Añadir Nuevo Lead Manualmente</DialogTitle>
+                    <DialogTitle>Añadir y Analizar Empresa</DialogTitle>
                     <DialogDescription>
-                        Introduce los detalles de la nueva empresa. El sistema intentará enriquecer los datos más tarde.
+                        Introduce la web de la empresa. La IA se encargará de investigar, analizar y rellenar todos los datos.
                     </DialogDescription>
                 </DialogHeader>
                 <AddLeadForm onOpenChange={setIsFormOpen}/>
@@ -625,10 +589,8 @@ function RegistrosPage() {
 
 export default function RegistrosPageWrapper() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<div className='flex items-center justify-center h-full'><Loader2 className='w-8 h-8 animate-spin' /></div>}>
       <RegistrosPage />
     </Suspense>
   );
 }
-
-    

@@ -1,7 +1,7 @@
 
 
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
-export type Zona = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Norte";
+export type ZonaMadrid = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Madrid Norte" | "Otro";
 export type Confidence = "Alta" | "Media" | "Baja";
 export type Coordenadas = { lat: number; lng: number };
 
@@ -12,16 +12,16 @@ export interface Lead {
   empresa: string;
   web: string;
   sector: string;
-  zona: Zona;
+  zona: ZonaMadrid;
   direccion: string;
-  coordenadas: { lat: number; lng: number };
+  coordenadas: Coordenadas;
   
   // Scoring
   score: number; // 0-100
   etapa: Etapa;
 
   // Nuevos campos detallados
-  decision?: {
+  decision: {
     razon: string;
     confianza: Confidence;
   };
@@ -71,5 +71,3 @@ export interface Lead {
   /** @deprecated */
   analisisIA: string;
 }
-
-    
