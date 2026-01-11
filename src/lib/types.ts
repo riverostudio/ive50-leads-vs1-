@@ -1,10 +1,30 @@
 
-
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
 export type ZonaMadrid = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Madrid Norte" | "Otro";
 export type Confidence = "Alta" | "Media" | "Baja";
 export type Coordenadas = { lat: number; lng: number };
 
+export interface MetricasFinancieras {
+  ebitda?: number;
+  resultadoEjercicio?: number;
+  activoTotal?: number;
+  patrimonioNeto?: number;
+  deudaFinanciera?: number;
+  fondoManiobra?: number;
+  crecimientoVentas?: number; // %
+  crecimientoBeneficios?: number; // %
+}
+
+export interface MetricasRiesgo {
+  ratingPredictivo?: number; // 0-100
+  limiteCreditoRecomendado?: number;
+  paydex?: number; // Días de retraso en pagos
+  impagosRegistrados?: {
+    existe: boolean;
+    importeTotal?: number;
+  };
+  reclamacionesAdministrativas?: boolean;
+}
 
 export interface Lead {
   id: string;
@@ -15,6 +35,9 @@ export interface Lead {
   zona: ZonaMadrid;
   direccion: string;
   coordenadas: Coordenadas;
+  fechaConstitucion?: string;
+  nombreGrupo?: string; // Si pertenece a un grupo de empresas
+
   // Nuevos campos del Excel
   cif?: string;
   subIndustria?: string;
@@ -54,6 +77,9 @@ export interface Lead {
     tracking: boolean;
     señales_almacen: boolean;
     partner_3pl: boolean;
+    traficoWebEstimado?: number;
+    marcasRegistradas?: string[];
+    enlacesRedesSociales?: { [key: string]: string }; // ej: { linkedin: 'url', twitter: 'url' }
   };
 
   logistica: {
@@ -62,11 +88,15 @@ export interface Lead {
     destino_probable: string;
     producto_probable: string;
     red_flags?: string;
+    paisesImport?: string[];
+    paisesExport?: string[];
+    partidasArancelarias?: string[];
   };
   
   callPrep: {
     linkedin_empresa?: string;
-    contacto_sugerido: string;
+    contacto_sugerido: string; // "Director Financiero" o "Juan Pérez - Director Financiero"
+    linkedinDirectivos?: string[];
     guion: string;
   };
 
@@ -84,6 +114,9 @@ export interface Lead {
     usuario: string;
     nota: string;
   }[];
+
+  metricasFinancieras?: MetricasFinancieras;
+  metricasRiesgo?: MetricasRiesgo;
 
   // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
   /** @deprecated */

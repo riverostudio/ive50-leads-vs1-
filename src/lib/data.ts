@@ -112,7 +112,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28022",
       "telefono": "9.11792e+08",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2B",
       "upsCustomer": "NO",
       "enterpriseCategory": "3. Medium"
     },
@@ -167,7 +166,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28031",
       "telefono": "9.1757e+08",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2B",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -222,7 +220,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28290",
       "telefono": "9.1634e+08",
       "exportImport": "Imports/Exports",
-      "b2bB2cPotencial": "B2B",
       "upsCustomer": "NO",
       "enterpriseCategory": "2. Small"
     },
@@ -277,7 +274,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28001",
       "telefono": "1e+18",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2C",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -332,7 +328,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28001",
       "telefono": "1e+18",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2C",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -441,7 +436,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28044",
       "telefono": "1e+18",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2C",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -549,7 +543,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28033",
       "telefono": "1e+18",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2C",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -604,7 +597,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28027",
       "telefono": "1e+18",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2B",
       "upsCustomer": "YES",
       "enterpriseCategory": "1. Micro"
     },
@@ -659,7 +651,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28232",
       "telefono": "9.12777e+08",
       "exportImport": "Imports/Exports",
-      "b2bB2cPotencial": "B2B",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -714,7 +705,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28014",
       "telefono": "6.97415e+08",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2B",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -769,7 +759,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28015",
       "telefono": "1e+18",
       "exportImport": "Data Not Available",
-      "b2bB2cPotencial": "B2C",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
@@ -824,7 +813,6 @@ export const LEADS: Lead[] = [
       "codigoPostal": "28232",
       "telefono": "1e+18",
       "exportImport": "Imports/Exports",
-      "b2bB2cPotencial": "B2C",
       "upsCustomer": "NO",
       "enterpriseCategory": "1. Micro"
     },
