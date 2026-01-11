@@ -20,6 +20,7 @@ import {
   Briefcase,
   GitBranch,
   Database,
+  PlusCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -31,12 +32,25 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { getDistanceMatrix } from './actions';
+import { getDistanceMatrix, geocodeAddress } from './actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from '@/components/ui/label';
+import { v4 as uuidv4 } from 'uuid';
+import { useToast } from '@/hooks/use-toast';
 
 
 export const IcpChecklistItem = ({
@@ -196,6 +210,121 @@ export const EvidenceItem = ({
     </div>
   );
 };
+
+const AddLeadForm = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }) => {
+  const firestore = useFirestore();
+  const leadsCollection = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const [empresa, setEmpresa] = useState('');
+  const [web, setWeb] = useState('');
+  const [sector, setSector] = useState('');
+  const [zona, setZona] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!empresa || !web || !sector || !zona) {
+      toast({
+        variant: 'destructive',
+        title: 'Campos incompletos',
+        description: 'Por favor, rellena todos los campos del formulario.',
+      });
+      return;
+    }
+    setIsLoading(true);
+
+    // Geocode address to get coordinates. Let's use zona for a rough geocode
+    const geocodeResult = await geocodeAddress(`${zona}, Madrid, Spain`);
+    const coordenadas = geocodeResult.data || { lat: 40.416775, lng: -3.703790 }; // Default to Madrid center
+
+    const newLead: Lead = {
+      id: uuidv4(),
+      empresa,
+      web,
+      sector,
+      zona: zona as Lead['zona'],
+      direccion: zona, // Simple for now
+      coordenadas,
+      score: 0, // Manual leads start at 0
+      etapa: 'Investigando',
+      señales: ['Entrada Manual'],
+      analisisIA: 'Lead añadido manualmente, pendiente de análisis.',
+      decision: {
+        razon: 'Lead añadido manualmente.',
+        confianza: 'Baja',
+      },
+      resumen: {
+        que_hace: 'Pendiente de análisis.',
+        por_que_encaja: 'Pendiente de análisis.',
+        riesgos: 'Pendiente de análisis.',
+      },
+      icpFit: {
+        madrid_operativo: 'unknown',
+        internacional: 'unknown',
+        parcel_fit: 'unknown',
+        volumen_estimado: 'unknown',
+        exclusiones_detectadas: false,
+        gigante_obvio: false,
+      },
+      evidencias: {
+        shipping_page: false,
+        returns_page: false,
+        tracking: false,
+        señales_almacen: false,
+        partner_3pl: false,
+      },
+      logistica: {
+        volumen_estimado_tier: 'unknown',
+        tipo_cliente: 'B2C',
+        destino_probable: 'Pendiente de análisis.',
+        producto_probable: 'Pendiente de análisis.',
+      },
+      callPrep: {
+        contacto_sugerido: 'Pendiente de análisis.',
+        guion: 'Pendiente de análisis.',
+      }
+    };
+    
+    // Non-blocking write to Firestore
+    addDocumentNonBlocking(leadsCollection, newLead);
+
+    toast({
+        title: "Lead añadido",
+        description: `${empresa} ha sido añadido a la base de datos.`,
+    });
+    
+    setIsLoading(false);
+    onOpenChange(false);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+        <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="empresa" className="text-right">Empresa</Label>
+            <Input id="empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="col-span-3" placeholder="Nombre de la empresa" />
+        </div>
+        <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="web" className="text-right">Web</Label>
+            <Input id="web" value={web} onChange={(e) => setWeb(e.target.value)} className="col-span-3" placeholder="ejemplo.com" />
+        </div>
+        <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="sector" className="text-right">Sector</Label>
+            <Input id="sector" value={sector} onChange={(e) => setSector(e.target.value)} className="col-span-3" placeholder="Ej: Moda, Cosmética..." />
+        </div>
+        <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="zona" className="text-right">Zona</Label>
+            <Input id="zona" value={zona} onChange={(e) => setZona(e.target.value)} className="col-span-3" placeholder="Ej: Fuenlabrada, Centro..." />
+        </div>
+        <DialogFooter>
+            <Button type="submit" disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Guardar Empresa
+            </Button>
+        </DialogFooter>
+    </form>
+  )
+}
 
 const LeadDetail = ({ lead }: { lead: Lead | null }) => {
   if (!lead) {
@@ -368,6 +497,7 @@ function RegistrosPage() {
   const searchParams = useSearchParams();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   const firestore = useFirestore();
   const leadsQuery = useMemoFirebase(() => collection(firestore, 'leads'), [firestore]);
@@ -377,10 +507,10 @@ function RegistrosPage() {
     const leadId = searchParams.get('id');
     if (leadId) {
       setSelectedLeadId(leadId);
-    } else if (leads && leads.length > 0) {
+    } else if (leads && leads.length > 0 && !selectedLeadId) {
       setSelectedLeadId(leads[0].id);
     }
-  }, [searchParams, leads]);
+  }, [searchParams, leads, selectedLeadId]);
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
@@ -400,12 +530,30 @@ function RegistrosPage() {
     <div className="flex h-[calc(100vh-140px)] animate-in fade-in duration-500">
       {/* Left Panel: List */}
       <div className="w-full max-w-sm border-r border-border flex flex-col">
-        <div className="p-4 border-b border-border">
+        <div className="p-4 border-b border-border flex items-center gap-2">
           <Input
             placeholder="Buscar por empresa o sector..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            className="flex-1"
           />
+          <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Añadir Lead
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>Añadir Nuevo Lead Manualmente</DialogTitle>
+                    <DialogDescription>
+                        Introduce los detalles de la nueva empresa. El sistema intentará enriquecer los datos más tarde.
+                    </DialogDescription>
+                </DialogHeader>
+                <AddLeadForm onOpenChange={setIsFormOpen}/>
+            </DialogContent>
+          </Dialog>
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           {isLoading && (
@@ -482,3 +630,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
