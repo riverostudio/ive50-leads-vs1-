@@ -79,6 +79,7 @@ const AnimatedCounter = ({to}: {to: number}) => {
 
 const KpiCard = ({
   title,
+  description,
   value,
   icon: Icon,
   color,
@@ -86,6 +87,7 @@ const KpiCard = ({
   isLoading
 }: {
   title: string;
+  description: string;
   value: number;
   icon: React.ElementType;
   color: string;
@@ -101,8 +103,9 @@ const KpiCard = ({
   if (isLoading) {
     return (
         <div className="relative p-6 rounded-2xl bg-card border border-border shadow-lg shadow-black/5 overflow-hidden">
-            <Skeleton className="h-8 w-2/3 mb-2" />
+            <Skeleton className="h-6 w-2/3 mb-2" />
             <Skeleton className="h-10 w-1/3" />
+            <Skeleton className="h-4 w-1/2 mt-3" />
         </div>
     )
   }
@@ -127,6 +130,7 @@ const KpiCard = ({
             <Icon className={cn('w-6 h-6', `text-${color}`)} />
           </div>
         </div>
+        <p className="text-xs text-muted-foreground/80 mt-1">{description}</p>
         <div className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
           <TrendingUp className="w-4 h-4 text-emerald-500" />
           <span>{change} esta semana</span>
@@ -266,9 +270,7 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
   
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
-    const today = new Date();
-    today.setHours(0,0,0,0);
-
+    
     switch (filter) {
       case 'Potenciales':
         return leads.filter(lead => lead.score >= 80);
@@ -276,6 +278,8 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
         return leads.filter(lead => {
           if (!lead.proximaAccion?.fecha) return false;
           const actionDate = parseISO(lead.proximaAccion.fecha);
+          const today = new Date();
+          today.setHours(0,0,0,0);
           return isToday(actionDate) || isPast(actionDate);
         });
       case 'Todas':
@@ -570,6 +574,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <KpiCard
           title="Total Empresas"
+          description="Todos los leads en BBDD"
           value={kpis.total}
           icon={Database}
           color="azul"
@@ -578,6 +583,7 @@ export default function DashboardPage() {
         />
         <KpiCard
           title="Potenciales (≥80)"
+          description="Leads con score HIVE ≥ 80"
           value={kpis.potenciales}
           icon={Target}
           color="verde"
@@ -586,6 +592,7 @@ export default function DashboardPage() {
         />
         <KpiCard
           title="Pendientes de Llamar"
+          description="Potenciales en etapa 'Nuevo' o 'Investigando'"
           value={kpis.pendientes}
           icon={Phone}
           color="morado"
