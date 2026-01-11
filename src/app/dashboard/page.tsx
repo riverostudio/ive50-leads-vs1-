@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, {useState, useEffect, useMemo, useRef} from 'react';
@@ -212,6 +213,18 @@ const RadarMap = () => {
   const map = useMap();
 
   const position = {lat: 40.416775, lng: -3.70379};
+  
+  const filteredLeads = useMemo(() => {
+    switch (filter) {
+      case 'Potenciales':
+        return LEADS.filter(lead => lead.score >= 80);
+      case 'Nuevas':
+        return LEADS.filter(lead => lead.etapa === 'Nuevo');
+      case 'Todas':
+      default:
+        return LEADS;
+    }
+  }, [filter]);
 
   if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
     return (
@@ -290,7 +303,7 @@ const RadarMap = () => {
               </AdvancedMarker>
             )}
 
-            {LEADS.map((lead) => (
+            {filteredLeads.map((lead) => (
               <AdvancedMarker
                 key={lead.id}
                 position={lead.coordenadas}
@@ -655,3 +668,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
