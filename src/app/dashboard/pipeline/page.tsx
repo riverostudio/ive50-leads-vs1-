@@ -1,20 +1,24 @@
 
-
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import type { Etapa, Lead } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Phone, Mail, MessageSquare, Globe, MoveRight, ChevronRight, Loader2, Edit, Save } from 'lucide-react';
+import { 
+    Phone, Mail, Globe, Save, Loader2, Edit,
+    Building, Briefcase, BarChart, TrendingUp, TrendingDown, Shield, Handshake, Target,
+    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { IcpChecklistItem, EvidenceItem } from '../registros/page'; // Re-using components
+import { IcpChecklistItem } from '../registros/page';
 import { LEADS } from '@/lib/data';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -34,7 +38,6 @@ const stageColors: Record<string, { bg: string; text: string; border: string }> 
   zinc: { bg: "bg-zinc-500/10", text: "text-zinc-600", border: "border-zinc-500" },
 };
 
-
 const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => void }) => {
   const scoreColor = lead.score >= 90 ? 'text-emerald-500' : lead.score >= 80 ? 'text-amber-500' : 'text-muted-foreground';
 
@@ -52,9 +55,6 @@ const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => vo
 
       <div className="flex flex-wrap gap-1.5 mt-3">
         <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-foreground font-medium">{lead.sector}</span>
-        {lead.señales && lead.señales[0] &&
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary border text-muted-foreground">{lead.señales[0]}</span>
-        }
       </div>
 
       <div className="border-t border-dashed border-border my-3"></div>
@@ -73,6 +73,107 @@ const LeadCard = ({ lead, onSelect }: { lead: Lead, onSelect: (lead: Lead) => vo
   );
 };
 
+// -- Visual Components for LeadDetailPanel --
+
+const AnimatedCounter = ({ to, isCurrency = false }: { to: number; isCurrency?: boolean }) => {
+    const [count, setCount] = useState(0);
+  
+    useEffect(() => {
+      let startTimestamp: number | null = null;
+      const duration = 1200;
+  
+      const step = (timestamp: number) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        setCount(progress * to);
+  
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        }
+      };
+      requestAnimationFrame(step);
+    }, [to]);
+  
+    const formatNumber = (num: number) => {
+        if (isCurrency) {
+            return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(num);
+        }
+        return new Intl.NumberFormat('es-ES').format(parseFloat(num.toFixed(0)));
+    }
+
+    return <span>{formatNumber(count)}</span>;
+};
+
+const TrendIndicator = ({ value }: { value: number | undefined }) => {
+    if (value === undefined || value === null) return <span className="text-muted-foreground">-</span>;
+    const isPositive = value >= 0;
+    const Icon = isPositive ? TrendingUp : TrendingDown;
+    const color = isPositive ? 'text-emerald-500' : 'text-red-500';
+  
+    return (
+      <span className={cn("flex items-center font-semibold", color)}>
+        <Icon className="w-4 h-4 mr-1" /> {value.toFixed(2)}%
+      </span>
+    );
+};
+
+const RiskGauge = ({ score }: { score: number | undefined }) => {
+    if (score === undefined || score === null) return <div className='text-center text-muted-foreground'>N/A</div>;
+    const rotation = (score / 100) * 180 - 90;
+    let color = 'hsl(var(--primary))';
+    if (score < 40) color = 'hsl(var(--destructive))';
+    else if (score < 70) color = '#f59e0b'; // amber-500
+  
+    return (
+        <div className="relative w-40 h-20 mx-auto">
+            <div className="absolute inset-0 overflow-hidden rounded-t-full">
+                <div className="absolute w-full h-full bg-muted rounded-t-full"></div>
+                <div className="absolute w-full h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-red-500 rounded-t-full opacity-70"></div>
+            </div>
+            <div 
+                className="absolute bottom-0 left-1/2 w-1 h-1/2 bg-foreground origin-bottom transition-transform duration-1000 ease-out"
+                style={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
+            ></div>
+            <div className="absolute bottom-0 left-0 right-0 h-4 bg-card"></div>
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
+                <div className="text-2xl font-bold" style={{ color }}>{score}</div>
+                <div className="text-xs text-muted-foreground uppercase">Riesgo</div>
+            </div>
+        </div>
+    );
+};
+
+const InfoCard = ({ icon: Icon, title, children, className }: { icon: React.ElementType, title: string, children: React.ReactNode, className?: string }) => (
+    <motion.div 
+        className={cn("bg-card/80 border border-border rounded-xl p-4 shadow-sm", className)}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+    >
+        <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+            <Icon className="w-5 h-5 text-primary" /> {title}
+        </h3>
+        {children}
+    </motion.div>
+);
+
+const MetricItem = ({ label, value, isCurrency = false }: { label: string, value: number | string | undefined | null, isCurrency?: boolean }) => (
+    <div className="flex justify-between items-center text-sm py-1.5">
+        <p className="text-muted-foreground">{label}</p>
+        <div className="font-semibold text-foreground text-right">
+            {typeof value === 'number' ? <AnimatedCounter to={value} isCurrency={isCurrency} /> : (value || <span className="text-muted-foreground/70">Desconocido</span>)}
+        </div>
+    </div>
+);
+
+const RiskMetricItem = ({ label, value, children }: { label: string, value?: React.ReactNode, children?: React.ReactNode }) => (
+    <div className="flex justify-between items-center text-sm py-1.5">
+        <p className="text-muted-foreground">{label}</p>
+        <div className="font-semibold text-foreground text-right">
+            {children || value || <span className="text-muted-foreground/70">Desconocido</span>}
+        </div>
+    </div>
+);
 
 const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead: (updatedLead: Lead) => void}) => {
     const [newNote, setNewNote] = useState('');
@@ -94,7 +195,7 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
             ...(lead.historial || []),
             {
                 fecha: new Date().toISOString(),
-                usuario: 'Álvaro', // This would be dynamic in a real app
+                usuario: 'Álvaro',
                 nota: newNote,
             }
         ];
@@ -106,63 +207,105 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
             description: `Se ha añadido una nueva nota al historial de ${lead.empresa}.`,
         });
     };
-    
 
+    const fin = lead.metricasFinancieras;
+    const risk = lead.metricasRiesgo;
+    
     return (
-        <div className="h-full flex flex-col">
-             <SheetHeader className="p-6 border-b bg-card/95 backdrop-blur-sm sticky top-0">
-                <SheetTitle className="text-2xl font-bold">{lead.empresa}</SheetTitle>
-                <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
-                    {lead.web} <Globe className="w-3 h-3" />
-                </a>
-            </SheetHeader>
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-                {/* Resumen Ejecutivo */}
-                <div className='space-y-3'>
-                    <h3 className="font-semibold text-lg text-foreground">Resumen Ejecutivo</h3>
-                    <p className="text-sm text-muted-foreground">{lead.resumen.que_hace}</p>
-                    <ul className="space-y-1.5 text-sm">
-                        <li className='flex items-start gap-2'><div><span className='font-semibold text-emerald-600'>Encaja:</span> {lead.resumen.por_que_encaja}</div></li>
-                        <li className='flex items-start gap-2'><div><span className='font-semibold text-red-600'>Riesgos:</span> {lead.resumen.riesgos}</div></li>
-                    </ul>
+        <div className="h-full flex flex-col bg-secondary/30">
+            <SheetHeader className="p-4 border-b bg-card/95 backdrop-blur-sm sticky top-0 z-10">
+                <div className="flex justify-between items-start">
+                    <div>
+                        <SheetTitle className="text-xl font-bold">{lead.empresa}</SheetTitle>
+                        <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                            {lead.web} <Globe className="w-3 h-3" />
+                        </a>
+                    </div>
+                    <div className="text-center">
+                        <div className={cn("text-3xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
+                            <AnimatedCounter to={lead.score} />
+                        </div>
+                        <div className="text-xs font-semibold text-muted-foreground">HIVE SCORE</div>
+                    </div>
                 </div>
-                 <hr className='border-border' />
-                {/* ICP Fit */}
-                <div className='space-y-3'>
-                    <h3 className="font-semibold text-lg">ICP Fit (Checklist)</h3>
-                    <div className="space-y-2">
+            </SheetHeader>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+                <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
+                    <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
+                    <ul className="space-y-2 text-sm mt-3">
+                        <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen.por_que_encaja || 'Análisis pendiente'}</li>
+                        <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen.riesgos || 'Análisis pendiente'}</li>
+                    </ul>
+                </InfoCard>
+
+                <InfoCard icon={Target} title="ICP Fit (Checklist)">
+                    <div className="space-y-1.5">
                         <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
                         <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
                         <IcpChecklistItem label="Formato Parcel (<25kg)" value={lead.icpFit.parcel_fit} />
                         <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
                     </div>
-                </div>
-                 <hr className='border-border' />
-                {/* Contacto y Guion */}
-                 <div className='space-y-4'>
-                    <h3 className="font-semibold text-lg">Contacto y Guion</h3>
-                    <div className="p-4 bg-secondary/50 rounded-lg border space-y-4 text-sm">
-                        <div>
-                            <p className="text-muted-foreground">Posible Contacto Objetivo:</p>
-                            <p className="font-semibold text-foreground">{lead.callPrep.contacto_sugerido}</p>
+                </InfoCard>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <InfoCard icon={BarChart} title="Salud Financiera">
+                        <MetricItem label="Facturación Anual" value={fin?.ebitda} isCurrency />
+                        <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} isCurrency />
+                        <MetricItem label="Activo Total" value={fin?.activoTotal} isCurrency />
+                        <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} isCurrency />
+                        <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} isCurrency />
+                        <div className="flex justify-between items-center text-sm py-1.5">
+                            <p className="text-muted-foreground">Crec. Ventas</p>
+                            <TrendIndicator value={fin?.crecimientoVentas} />
                         </div>
-                        <div className="p-4 bg-background rounded-lg border border-dashed border-primary/50">
-                            <h5 className='font-semibold text-primary mb-2'>Guion de Llamada Rápido</h5>
-                            <p className='text-sm text-foreground/90'>{lead.callPrep.guion}</p>
+                    </InfoCard>
+                    <InfoCard icon={Shield} title="Indicadores de Riesgo">
+                        <div className="mb-2">
+                             <RiskGauge score={risk?.ratingPredictivo} />
+                        </div>
+                        <RiskMetricItem label="Límite Crédito Rec.">
+                            <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
+                        </RiskMetricItem>
+                        <RiskMetricItem label="Retraso Pago (Paydex)">
+                            <span>{risk?.paydex || 0} días</span>
+                        </RiskMetricItem>
+                        <RiskMetricItem label="Impagos Registrados">
+                            {risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
+                        </RiskMetricItem>
+                    </InfoCard>
+                </div>
+
+                <InfoCard icon={Handshake} title="Inteligencia de Contacto">
+                     <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
+                        <div>
+                            <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
+                            <p className="font-semibold text-foreground text-base">{lead.callPrep.contacto_sugerido || 'Análisis pendiente'}</p>
+                        </div>
+                         {lead.callPrep.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
+                            <div>
+                                <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
+                                <div className="flex flex-wrap gap-2 mt-1">
+                                    {lead.callPrep.linkedinDirectivos.map((url, i) => (
+                                        <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 font-semibold">Perfil {i+1}</a>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
+                            <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
+                            <p className='text-sm text-foreground/90'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
                         </div>
                     </div>
-                 </div>
-                 <hr className='border-border' />
-                {/* Historial */}
-                <div className='space-y-4'>
-                    <h3 className="font-semibold text-lg">Historial y Notas</h3>
-                    <div className="space-y-4">
+                </InfoCard>
+                
+                <InfoCard icon={NotebookText} title="Historial y Notas">
+                    <div className="space-y-3">
                         <div className="space-y-2">
                              <Textarea 
                                 value={newNote}
                                 onChange={(e) => setNewNote(e.target.value)}
                                 className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
-                                rows={4} 
+                                rows={3} 
                                 placeholder="Añadir notas de la llamada, próxima acción..."
                             />
                             <Button onClick={handleSaveNote} size="sm" className="w-full">
@@ -171,12 +314,14 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
                         </div>
                         
                         {(lead.historial && lead.historial.length > 0) ? (
-                            <div className="space-y-4">
+                            <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
                                 {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
                                     <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
-                                        <p className="font-semibold text-foreground">{item.nota}</p>
-                                        <p className="text-xs text-muted-foreground mt-2">
-                                            {item.usuario} - {format(parseISO(item.fecha), "d 'de' LLLL 'de' yyyy 'a las' HH:mm", { locale: es })}
+                                        <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
+                                        <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
+                                            <User className="w-3 h-3" /> {item.usuario}
+                                            <span className="text-muted-foreground/50">•</span>
+                                            <Calendar className="w-3 h-3" /> {format(parseISO(item.fecha), "d MMM yyyy, HH:mm", { locale: es })}
                                         </p>
                                     </div>
                                 ))}
@@ -187,7 +332,7 @@ const LeadDetailPanel = ({lead, onUpdateLead}: {lead: Lead | null, onUpdateLead:
                             </div>
                         )}
                     </div>
-                </div>
+                </InfoCard>
             </div>
         </div>
     );
@@ -271,3 +416,5 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
+
+    
