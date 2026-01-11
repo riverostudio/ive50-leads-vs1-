@@ -22,7 +22,24 @@ import {
   Database,
   PlusCircle,
   Sparkles,
-  MoreHorizontal
+  MoreHorizontal,
+  BarChart,
+  Shield,
+  Handshake,
+  User,
+  NotebookText,
+  AlertTriangle,
+  CheckCircle,
+  Save,
+  Users,
+  Linkedin,
+  Calendar,
+  XCircle,
+  Target,
+  Phone,
+  Mail,
+  TrendingUp,
+  TrendingDown
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -46,7 +63,10 @@ import { useToast } from '@/hooks/use-toast';
 import { enrichAndSaveLead } from './actions';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ETAPAS } from '@/lib/data';
-
+import { motion } from 'framer-motion';
+import { Textarea } from '@/components/ui/textarea';
+import { format, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Nuevo": { title: "Nuevos Leads", color: "cyan" },
@@ -127,6 +147,38 @@ export const IcpChecklistItem = ({
       </span>
     </div>
   );
+};
+
+
+const AnimatedCounter = ({ to, isCurrency = false, className }: { to: number; isCurrency?: boolean; className?: string }) => {
+    const [count, setCount] = useState(0);
+  
+    useEffect(() => {
+      let startTimestamp: number | null = null;
+      const duration = 1200;
+  
+      const step = (timestamp: number) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        setCount(progress * to);
+  
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+            setCount(to);
+        }
+      };
+      requestAnimationFrame(step);
+    }, [to]);
+  
+    const formatNumber = (num: number) => {
+        if (isCurrency) {
+            return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(num);
+        }
+        return new Intl.NumberFormat('es-ES').format(parseFloat(num.toFixed(0)));
+    }
+
+    return <span className={className}>{formatNumber(count)}</span>;
 };
 
 
@@ -230,7 +282,7 @@ export const EvidenceItem = ({
   value,
 }: {
   title: string;
-  value: string | string[] | boolean;
+  value: string | string[] | boolean | number | undefined;
 }) => {
   const renderValue = () => {
     if (typeof value === 'boolean') {
@@ -243,7 +295,10 @@ export const EvidenceItem = ({
     if (Array.isArray(value)) {
       return value.join(', ');
     }
-    return value;
+    if(typeof value === 'number') {
+        return value.toLocaleString('es-ES');
+    }
+    return value || 'N/A';
   };
 
   return (
@@ -328,10 +383,90 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
   )
 }
 
+const InfoCard = ({ icon: Icon, title, children, className }: { icon: React.ElementType, title: string, children: React.ReactNode, className?: string }) => (
+    <StyledCard className={cn("p-4", className)}>
+        <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+            <Icon className="w-5 h-5 text-primary" /> {title}
+        </h3>
+        {children}
+    </StyledCard>
+);
+
+const TrendIndicator = ({ value }: { value: number | undefined }) => {
+    if (value === undefined || value === null) return <span className="text-muted-foreground">-</span>;
+    const isPositive = value >= 0;
+    const Icon = isPositive ? TrendingUp : TrendingDown;
+    const color = isPositive ? 'text-emerald-500' : 'text-red-500';
+  
+    return (
+      <span className={cn("flex items-center font-semibold", color)}>
+        <Icon className="w-4 h-4 mr-1" /> {value.toFixed(2)}%
+      </span>
+    );
+};
+
+const RiskGauge = ({ score }: { score: number | undefined }) => {
+    if (score === undefined || score === null) return <div className='text-center text-muted-foreground'>N/A</div>;
+    const [animatedScore, setAnimatedScore] = useState(0);
+    useEffect(() => {
+        const animation = requestAnimationFrame(() => setAnimatedScore(score));
+        return () => cancelAnimationFrame(animation);
+    }, [score]);
+
+    const rotation = (animatedScore / 100) * 180 - 90;
+    let color = 'hsl(var(--primary))';
+    if (animatedScore < 40) color = 'hsl(var(--destructive))';
+    else if (animatedScore < 70) color = '#f59e0b'; // amber-500
+  
+    return (
+        <div className="relative w-40 h-20 mx-auto">
+            <div className="absolute inset-0 overflow-hidden rounded-t-full">
+                <div className="absolute w-full h-full bg-muted rounded-t-full"></div>
+                <div className="absolute w-full h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-red-500 rounded-t-full opacity-70"></div>
+            </div>
+            <motion.div 
+                className="absolute bottom-0 left-1/2 w-1 h-1/2 bg-foreground origin-bottom"
+                initial={{ transform: 'translateX(-50%) rotate(-90deg)' }}
+                animate={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
+                transition={{ type: "spring", stiffness: 100, damping: 15 }}
+            >
+                <div className='absolute -top-1 -left-1 w-3 h-3 rounded-full bg-foreground border-2 border-card'></div>
+            </motion.div>
+            <div className="absolute bottom-0 left-0 right-0 h-4 bg-card"></div>
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
+                <div className="text-2xl font-bold" style={{ color }}><AnimatedCounter to={score} /></div>
+                <div className="text-xs text-muted-foreground uppercase">Riesgo</div>
+            </div>
+        </div>
+    );
+};
+
+const MetricItem = ({ label, value, isCurrency = false }: { label: string, value: number | string | undefined | null, isCurrency?: boolean }) => (
+    <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+        <p className="text-muted-foreground">{label}</p>
+        <div className="font-semibold text-foreground text-right">
+            {typeof value === 'number' ? <AnimatedCounter to={value} isCurrency={isCurrency} /> : (value || <span className="text-muted-foreground/70">N/A</span>)}
+        </div>
+    </div>
+);
+
+const RiskMetricItem = ({ label, value, children }: { label: string, value?: React.ReactNode, children?: React.ReactNode }) => (
+    <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+        <p className="text-muted-foreground">{label}</p>
+        <div className="font-semibold text-foreground text-right">
+            {children || value || <span className="text-muted-foreground/70">N/A</span>}
+        </div>
+    </div>
+);
+
+
 const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void }) => {
+    const [newNote, setNewNote] = useState('');
+    const { toast } = useToast();
+
   if (!lead) {
     return (
-      <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+      <div className="w-full h-full flex items-center justify-center text-muted-foreground bg-secondary/20">
         <div className="text-center">
           <Database className="w-12 h-12 mx-auto mb-2" />
           <p>Selecciona un lead para ver los detalles</p>
@@ -343,10 +478,40 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
   const scoreColor =
     lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
+    const handleSaveNote = () => {
+        if (!newNote.trim()) {
+            toast({
+                variant: 'destructive',
+                title: 'Nota vacía',
+                description: 'Por favor, escribe algo en la nota.',
+            });
+            return;
+        }
+
+        const updatedHistory = [
+            ...(lead.historial || []),
+            {
+                fecha: new Date().toISOString(),
+                usuario: 'Álvaro', // Assuming current user
+                nota: newNote,
+            }
+        ];
+
+        onUpdateLead({ ...lead, historial: updatedHistory });
+        setNewNote('');
+        toast({
+            title: 'Nota guardada',
+            description: `Se ha añadido una nueva nota al historial de ${lead.empresa}.`,
+        });
+    };
+
+    const fin = lead.metricasFinancieras;
+    const risk = lead.metricasRiesgo;
+
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col bg-secondary/30">
       {/* Header */}
-      <div className="p-6 border-b border-border">
+      <div className="p-6 border-b border-border bg-card">
         <div className="flex justify-between items-start">
           <div>
             <h2 className="text-2xl font-bold text-foreground">
@@ -388,109 +553,109 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-           <KpiCard title="Etapa" value={<StageSelector lead={lead} onUpdateLead={onUpdateLead} />} icon={GitBranch} />
-          <KpiCard
-            title="Tipo Cliente"
-            value={lead.logistica.tipo_cliente}
-            icon={lead.logistica.tipo_cliente === 'B2B' ? Building : Briefcase}
-          />
-          <KpiCard
-            title="Volumen Estimado"
-            value={`${lead.logistica.volumen_estimado_tier} env/día`}
-            icon={Package}
-          />
-          <RouteKpiCard lead={lead} />
-        </div>
+        <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
+            <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
+            <ul className="space-y-2 text-sm mt-3">
+                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen.por_que_encaja || 'Análisis pendiente'}</li>
+                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen.riesgos || 'Análisis pendiente'}</li>
+            </ul>
+        </InfoCard>
 
-        {/* AI Analysis */}
-        <StyledCard>
-          <div className="flex items-start gap-4">
-            <div className="p-2 bg-primary/10 rounded-lg mt-1">
-              <Bot className="w-5 h-5 text-primary" />
+        <InfoCard icon={Target} title="ICP Fit (Checklist)">
+            <div className="space-y-1.5">
+                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
+                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
+                <IcpChecklistItem label="Formato Parcel (<25kg)" value={lead.icpFit.parcel_fit} />
+                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
             </div>
-            <div>
-              <h3 className="font-semibold text-foreground">
-                Análisis Ejecutivo IA
-              </h3>
-              <p className="text-sm text-emerald-600 font-semibold mt-2">
-                ¿Por qué encaja?
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {lead.resumen.por_que_encaja}
-              </p>
-              <p className="text-sm text-red-600 font-semibold mt-2">
-                Posibles Riesgos
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {lead.resumen.riesgos}
-              </p>
-            </div>
-          </div>
-        </StyledCard>
-
-        {/* ICP & Evidences */}
+        </InfoCard>
+        
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <StyledCard>
-            <h3 className="font-semibold text-foreground mb-3">
-              ICP Fit (Checklist)
-            </h3>
-            <div className="space-y-2">
-              <IcpChecklistItem
-                label="Ubicación Madrid (Operativa)"
-                value={lead.icpFit.madrid_operativo}
-              />
-              <IcpChecklistItem
-                label="Actividad Internacional"
-                value={lead.icpFit.internacional}
-              />
-              <IcpChecklistItem
-                label="Formato Parcel (<25kg)"
-                value={lead.icpFit.parcel_fit}
-              />
-              <IcpChecklistItem
-                label="Volumen >50/día (Estimado)"
-                value={lead.icpFit.volumen_estimado}
-              />
-            </div>
-          </StyledCard>
-          <StyledCard>
-            <h3 className="font-semibold text-foreground mb-3">
-              Evidencias Digitales
-            </h3>
-            <div className="space-y-1">
-              <EvidenceItem
-                title="E-commerce"
-                value={lead.evidencias.stack_ecommerce || 'N/A'}
-              />
-              <EvidenceItem
-                title="Idiomas"
-                value={lead.evidencias.idiomas || []}
-              />
-              <EvidenceItem
-                title="Página de Envíos"
-                value={lead.evidencias.shipping_page}
-              />
-              <EvidenceItem
-                title="Ofertas de Almacén"
-                value={lead.evidencias.señales_almacen}
-              />
-            </div>
-          </StyledCard>
+            <InfoCard icon={BarChart} title="Salud Financiera">
+                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual || lead.facturacionAnual} isCurrency />
+                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} isCurrency />
+                <MetricItem label="Activo Total" value={fin?.activoTotal} isCurrency />
+                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} isCurrency />
+                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} isCurrency />
+                <div className="flex justify-between items-center text-sm py-1.5">
+                    <p className="text-muted-foreground">Crec. Ventas</p>
+                    <TrendIndicator value={fin?.crecimientoVentas} />
+                </div>
+            </InfoCard>
+            <InfoCard icon={Shield} title="Indicadores de Riesgo">
+                <div className="mb-2">
+                     <RiskGauge score={risk?.ratingPredictivo} />
+                </div>
+                <RiskMetricItem label="Límite Crédito Rec.">
+                    <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
+                </RiskMetricItem>
+                <RiskMetricItem label="Retraso Pago (Paydex)">
+                    <span>{risk?.paydex || 'N/A'} días</span>
+                </RiskMetricItem>
+                <RiskMetricItem label="Impagos Registrados">
+                    {(risk?.impagosRegistrados?.existe === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
+                </RiskMetricItem>
+            </InfoCard>
         </div>
 
-         {/* Call Prep */}
-        <StyledCard>
-           <h3 className="font-semibold text-foreground mb-3">
-              Guion de Llamada Rápido
-            </h3>
-            <div className="p-4 bg-secondary/50 rounded-lg border border-dashed border-primary/30">
-                <p className='text-sm text-foreground/90'>{lead.callPrep.guion}</p>
-                 <p className="text-xs text-muted-foreground mt-3">Posible contacto: <span className='font-semibold'>{lead.callPrep.contacto_sugerido}</span></p>
+        <InfoCard icon={Handshake} title="Inteligencia de Contacto">
+             <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
+                <div>
+                    <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
+                    <p className="font-semibold text-foreground text-base">{lead.callPrep.contacto_sugerido || 'Análisis pendiente'}</p>
+                </div>
+                 {lead.callPrep.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
+                    <div>
+                        <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                            {lead.callPrep.linkedinDirectivos.map((url, i) => (
+                                <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 font-semibold">Perfil {i+1}</a>
+                            ))}
+                        </div>
+                    </div>
+                )}
+                <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
+                    <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
+                    <p className='text-sm text-foreground/90'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
+                </div>
             </div>
-        </StyledCard>
-
+        </InfoCard>
+        
+        <InfoCard icon={NotebookText} title="Historial y Notas">
+            <div className="space-y-3">
+                <div className="space-y-2">
+                     <Textarea 
+                        value={newNote}
+                        onChange={(e) => setNewNote(e.target.value)}
+                        className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
+                        rows={3} 
+                        placeholder="Añadir notas de la llamada, próxima acción..."
+                    />
+                    <Button onClick={handleSaveNote} size="sm" className="w-full">
+                        <Save className="w-4 h-4 mr-2" /> Guardar Nota
+                    </Button>
+                </div>
+                
+                {(lead.historial && lead.historial.length > 0) ? (
+                    <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+                        {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
+                            <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
+                                <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
+                                <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
+                                    <User className="w-3 h-3" /> {item.usuario}
+                                    <span className="text-muted-foreground/50">•</span>
+                                    <Calendar className="w-3 h-3" /> {format(parseISO(item.fecha), "d MMM yyyy, HH:mm", { locale: es })}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-sm text-center text-muted-foreground italic py-4">
+                        No hay acciones previas.
+                    </div>
+                )}
+            </div>
+        </InfoCard>
       </div>
     </div>
   );
@@ -629,7 +794,7 @@ function RegistrosPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">{lead.sector}</p>
                 <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                    <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
@@ -665,5 +830,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    
