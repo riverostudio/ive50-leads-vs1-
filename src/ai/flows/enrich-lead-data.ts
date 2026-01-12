@@ -87,7 +87,7 @@ const MetricasFinancierasSchema = z.object({
 });
 
 const MetricasRiesgoSchema = z.object({
-    ratingPredictivo: z.number().optional().min(0).max(100).describe('Predictive risk rating (0-100).'),
+    ratingPredictivo: z.number().min(0).max(100).optional().describe('Predictive risk rating (0-100).'),
     limiteCreditoRecomendado: z.number().optional().describe('Recommended credit limit.'),
     paydex: z.number().optional().describe('Average payment delay in days.'),
     impagosRegistrados: z.object({
@@ -194,3 +194,5 @@ const enrichLeadDataFlow = ai.defineFlow(
     return output;
   }
 );
+
+    
