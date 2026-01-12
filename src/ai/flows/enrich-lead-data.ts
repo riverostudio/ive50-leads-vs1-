@@ -8,9 +8,9 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { urlContext } from 'genkit/tools';
 import { z } from 'zod';
 import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
+import { urlContext } from 'genkit/tools';
 
 
 // Tool Schemas
