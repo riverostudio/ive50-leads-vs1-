@@ -197,7 +197,7 @@ const WebResearchInputSchema = z.object({
 const WebResearchOutputSchema = z.object({
   webSummary: z.string().describe("A summary of the company's business model, products, and online presence based on web research."),
   fullAddress: z.string().describe("The full physical operational headquarters address found in the Community of Madrid."),
-  socialLinks: z.object({}).catchall(z.string().url()).optional().describe('An object containing URLs to social media profiles.'),
+  socialLinks: z.record(z.string().url()).optional().describe('An object containing URLs to social media profiles.'),
   websiteLanguages: z.array(z.string()).optional().describe('List of languages found on the website.'),
 });
 
@@ -261,7 +261,7 @@ const EvidenciasSchema = z.object({
   partner_3pl: z.boolean().describe('Is there evidence of partnership with a 3PL provider?'),
   traficoWebEstimado: z.number().optional().describe('Estimated monthly web traffic. Use data from `estimarTraficoWeb` to inform this.'),
   marcasRegistradas: z.array(z.string()).optional().describe('Any registered trademarks found.'),
-  enlacesRedesSociales: z.object({}).catchall(z.string().url()).optional().describe('An object containing URLs to social media profiles (e.g., { linkedin: "...", twitter: "..." }).')
+  enlacesRedesSociales: z.record(z.string().url()).optional().describe('An object containing URLs to social media profiles (e.g., { linkedin: "...", twitter: "..." }).')
 });
 
 const LogisticaSchema = z.object({
@@ -345,7 +345,7 @@ export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 const ToolEnrichmentInputSchema = EnrichLeadInputSchema.extend({
   webSummary: z.string().describe("Summary of the company from web research."),
   fullAddress: z.string().describe("The address found during web research."),
-  socialLinks: z.object({}).catchall(z.string().url()).optional(),
+  socialLinks: z.record(z.string().url()).optional(),
   websiteLanguages: z.array(z.string()).optional(),
 });
 
@@ -445,3 +445,5 @@ const enrichLeadDataFlow = ai.defineFlow(
     return toolEnrichmentOutput;
   }
 );
+
+    
