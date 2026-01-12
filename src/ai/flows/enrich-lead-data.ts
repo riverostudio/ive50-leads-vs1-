@@ -10,7 +10,6 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
-import { urlContext } from 'genkit/tools';
 
 
 // Tool Schemas
@@ -329,7 +328,7 @@ const enrichLeadDataPrompt = ai.definePrompt({
   inputSchema: EnrichLeadInputSchema,
   outputSchema: EnrichLeadOutputSchema,
   model: 'googleai/gemini-1.5-pro-latest',
-  tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb, urlContext()],
+  tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb],
   config: {
     googleSearchRetrieval: {},
   },
@@ -401,5 +400,3 @@ const enrichLeadDataFlow = ai.defineFlow(
     return output;
   }
 );
-
-    
