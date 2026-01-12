@@ -24,5 +24,3 @@ export async function enrichLead(lead: Lead): Promise<{ data?: EnrichLeadOutput;
         return { error: errorMessage };
     }
 }
-
-    

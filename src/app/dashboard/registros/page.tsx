@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
@@ -233,7 +234,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
         description: `La IA está investigando a ${empresa}. Te avisaremos cuando termine.`,
       });
 
-      enrichLead({ empresa, web, sector, zona: zona as any }).then(result => {
+      enrichLead({ empresa, web, sector, zona: zona as any } as Lead).then(result => {
         if (result.error) {
             toast({
                 variant: 'destructive',
@@ -746,7 +747,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                     <AlertDialogTitle>¡Análisis Completado!</AlertDialogTitle>
                     <AlertDialogDescription>
                         El perfil de <span className='font-bold text-foreground'>{lead.empresa}</span> ha sido enriquecido con éxito por la IA.
-                    </AlertDialogDescription>
+                    </Description>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogAction onClick={() => setIsEnrichmentDone(false)}>Ver Lead Actualizado</AlertDialogAction>

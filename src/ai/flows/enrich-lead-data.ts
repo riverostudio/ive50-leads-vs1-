@@ -264,8 +264,8 @@ const EvidenciasSchema = z.object({
 });
 
 const LogisticaSchema = z.object({
-  volumen_estimado_tier: z.enum(['unknown', '50-100', '100-300', '300+']).describe('Estimated daily shipping volume tier.'),
-  tipo_cliente: z.enum(['B2C', 'B2B', 'Mixto']).describe('Primary customer type.'),
+  volumen_estimado_tier: z.enum(['unknown', '50-100', '100-300', '300+']),
+  tipo_cliente: z.enum(['B2C', 'B2B', 'Mixto']),
   destino_probable: z.string().describe('Likely international shipping destinations.'),
   producto_probable: z.string().describe('The type of product they likely ship.'),
   red_flags: z.string().optional().describe('Any logistical red flags.'),
@@ -490,5 +490,3 @@ const enrichLeadDataFlow = ai.defineFlow(
     return toolEnrichmentOutput;
   }
 );
-
-    
