@@ -262,6 +262,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
           const newLead: Lead = {
             id: uuidv4(),
             etapa: 'Investigando',
+            enriquecidoEn: new Date().toISOString(),
             ...result.data,
             historial: [],
         };
@@ -499,6 +500,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 const updatedLead: Lead = {
                     ...lead,
                     ...enrichedData,
+                    enriquecidoEn: new Date().toISOString(),
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
@@ -540,6 +542,12 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             >
               {lead.web} <Globe className="w-3 h-3" />
             </a>
+            {lead.enriquecidoEn && (
+              <div className='mt-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full w-fit'>
+                  <Bot className='w-3.5 h-3.5'/>
+                  <span>Analizado por IA • {format(parseISO(lead.enriquecidoEn), "d MMM yyyy", { locale: es })}</span>
+              </div>
+            )}
           </div>
           <div className="text-center">
             <p
@@ -565,7 +573,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
           </span>
           <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm" className="ml-auto">
                 {isEnriching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                Enriquecer con IA
+                {lead.enriquecidoEn ? 'Volver a enriquecer' : 'Enriquecer con IA'}
           </Button>
         </div>
       </div>
@@ -863,5 +871,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    

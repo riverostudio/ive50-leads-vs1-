@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { 
     Phone, Mail, Globe, Save, Loader2, Edit,
     Building, Briefcase, BarChart, TrendingUp, TrendingDown, Shield, Handshake, Target,
-    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus, Sparkles, Info
+    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus, Sparkles, Info, Bot
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -451,6 +451,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                 const updatedLead: Lead = {
                     ...lead,
                     ...enrichedData,
+                    enriquecidoEn: new Date().toISOString(),
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
@@ -494,6 +495,12 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                                 <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
                                     {lead.web} <Globe className="w-3 h-3" />
                                 </a>
+                                {lead.enriquecidoEn && (
+                                    <div className='mt-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full'>
+                                        <Bot className='w-3.5 h-3.5'/>
+                                        <span>Analizado por IA • {format(parseISO(lead.enriquecidoEn), "d MMM yyyy", { locale: es })}</span>
+                                    </div>
+                                )}
                             </div>
                             <div className="text-center">
                                 <div className={cn("text-3xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
@@ -505,7 +512,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                          <div className="flex items-center gap-2 pt-2">
                              <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm">
                                 {isEnriching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                                Enriquecer con IA
+                                {lead.enriquecidoEn ? 'Volver a enriquecer' : 'Enriquecer con IA'}
                             </Button>
                          </div>
                     </SheetHeader>
@@ -720,5 +727,3 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
-
-    

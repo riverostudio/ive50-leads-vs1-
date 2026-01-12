@@ -53,6 +53,7 @@ export interface Lead {
   // Scoring
   score: number; // 0-100
   etapa: Etapa;
+  enriquecidoEn?: string; // Fecha del último enriquecimiento
 
   // Nuevos campos detallados
   decision: {
@@ -137,5 +138,3 @@ export interface Lead {
   /** @deprecated */
   analisisIA: string;
 }
-
-    
