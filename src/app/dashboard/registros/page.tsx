@@ -82,7 +82,7 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFirestore } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, collection } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -499,7 +499,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             if (!lead) return;
             toast({
                 title: "Iniciando análisis...",
-                description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
+                description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
             });
             const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
             if (result.data) {
@@ -645,11 +645,11 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 <MetricItem label="Fondo de Maniobra" value={fin?.fondoManiobra} fuente={findSource('Fondo Maniobra')} isCurrency />
 
                 <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-                    <p className="text-muted-foreground flex items-center">Crec. Ventas {fuente && <SourcePopover fuente={fuente} />}</p>
+                    <p className="text-muted-foreground flex items-center">Crec. Ventas {findSource('Crecimiento Ventas') && <SourcePopover fuente={findSource('Crecimiento Ventas')!} />}</p>
                     <TrendIndicator value={fin?.crecimientoVentas} />
                 </div>
                  <div className="flex justify-between items-center text-sm py-1.5">
-                    <p className="text-muted-foreground flex items-center">Crec. Beneficios {fuente && <SourcePopover fuente={fuente} />}</p>
+                    <p className="text-muted-foreground flex items-center">Crec. Beneficios {findSource('Crecimiento Beneficios') && <SourcePopover fuente={findSource('Crecimiento Beneficios')!} />}</p>
                     <TrendIndicator value={fin?.crecimientoBeneficios} />
                 </div>
             </InfoCard>
@@ -918,3 +918,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
