@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
@@ -456,7 +455,7 @@ const RiskMetricItem = ({ label, value, fuente, children }: { label: string, val
 const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void }) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
-    const [isEnriching, startEnrichTransition] = useTransition();
+    const [isEnriching, setIsEnriching] = useState(false);
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
     const firestore = useFirestore();
 
@@ -512,13 +511,16 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
     };
 
     const handleEnrichLead = () => {
-        startEnrichTransition(async () => {
-            if (!lead) return;
-            toast({
-                title: "Iniciando análisis...",
-                description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
-            });
-            const result = await enrichLead(lead);
+        if (!lead) return;
+        
+        setIsEnriching(true);
+        toast({
+            title: "Iniciando análisis...",
+            description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando termine.`,
+        });
+
+        // Run the server action without awaiting it
+        enrichLead(lead).then(result => {
             if (result.data) {
                 const enrichedData = result.data;
                 const updatedLead: Lead = {
@@ -527,15 +529,15 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                     enriquecidoEn: new Date().toISOString(),
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
-                
+
                 const processUpdate = () => {
                     onUpdateLead(updatedLead);
-                    setIsEnrichmentDone(true);
+                    setIsEnrichmentDone(true); // Triggers the success dialog
                     toast({
                         title: "¡Análisis completado!",
                         description: `${lead.empresa} ha sido enriquecido con éxito.`,
                     });
-                }
+                };
 
                 if (firestore) {
                     const leadRef = doc(firestore, 'leads', lead.id);
@@ -543,14 +545,15 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 } else {
                     processUpdate();
                 }
-
             } else {
-                 toast({
+                toast({
                     variant: 'destructive',
                     title: 'Error en el análisis',
                     description: result.error,
                 });
             }
+        }).finally(() => {
+            setIsEnriching(false);
         });
     };
 

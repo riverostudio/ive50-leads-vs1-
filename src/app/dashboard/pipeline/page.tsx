@@ -399,7 +399,7 @@ const RiskMetricItem = ({ label, value, fuente, children }: { label: string, val
 const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onUpdateLead: (updatedLead: Lead) => void, onSelect: (lead: Lead | null) => void}) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
-    const [isEnriching, startEnrichTransition] = useTransition();
+    const [isEnriching, setIsEnriching] = useState(false);
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
     const firestore = useFirestore();
 
@@ -447,13 +447,16 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
     };
 
     const handleEnrichLead = () => {
-        startEnrichTransition(async () => {
-            if (!lead) return;
-            toast({
-                title: "Iniciando análisis...",
-                description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
-            });
-            const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
+        if (!lead) return;
+
+        setIsEnriching(true);
+        toast({
+            title: "Iniciando análisis...",
+            description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando termine.`,
+        });
+
+        // Run the server action without awaiting it
+        enrichLead({ empresa: lead.empresa, web: lead.web }).then(result => {
             if (result.data) {
                 const enrichedData = result.data;
                 const updatedLead: Lead = {
@@ -481,8 +484,6 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                         description: `${lead.empresa} ha sido enriquecido con éxito.`,
                     });
                 }
-
-
             } else {
                  toast({
                     variant: 'destructive',
@@ -490,6 +491,8 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                     description: result.error,
                 });
             }
+        }).finally(() => {
+            setIsEnriching(false);
         });
     };
 
@@ -663,94 +666,6 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
         </div>
     );
 };
-
-const CallMode = ({ lead, onSaveAndNext, onExit, queuePosition, queueLength }: { lead: Lead, onSaveAndNext: (leadId: string, note: string) => void, onExit: () => void, queuePosition: number, queueLength: number }) => {
-    const [note, setNote] = useState('');
-    const { toast } = useToast();
-
-    const handleSave = () => {
-        if (!note.trim()) {
-            toast({
-                variant: 'destructive',
-                title: 'Nota vacía',
-                description: 'Añade una nota antes de continuar.'
-            });
-            return;
-        }
-        onSaveAndNext(lead.id, note);
-        setNote('');
-    };
-
-    return (
-        <div className="flex flex-col h-full bg-gradient-to-br from-background to-secondary/30 p-6 animate-in fade-in duration-500">
-            {/* Header */}
-            <div className='flex justify-between items-start mb-6'>
-                <div>
-                    <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-                        <Phone className="w-6 h-6 text-primary animate-pulse" /> Modo Llamadas
-                    </h2>
-                    <p className='text-muted-foreground'>Focus mode para máxima productividad.</p>
-                </div>
-                <Button variant="ghost" onClick={onExit}>
-                    <PhoneOff className="w-4 h-4 mr-2" /> Salir del modo
-                </Button>
-            </div>
-
-            {/* Content */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
-                {/* Left Panel - Info & Script */}
-                <div className="flex flex-col gap-6">
-                    <div className="bg-card/80 border rounded-xl p-6 shadow-sm">
-                        <div className='flex justify-between items-start'>
-                           <div>
-                                <h3 className="text-xl font-bold text-foreground">{lead.empresa}</h3>
-                                <p className="text-sm text-muted-foreground">{lead.sector} - {lead.zona}</p>
-                           </div>
-                           <div className={cn("text-2xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
-                               {lead.score}
-                           </div>
-                        </div>
-                        <div className="mt-4 flex items-center gap-2">
-                            <ContactPopover lead={lead} icon={Phone} type="tel" value={lead.datosOriginales?.telefono} />
-                            <ContactPopover lead={lead} icon={Mail} type="mailto" value={"contacto@placeholder.com"} />
-                            <ContactPopover lead={lead} icon={Globe} type="web" value={lead.web} />
-                            <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep.linkedin_empresa} />
-                        </div>
-                    </div>
-                     <div className="bg-card/80 border border-dashed border-primary/30 rounded-xl p-6 shadow-sm flex-1">
-                        <h4 className='font-semibold text-primary mb-2 text-lg'>Guion de Llamada Rápido</h4>
-                        <p className='text-foreground/90 whitespace-pre-wrap'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
-                    </div>
-                </div>
-                 {/* Right Panel - Notes */}
-                <div className="flex flex-col">
-                     <div className="bg-card/80 border rounded-xl p-6 shadow-sm flex-1 flex flex-col">
-                        <h4 className="font-semibold text-foreground mb-3 text-lg">Notas de la Llamada</h4>
-                        <Textarea 
-                            value={note}
-                            onChange={(e) => setNote(e.target.value)}
-                            className="w-full bg-secondary/50 border-border rounded-lg p-3 text-base flex-1" 
-                            placeholder="Escribe aquí el resultado de la llamada, acuerdos, próxima acción..."
-                        />
-                    </div>
-                </div>
-            </div>
-
-             {/* Footer */}
-            <div className="mt-6 flex justify-between items-center">
-                 <p className='text-sm font-semibold text-muted-foreground'>Lead {queuePosition} de {queueLength}</p>
-                 <div className='flex items-center gap-3'>
-                    <Button variant="secondary" onClick={handleSave}>
-                        <Save className="w-4 h-4 mr-2"/> Guardar y Reprogramar
-                    </Button>
-                    <Button onClick={handleSave} className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20">
-                        Guardar y Siguiente <ArrowRight className="w-4 h-4 ml-2"/>
-                    </Button>
-                 </div>
-            </div>
-        </div>
-    )
-}
 
 
 export default function PipelinePage() {
