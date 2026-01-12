@@ -2,9 +2,8 @@
 'use server';
 
 /**
- * @fileOverview Defines a Genkit flow for enriching lead data.
- * The flow takes basic company information, uses AI to research and fill out a detailed
- * lead profile, and returns the complete, structured data.
+ * @fileOverview Defines a Genkit flow for enriching lead data by first performing
+ * web research and then applying custom business tools for a deep analysis.
  */
 
 import { ai } from '@/ai/genkit';
@@ -181,7 +180,7 @@ const estimarTraficoWeb = ai.defineTool({
     }
 );
 
-
+// Input schema for the main flow
 const EnrichLeadInputSchema = z.object({
   empresa: z.string().describe('The name of the company.'),
   web: z.string().describe('The company website URL.'),
@@ -189,6 +188,42 @@ const EnrichLeadInputSchema = z.object({
   zona: z.string().optional().describe('The geographical area, if known.'),
 });
 
+// STEP 1: Web Research Prompt
+const WebResearchInputSchema = z.object({
+  empresa: z.string(),
+  web: z.string(),
+});
+
+const WebResearchOutputSchema = z.object({
+  webSummary: z.string().describe("A summary of the company's business model, products, and online presence based on web research."),
+  fullAddress: z.string().describe("The full physical operational headquarters address found in the Community of Madrid."),
+  socialLinks: z.object({}).catchall(z.string().url()).optional().describe('An object containing URLs to social media profiles.'),
+  websiteLanguages: z.array(z.string()).optional().describe('List of languages found on the website.'),
+});
+
+const webResearchPrompt = ai.definePrompt({
+  name: 'webResearchPrompt',
+  input: {schema: WebResearchInputSchema},
+  output: {schema: WebResearchOutputSchema},
+  config: {
+    googleSearchRetrieval: {},
+  },
+  prompt: `You are a web research specialist. Your task is to investigate a company using its name and website.
+  
+  Company: {{{empresa}}}
+  Website: {{{web}}}
+  
+  Use Google Search to find:
+  1.  A brief summary of what the company does.
+  2.  The company's full, physical operational address in the Community of Madrid. It's crucial this is an operational site, not just a registered office.
+  3.  Links to their main social media profiles (LinkedIn, etc.).
+  4.  The languages the website is available in.
+
+  Provide a structured JSON output.`,
+});
+
+
+// STEP 2: Main Enrichment Schemas (same as before)
 const CoordenadasSchema = z.object({
   lat: z.number().describe('Latitude'),
   lng: z.number().describe('Longitude'),
@@ -200,7 +235,7 @@ const DecisionSchema = z.object({
 });
 
 const ResumenSchema = z.object({
-  que_hace: z.string().describe('A brief description of what the company does.'),
+  que_hace: z.string().describe('A brief description of what the company does, using the web summary provided.'),
   por_que_encaja: z.string().describe('A detailed justification of why the company fits the ideal customer profile.'),
   riesgos: z.string().describe('Potential risks or red flags (e.g., "might ship heavy freight, not parcels"). Include location analysis context here.'),
 });
@@ -281,7 +316,6 @@ const FuenteSchema = z.object({
 });
 
 const EnrichLeadOutputSchema = z.object({
-  // Identidad
   empresa: z.string(),
   web: z.string(),
   sector: z.string(),
@@ -290,88 +324,74 @@ const EnrichLeadOutputSchema = z.object({
   coordenadas: CoordenadasSchema,
   cif: z.string().optional(),
   facturacionAnual: z.number().optional(),
-  
-  // Scoring & Análisis
   score: z.number().min(0).max(100).describe('The Score from 0-100, representing the lead\'s potential.'),
   decision: DecisionSchema,
   resumen: ResumenSchema,
   icpFit: IcpFitSchema,
-  
-  // Datos detallados
   evidencias: EvidenciasSchema,
   logistica: LogisticaSchema,
   callPrep: CallPrepSchema,
   metricasFinancieras: MetricasFinancierasSchema,
   metricasRiesgo: MetricasRiesgoSchema,
-  
-  // Inteligencia de Acción
   proximaAccion: ProximaAccionSchema.describe('The suggested next best action for this lead.'),
-
-  // Fuentes
   fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
-  
-  // Campos deprecados
   señales: z.array(z.string()).describe('Provide an empty array for this deprecated field.'),
   analisisIA: z.string().describe('Provide an empty string for this deprecated field.'),
 });
 
-
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
+
+// STEP 2: Tool-based Enrichment Prompt
+const ToolEnrichmentInputSchema = EnrichLeadInputSchema.extend({
+  webSummary: z.string().describe("Summary of the company from web research."),
+  fullAddress: z.string().describe("The address found during web research."),
+  socialLinks: z.object({}).catchall(z.string().url()).optional(),
+  websiteLanguages: z.array(z.string()).optional(),
+});
+
+const toolEnrichmentPrompt = ai.definePrompt({
+  name: 'toolEnrichmentPrompt',
+  inputSchema: ToolEnrichmentInputSchema,
+  outputSchema: EnrichLeadOutputSchema,
+  tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb],
+  prompt: `You are an expert senior business analyst. You have been provided with a web research summary. Your task is to complete a structured report using specialized tools.
+
+  **INPUT (from web research):**
+  - Company: {{{empresa}}}
+  - Website: {{{web}}}
+  - Sector (optional): {{{sector}}}
+  - Zone (optional): {{{zona}}}
+  - Web Summary: {{{webSummary}}}
+  - Address from Web: {{{fullAddress}}}
+
+  **INVESTIGATION PROTOCOL (Chain of Thought):**
+
+  **Paso 1: Análisis con Herramientas.**
+  - Use 'detectarStackTecnologico' on {{{web}}}.
+  - Use 'estimarTraficoWeb' on {{{web}}}.
+  - Use 'analizarUbicacion' with the address: {{{fullAddress}}}. This is VITAL.
+  - Use 'obtenerDatosFinancieros' for {{{empresa}}}.
+
+  **Paso 2: Síntesis y Relleno de Datos.**
+  - With all tool data, fill out EVERY field in the output JSON.
+  - Base the 'resumen.que_hace' field on the provided 'webSummary'.
+  - Base 'score', 'icpFit', 'guion', etc., on ALL available information (web summary + tool results).
+  - For financial/risk metrics, if a tool fails, return 'null'. DO NOT invent data.
+  - Populate 'fuentes' with URLs from tool successes or fallback web searches.
+
+  **Paso 3: Sugerir Próxima Acción.**
+  - Based on your final analysis, define the 'proximaAccion' (next logical step).
+
+  Provide your complete, SOURCED analysis in the specified JSON format.`,
+});
 
 // The main exported function that will be called by the server action.
 export async function enrichLeadData(input: z.infer<typeof EnrichLeadInputSchema>): Promise<EnrichLeadOutput> {
   return enrichLeadDataFlow(input);
 }
 
-const enrichLeadDataPrompt = ai.definePrompt({
-  name: 'enrichLeadDataPrompt',
-  inputSchema: EnrichLeadInputSchema,
-  outputSchema: EnrichLeadOutputSchema,
-  tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb],
-  config: {
-    googleSearchRetrieval: {},
-  },
-  prompt: `You are an expert senior business analyst. Your task is to perform a step-by-step investigation of a company and deliver a structured, verifiable report.
 
-  **INPUT:**
-  - Company: {{{empresa}}}
-  - Website: {{{web}}}
-  - Sector (optional): {{{sector}}}
-  - Zone (optional): {{{zona}}}
-
-  **INVESTIGATION PROTOCOL (Chain of Thought):**
-
-  **Paso 1: Análisis Preliminar y de Entorno.**
-  - Use Google Search and the 'urlContext' tool on the company's website ({{{web}}}) to understand their business model, products, and online presence. Find the full, physical OPERATIONAL headquarters address in the Community of Madrid. This is critical.
-  - Use the 'detectarStackTecnologico' tool to identify the e-commerce platform. This is a key signal for volume.
-  - Use the 'estimarTraficoWeb' tool to check if the site has significant real-world traffic, another key volume indicator.
-
-  **Paso 2: Análisis Geoespacial.**
-  - Once you have the address, use the 'analizarUbicacion' tool to understand its context.
-  - Is it in an industrial park? An office building? A residential area? Note this in your analysis. This step is vital to validate if they can have logistical operations.
-  
-  **Paso 3: Análisis Financiero.**
-  - Use the 'obtenerDatosFinancieros' tool to fetch structured financial data. This is PREFERRED over general web searches for financial metrics.
-  - If the tool fails, you may use Google Search as a fallback, but you MUST cite the URL of the source.
-  
-  **Paso 4: Síntesis y Relleno de Datos.**
-  - With all the information gathered, fill out EVERY field in the output JSON schema.
-  - **CRITICAL RULE:** For any financial or risk metric, if you cannot find a verifiable source (from a tool or a specific URL), you MUST return 'null' for that field. DO NOT invent or estimate data without a source.
-  - 'score': Base this 0-100 score on all findings. High score means high probability of meeting all ICP criteria.
-  - 'icpFit': Use 'true', 'false', or 'unknown' based on evidence.
-  - 'fuentes': Populate this array with sources from your search and tool use. This is mandatory for verifiability.
-  - 'guion': Create a powerful, personalized opening line for a cold call that references a SPECIFIC, verifiable finding from your investigation (e.g., "Hola, veo que usáis Shopify y que tenéis bastante tráfico según el Chrome User Report..." o "Hola, veo que operáis desde el polígono industrial de Getafe...").
-
-  **Paso 5: Sugerir Próxima Acción.**
-  - Based on your final analysis and score, define the most logical next step ('proximaAccion').
-  - If score > 90 and ICP fit is strong: suggest an immediate call.
-  - If score is 75-89 or there's a key unknown: suggest a specific investigation step (e.g., "Verificar el tipo de producto en su catálogo para confirmar si es paquetería").
-  - If score < 75 or it's a clear misfit: suggest closing the lead.
-  - Set the 'fecha' to a reasonable future date (e.g., tomorrow morning for a call, in 2 days for an investigation). Use ISO 8601 format.
-
-  Provide your complete, SOURCED analysis in the specified JSON format.`,
-});
-
+// STEP 3: Orchestrator Flow
 const enrichLeadDataFlow = ai.defineFlow(
   {
     name: 'enrichLeadDataFlow',
@@ -379,23 +399,49 @@ const enrichLeadDataFlow = ai.defineFlow(
     outputSchema: EnrichLeadOutputSchema,
   },
   async (input) => {
-    const response = await enrichLeadDataPrompt(input);
-    const output = response.output;
+    // 1. Perform web research first
+    const { output: webResearchOutput } = await webResearchPrompt({
+      empresa: input.empresa,
+      web: input.web,
+    });
 
-    if (!output) {
-      throw new Error('AI analysis failed to produce an output.');
+    if (!webResearchOutput) {
+        throw new Error('Web research step failed to produce an output.');
     }
 
-    // Process attribution to populate 'fuentes'
-    const citations = response.attribution?.citations;
+    // 2. Use web research output to feed the tool-based enrichment prompt
+    const { output: toolEnrichmentOutput, attribution } = await toolEnrichmentPrompt({
+      ...input,
+      webSummary: webResearchOutput.webSummary,
+      fullAddress: webResearchOutput.fullAddress,
+      socialLinks: webResearchOutput.socialLinks,
+      websiteLanguages: webResearchOutput.websiteLanguages,
+    });
+
+    if (!toolEnrichmentOutput) {
+      throw new Error('Tool enrichment step failed to produce an output.');
+    }
+    
+    // Process attribution to populate 'fuentes' from Google Search
+    const citations = attribution?.citations;
     if (citations && citations.length > 0) {
-      output.fuentes = citations.map((citation) => ({
+      const searchFuentes = citations.map((citation) => ({
         dato: citation.context?.title || new URL(citation.uri).hostname,
         url: citation.uri,
         nombre: new URL(citation.uri).hostname.replace('www.', ''),
       }));
+      toolEnrichmentOutput.fuentes = [...(toolEnrichmentOutput.fuentes || []), ...searchFuentes];
+    }
+    
+    // Pass through some data from web research directly
+    toolEnrichmentOutput.resumen.que_hace = webResearchOutput.webSummary;
+    if (webResearchOutput.socialLinks) {
+       toolEnrichmentOutput.evidencias.enlacesRedesSociales = webResearchOutput.socialLinks;
+    }
+    if(webResearchOutput.websiteLanguages) {
+        toolEnrichmentOutput.evidencias.idiomas = webResearchOutput.websiteLanguages;
     }
 
-    return output;
+    return toolEnrichmentOutput;
   }
 );
