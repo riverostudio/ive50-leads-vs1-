@@ -234,7 +234,26 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
         description: `La IA está investigando a ${empresa}. Esto puede tardar un momento.`,
       });
 
-      const result = await enrichLead({ empresa, web, sector, zona });
+      const initialLead: Partial<Lead> = {
+        id: uuidv4(),
+        empresa,
+        web,
+        sector,
+        zona: zona as any,
+        etapa: 'Nuevo',
+        score: 0,
+        decision: { razon: '', confianza: 'Baja' },
+        resumen: { que_hace: '', por_que_encaja: '', riesgos: '' },
+        icpFit: { madrid_operativo: 'unknown', internacional: 'unknown', parcel_fit: 'unknown', volumen_estimado: 'unknown', exclusiones_detectadas: false, gigante_obvio: false },
+        evidencias: { shipping_page: false, returns_page: false, tracking: false, señales_almacen: false, partner_3pl: false },
+        logistica: { volumen_estimado_tier: 'unknown', tipo_cliente: 'B2C', destino_probable: '', producto_probable: '' },
+        callPrep: { contacto_sugerido: '', guion: '' },
+        historial: [],
+        señales: [],
+        analisisIA: '',
+      };
+
+      const result = await enrichLead(initialLead as Lead);
 
       if (result.error) {
         toast({
@@ -244,11 +263,9 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
         });
       } else if (result.data && firestore) {
           const newLead: Lead = {
-            id: uuidv4(),
-            etapa: 'Investigando',
-            enriquecidoEn: new Date().toISOString(),
             ...result.data,
-            historial: [],
+            id: initialLead.id!,
+            enriquecidoEn: new Date().toISOString(),
         };
 
         const leadsCollection = collection(firestore, 'leads');
@@ -501,7 +518,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 title: "Iniciando análisis...",
                 description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
             });
-            const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
+            const result = await enrichLead(lead);
             if (result.data) {
                 const enrichedData = result.data;
                 const updatedLead: Lead = {

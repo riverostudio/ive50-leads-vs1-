@@ -2,15 +2,11 @@
 'use server';
 
 import { enrichLeadData, type EnrichLeadOutput } from '@/ai/flows/enrich-lead-data';
+import type { Lead } from '@/lib/types';
 
-export async function enrichLead(input: {
-    empresa: string;
-    web: string;
-    sector?: string;
-    zona?: string;
-}): Promise<{ data?: EnrichLeadOutput; error?: string }> {
+export async function enrichLead(lead: Lead): Promise<{ data?: EnrichLeadOutput; error?: string }> {
     try {
-        const enrichedData = await enrichLeadData(input);
+        const enrichedData = await enrichLeadData(lead);
         return { data: enrichedData };
     } catch (error) {
         console.error('Error enriching lead:', error);

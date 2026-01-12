@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -9,6 +8,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
+import { LeadSchema } from '@/lib/types';
 
 
 // Tool Schemas
@@ -181,12 +181,7 @@ const estimarTraficoWeb = ai.defineTool({
 );
 
 // Input schema for the main flow
-const EnrichLeadInputSchema = z.object({
-  empresa: z.string().describe('The name of the company.'),
-  web: z.string().describe('The company website URL.'),
-  sector: z.string().optional().describe('The industry sector, if known.'),
-  zona: z.string().optional().describe('The geographical area, if known.'),
-});
+const EnrichLeadInputSchema = LeadSchema;
 
 // Schema for social links (replaces z.record)
 const SocialLinkSchema = z.object({
@@ -326,29 +321,7 @@ const FuenteSchema = z.object({
     nombre: z.string().describe('The name of the source (e.g., "Registro Mercantil", "Informe Axesor", "Web de la empresa").')
 });
 
-const EnrichLeadOutputSchema = z.object({
-  empresa: z.string(),
-  web: z.string(),
-  sector: z.string(),
-  zona: z.enum(["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"]),
-  direccion: z.string().describe('The full physical address of the company\'s operational headquarters in Madrid.'),
-  coordenadas: CoordenadasSchema,
-  cif: z.string().optional(),
-  facturacionAnual: z.number().optional(),
-  score: z.number().min(0).max(100).describe('The Score from 0-100, representing the lead\'s potential.'),
-  decision: DecisionSchema,
-  resumen: ResumenSchema,
-  icpFit: IcpFitSchema,
-  evidencias: EvidenciasSchema,
-  logistica: LogisticaSchema,
-  callPrep: CallPrepSchema,
-  metricasFinancieras: MetricasFinancierasSchema,
-  metricasRiesgo: MetricasRiesgoSchema,
-  proximaAccion: ProximaAccionSchema.describe('The suggested next best action for this lead.'),
-  fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
-  señales: z.array(z.string()).describe('Provide an empty array for this deprecated field.'),
-  analisisIA: z.string().describe('Provide an empty string for this deprecated field.'),
-});
+const EnrichLeadOutputSchema = LeadSchema;
 
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 
@@ -362,41 +335,47 @@ const ToolEnrichmentInputSchema = EnrichLeadInputSchema.extend({
 
 const toolEnrichmentPrompt = ai.definePrompt({
   name: 'toolEnrichmentPrompt',
-  inputSchema: ToolEnrichmentInputSchema,
+  input: { schema: ToolEnrichmentInputSchema },
   tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb],
-  prompt: `You are an expert senior business analyst. You have been provided with a web research summary. Your task is to complete a structured report using specialized tools.
+  prompt: `You are an expert senior business analyst. Your task is to intelligently enrich a lead object.
 
-  **INPUT (from web research):**
-  - Company: {{{empresa}}}
-  - Website: {{{web}}}
-  - Sector (optional): {{{sector}}}
-  - Zone (optional): {{{zona}}}
+  **LEAD DATA (Current State):**
+  \`\`\`json
+  {{{json lead}}}
+  \`\`\`
+
+  **ADDITIONAL CONTEXT (from initial web research):**
   - Web Summary: {{{webSummary}}}
   - Address from Web: {{{fullAddress}}}
+  - Social Links: {{{json socialLinks}}}
+  - Website Languages: {{{json websiteLanguages}}}
 
-  **INVESTIGATION PROTOCOL (Chain of Thought):**
+  **YOUR TASK (Intelligent Enrichment Protocol):**
 
-  **Paso 1: Análisis con Herramientas.**
-  - Use 'detectarStackTecnologico' on {{{web}}}.
-  - Use 'estimarTraficoWeb' on {{{web}}}.
-  - Use 'analizarUbicacion' with the address: {{{fullAddress}}}. This is VITAL.
-  - Use 'obtenerDatosFinancieros' for {{{empresa}}}.
+  **Paso 1: Análisis de Datos Existentes.**
+  - Revisa el objeto JSON del lead. IDENTIFICA qué campos clave están vacíos, nulos o con valores por defecto como "Análisis pendiente.".
+  - Tu objetivo es rellenar SOLAMENTE la información que falta. NO busques ni sobrescribas datos que ya existen y son válidos.
 
-  **Paso 2: Síntesis y Relleno de Datos.**
-  - With all tool data, fill out EVERY field in the output JSON.
-  - Base the 'resumen.que_hace' field on the provided 'webSummary'.
-  - Base 'score', 'icpFit', 'guion', etc., on ALL available information (web summary + tool results).
-  - For financial/risk metrics, if a tool fails, return 'null'. DO NOT invent data.
-  - Populate 'fuentes' with URLs from tool successes or fallback web searches.
+  **Paso 2: Uso Selectivo de Herramientas.**
+  - Basado en la información que falta, usa las herramientas disponibles de forma selectiva.
+    - Si 'stack_ecommerce' falta, usa 'detectarStackTecnologico'.
+    - Si 'traficoWebEstimado' falta, usa 'estimarTraficoWeb'.
+    - Si 'direccion' o 'coordenadas' faltan, usa 'analizarUbicacion'.
+    - Si los campos de 'metricasFinancieras' están vacíos, usa 'obtenerDatosFinancieros'.
 
-  **Paso 3: Sugerir Próxima Acción.**
-  - Based on your final analysis, define the 'proximaAccion' (next logical step).
+  **Paso 3: Síntesis y Relleno de Datos.**
+  - Con los resultados de las herramientas, rellena TODOS los campos que faltaban en el objeto lead.
+  - Si una herramienta no devuelve un dato (ej. 'obtenerDatosFinancieros' no encuentra la empresa), rellena los campos correspondientes con "No encontrada". NO dejes campos vacíos ni inventes datos.
+  - El campo 'resumen.que_hace' debe basarse en el 'webSummary' proporcionado.
+  - Basa 'score', 'icpFit', 'guion', etc., en TODA la información disponible (datos originales del lead + contexto web + resultados de herramientas).
 
-  DEVUELVE ÚNICAMENTE UN JSON VÁLIDO:
-- sin markdown
-- sin backticks
-- sin texto antes o después
-Empieza directamente con { y termina con }.`,
+  **Paso 4: Sugerir Próxima Acción.**
+  - Basado en tu análisis final, define la 'proximaAccion' (next logical step).
+
+  **OUTPUT FORMAT:**
+  DEVUELVE ÚNICAMENTE UN JSON VÁLIDO que represente el objeto Lead COMPLETO y actualizado.
+  - No incluyas markdown, backticks, ni texto antes o después del JSON.
+  - Empieza directamente con { y termina con }.`,
 });
 
 // The main exported function that will be called by the server action.
@@ -428,7 +407,10 @@ const enrichLeadDataFlow = ai.defineFlow(
     outputSchema: EnrichLeadOutputSchema,
   },
   async (input) => {
-    // 1. Perform web research first
+    // 1. Perform web research first (only if needed)
+    let webResearchOutput: z.infer<typeof WebResearchOutputSchema>;
+    
+    // For simplicity, we run it every time, but could be conditional
     const webRes = await webResearchPrompt({
       empresa: input.empresa,
       web: input.web,
@@ -438,12 +420,12 @@ const enrichLeadDataFlow = ai.defineFlow(
     if (!webRaw) {
         throw new Error('Web research step failed (no text/output).');
     }
-    const webResearchOutput = WebResearchOutputSchema.parse(JSON.parse(extractJson(webRaw)));
+    webResearchOutput = WebResearchOutputSchema.parse(JSON.parse(extractJson(webRaw)));
 
 
     // 2. Use web research output to feed the tool-based enrichment prompt
     const res = await toolEnrichmentPrompt({
-      ...input,
+      lead: input, // Pass the whole lead object
       webSummary: webResearchOutput.webSummary,
       fullAddress: webResearchOutput.fullAddress,
       socialLinks: webResearchOutput.socialLinks,
