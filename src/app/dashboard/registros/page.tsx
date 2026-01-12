@@ -511,15 +511,20 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
-                if (firestore) {
-                    const leadRef = doc(firestore, 'leads', lead.id);
-                    setDoc(leadRef, updatedLead, { merge: true }).then(() => {
-                        onUpdateLead(updatedLead);
-                        setIsEnrichmentDone(true);
-                    });
-                } else {
+                const processUpdate = () => {
                     onUpdateLead(updatedLead);
                     setIsEnrichmentDone(true);
+                    toast({
+                        title: "¡Análisis completado!",
+                        description: `${lead.empresa} ha sido enriquecido con éxito.`,
+                    });
+                }
+
+                if (firestore) {
+                    const leadRef = doc(firestore, 'leads', lead.id);
+                    setDoc(leadRef, updatedLead, { merge: true }).then(processUpdate);
+                } else {
+                    processUpdate();
                 }
 
             } else {
@@ -918,5 +923,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    

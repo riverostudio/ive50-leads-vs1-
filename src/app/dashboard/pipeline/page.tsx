@@ -451,7 +451,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
             if (!lead) return;
             toast({
                 title: "Iniciando análisis...",
-                description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
+                description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
             });
             const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
             if (result.data) {
@@ -468,6 +468,17 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                     setDoc(leadRef, updatedLead, { merge: true }).then(() => {
                         onUpdateLead(updatedLead);
                         setIsEnrichmentDone(true);
+                         toast({
+                            title: "¡Análisis completado!",
+                            description: `${lead.empresa} ha sido enriquecido con éxito.`,
+                        });
+                    });
+                } else {
+                     onUpdateLead(updatedLead);
+                     setIsEnrichmentDone(true);
+                     toast({
+                        title: "¡Análisis completado!",
+                        description: `${lead.empresa} ha sido enriquecido con éxito.`,
                     });
                 }
 
@@ -886,4 +897,3 @@ export default function PipelinePage() {
   );
 }
 
-    
