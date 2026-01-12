@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
@@ -43,7 +44,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { getDistanceMatrix, enrichLead } from './actions';
+import { enrichLead } from './actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -51,6 +52,7 @@ import { LEADS } from '@/lib/data';
 import {
     AlertDialog,
     AlertDialogAction,
+    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
@@ -78,7 +80,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection, doc, setDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
-import { type EnrichLeadOutput } from '@/ai/flows/enrich-lead-data';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -222,111 +223,6 @@ const KpiCard = ({
   </StyledCard>
 );
 
-const RouteKpiCard = ({ lead }: { lead: Lead }) => {
-  const [distanceInfo, setDistanceInfo] = useState<{
-    distance: string;
-    duration: string;
-  } | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { userLocation } = useUserLocation();
-
-  useEffect(() => {
-    const calculateRoute = async () => {
-      if (!userLocation || !lead || !lead.coordenadas) return;
-
-      setIsLoading(true);
-      setError(null);
-      setDistanceInfo(null);
-
-      const result = await getDistanceMatrix(
-        userLocation.coords,
-        lead.coordenadas
-      );
-
-      if (result.data) {
-        setDistanceInfo(result.data);
-      } else {
-        setError(result.error || 'No se pudo calcular la ruta.');
-      }
-      setIsLoading(false);
-    };
-
-    calculateRoute();
-  }, [lead, userLocation]);
-
-  const renderContent = () => {
-    if (!userLocation) {
-      return (
-        <span className="text-xs text-amber-600">
-          Define tu ubicación para calcular.
-        </span>
-      );
-    }
-    if (isLoading) {
-      return (
-        <div className="flex items-center gap-2 text-xs">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span>Calculando...</span>
-        </div>
-      );
-    }
-    if (error) {
-      return <span className="text-xs text-red-600">{error}</span>;
-    }
-    if (distanceInfo) {
-      return (
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <Car className="w-4 h-4 text-muted-foreground" />
-            <span>{distanceInfo.distance}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-muted-foreground" />
-            <span>{distanceInfo.duration}</span>
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  return <KpiCard title="Ruta desde tu ubicación" value={renderContent()} icon={MapPin} />;
-};
-
-
-export const EvidenceItem = ({
-  title,
-  value,
-}: {
-  title: string;
-  value: string | string[] | boolean | number | undefined;
-}) => {
-  const renderValue = () => {
-    if (typeof value === 'boolean') {
-      return value ? (
-        <span className="font-bold text-emerald-600">Detectado</span>
-      ) : (
-        <span className="text-muted-foreground">No detectado</span>
-      );
-    }
-    if (Array.isArray(value)) {
-      return value.join(', ');
-    }
-    if(typeof value === 'number') {
-        return value.toLocaleString('es-ES');
-    }
-    return value || 'N/A';
-  };
-
-  return (
-    <div className="flex justify-between items-center text-sm py-2 border-b border-border/50">
-      <p className="text-muted-foreground">{title}</p>
-      <p className="font-semibold text-foreground text-right">{renderValue()}</p>
-    </div>
-  );
-};
-
 const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean) => void, onAddLead: (newLead: Lead) => void }) => {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -364,27 +260,24 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
         });
       } else if (result.data) {
           const newLead: Lead = {
-            ...result.data,
             id: uuidv4(),
             etapa: 'Investigando',
+            ...result.data,
             historial: [],
-            // Deprecated fields
-            señales: [],
-            analisisIA: '',
         };
 
         const leadsCollection = collection(firestore, 'leads');
-        // Use the new lead's ID to create the document reference
         const leadDocRef = doc(leadsCollection, newLead.id);
-        await setDoc(leadDocRef, newLead);
-
-        toast({
-            variant: 'default',
-            title: "¡Lead enriquecido y guardado!",
-            description: `${empresa} ha sido añadido a tus registros con un score de ${newLead.score}.`,
+        
+        setDoc(leadDocRef, newLead).then(() => {
+            toast({
+                variant: 'default',
+                title: "¡Lead enriquecido y guardado!",
+                description: `${empresa} ha sido añadido a tus registros con un score de ${newLead.score}.`,
+            });
+            onAddLead(newLead);
+            onOpenChange(false);
         });
-        onAddLead(newLead);
-        onOpenChange(false);
       }
     });
   };
@@ -584,7 +477,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
         onUpdateLead(updatedLead);
         
         const leadRef = doc(firestore, 'leads', lead.id);
-        updateDoc(leadRef, { historial: updatedHistory });
+        setDoc(leadRef, { historial: updatedHistory }, { merge: true });
 
         setNewNote('');
         toast({
@@ -595,6 +488,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
 
     const handleEnrichLead = () => {
         startEnrichTransition(async () => {
+            if (!lead) return;
             toast({
                 title: "Iniciando análisis...",
                 description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
@@ -602,17 +496,18 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
             if (result.data) {
                 const enrichedData = result.data;
-                const updatedLead = {
-                    ...lead, // Keep existing data like id, historial, etc.
-                    ...enrichedData, // Overwrite with new enriched data
-                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa, // Move from Nuevo
+                const updatedLead: Lead = {
+                    ...lead,
+                    ...enrichedData,
+                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
                 const leadRef = doc(firestore, 'leads', lead.id);
-                await setDoc(leadRef, updatedLead, { merge: true });
+                setDoc(leadRef, updatedLead, { merge: true }).then(() => {
+                    onUpdateLead(updatedLead);
+                    setIsEnrichmentDone(true);
+                });
 
-                onUpdateLead(updatedLead);
-                setIsEnrichmentDone(true);
             } else {
                  toast({
                     variant: 'destructive',
@@ -792,6 +687,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogAction onClick={() => setIsEnrichmentDone(false)}>Ver Lead Actualizado</AlertDialogAction>
+                    <AlertDialogCancel>Cerrar</AlertDialogCancel>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
@@ -967,3 +863,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    

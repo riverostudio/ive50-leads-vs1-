@@ -27,6 +27,7 @@ import { enrichLead } from '../registros/actions';
 import {
     AlertDialog,
     AlertDialogAction,
+    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
@@ -439,6 +440,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
 
     const handleEnrichLead = () => {
         startEnrichTransition(async () => {
+            if (!lead) return;
             toast({
                 title: "Iniciando análisis...",
                 description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
@@ -446,17 +448,18 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
             const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
             if (result.data) {
                 const enrichedData = result.data;
-                const updatedLead = {
-                    ...lead, // Keep existing data like id, historial, etc.
-                    ...enrichedData, // Overwrite with new enriched data
-                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa, // Move from Nuevo
+                const updatedLead: Lead = {
+                    ...lead,
+                    ...enrichedData,
+                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
                 const leadRef = doc(firestore, 'leads', lead.id);
-                await setDoc(leadRef, updatedLead, { merge: true });
+                setDoc(leadRef, updatedLead, { merge: true }).then(() => {
+                    onUpdateLead(updatedLead);
+                    setIsEnrichmentDone(true);
+                });
 
-                onUpdateLead(updatedLead);
-                setIsEnrichmentDone(true);
             } else {
                  toast({
                     variant: 'destructive',
@@ -621,6 +624,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                                 <AlertDialogAction onClick={() => setIsEnrichmentDone(false)}>Ver Lead Actualizado</AlertDialogAction>
+                                <AlertDialogCancel>Cerrar</AlertDialogCancel>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
@@ -716,3 +720,5 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
+
+    
