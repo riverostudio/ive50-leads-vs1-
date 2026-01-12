@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -199,8 +198,8 @@ const WebResearchInputSchema = z.object({
 });
 
 const WebResearchOutputSchema = z.object({
-  webSummary: z.string().describe("A summary of the company's business model, products, and online presence based on web research."),
-  fullAddress: z.string().describe("The full physical operational headquarters address found in the Community of Madrid."),
+  webSummary: z.string().optional().describe("A summary of the company's business model, products, and online presence based on web research."),
+  fullAddress: z.string().optional().describe("The full physical operational headquarters address found in the Community of Madrid."),
   socialLinks: z.array(SocialLinkSchema).optional().describe('An array of social media profiles found.'),
   websiteLanguages: z.array(z.string()).optional().describe('List of languages found on the website.'),
 });
@@ -221,6 +220,8 @@ const webResearchPrompt = ai.definePrompt({
   2.  The company's full, physical operational address in the Community of Madrid. It's crucial this is an operational site, not just a registered office.
   3.  Links to their main social media profiles (LinkedIn, etc.).
   4.  The languages the website is available in.
+
+  IMPORTANT: ALWAYS return all fields. If you cannot find a piece of information, return the field with an empty string or an empty array.
 
   DEVUELVE ÚNICAMENTE UN JSON VÁLIDO:
 - sin markdown
@@ -305,8 +306,8 @@ const MetricasRiesgoSchema = z.object({
     limiteCreditoRecomendado: z.number().optional().describe('Recommended credit limit.'),
     paydex: z.number().optional().describe('Average payment delay in days.'),
     impagosRegistrados: z.object({
-        existe: z.boolean().describe('Are there registered payment defaults?'),
-        importeTotal: z.number().optional().describe('Total amount of defaults, if any.'),
+        existe: z.boolean(),
+        importeTotal: z.number().optional(),
     }).optional(),
     reclamacionesAdministrativas: z.boolean().optional().describe('Are there administrative claims against the company?'),
 });
@@ -447,8 +448,8 @@ const enrichLeadDataFlow = ai.defineFlow(
     // 2. Use web research output to feed the tool-based enrichment prompt
     const res = await toolEnrichmentPrompt({
       lead: lead, // Pass the whole lead object
-      webSummary: webResearchOutput.webSummary,
-      fullAddress: webResearchOutput.fullAddress,
+      webSummary: webResearchOutput.webSummary || '',
+      fullAddress: webResearchOutput.fullAddress || '',
       socialLinks: webResearchOutput.socialLinks,
       websiteLanguages: webResearchOutput.websiteLanguages,
     });
@@ -473,7 +474,7 @@ const enrichLeadDataFlow = ai.defineFlow(
     }
     
     // Pass through some data from web research directly
-    toolEnrichmentOutput.resumen.que_hace = webResearchOutput.webSummary;
+    toolEnrichmentOutput.resumen.que_hace = webResearchOutput.webSummary || '';
     if (webResearchOutput.socialLinks) {
        toolEnrichmentOutput.evidencias.enlacesRedesSociales = webResearchOutput.socialLinks;
     }
