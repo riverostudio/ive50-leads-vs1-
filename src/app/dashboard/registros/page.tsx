@@ -39,13 +39,17 @@ import {
   Mail,
   TrendingUp,
   TrendingDown,
-  Info
+  Info,
+  Warehouse,
+  Truck,
+  Code,
+  Languages,
+  MousePointerClick
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { enrichLead } from './actions';
-import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LEADS } from '@/lib/data';
@@ -77,8 +81,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useFirestore, addDocumentNonBlocking } from '@/firebase';
-import { collection, doc, setDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -109,8 +113,10 @@ const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateL
         const updatedLead = { ...lead, etapa };
         onUpdateLead(updatedLead);
         // Save change to Firestore non-blockingly
-        const leadRef = doc(firestore, 'leads', lead.id);
-        setDoc(leadRef, { etapa }, { merge: true });
+        if (firestore) {
+            const leadRef = doc(firestore, 'leads', lead.id);
+            setDoc(leadRef, { etapa }, { merge: true });
+        }
     };
 
     return (
@@ -201,28 +207,6 @@ const AnimatedCounter = ({ to, isCurrency = false, className }: { to: number; is
 };
 
 
-const KpiCard = ({
-  title,
-  value,
-  icon: Icon,
-}: {
-  title: string;
-  value: React.ReactNode;
-  icon: React.ElementType;
-}) => (
-  <StyledCard className="p-4">
-    <div className="flex items-center gap-3">
-      <div className="p-2 bg-primary/10 rounded-lg">
-        <Icon className="w-5 h-5 text-primary" />
-      </div>
-      <div>
-        <p className="text-xs text-muted-foreground">{title}</p>
-        <div className="text-base font-bold text-foreground">{value}</div>
-      </div>
-    </div>
-  </StyledCard>
-);
-
 const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean) => void, onAddLead: (newLead: Lead) => void }) => {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -258,7 +242,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
             title: 'Error en el análisis',
             description: result.error,
         });
-      } else if (result.data) {
+      } else if (result.data && firestore) {
           const newLead: Lead = {
             id: uuidv4(),
             etapa: 'Investigando',
@@ -270,7 +254,8 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
         const leadsCollection = collection(firestore, 'leads');
         const leadDocRef = doc(leadsCollection, newLead.id);
         
-        setDoc(leadDocRef, newLead).then(() => {
+        try {
+            await setDoc(leadDocRef, newLead);
             toast({
                 variant: 'default',
                 title: "¡Lead enriquecido y guardado!",
@@ -278,7 +263,13 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
             });
             onAddLead(newLead);
             onOpenChange(false);
-        });
+        } catch (error) {
+             toast({
+                variant: 'destructive',
+                title: 'Error al guardar',
+                description: 'No se pudo guardar el lead en la base de datos.',
+            });
+        }
       }
     });
   };
@@ -405,6 +396,20 @@ const SourcePopover = ({ fuente }: { fuente: Fuente }) => (
     </Popover>
 );
 
+const DataPoint = ({ label, value, icon: Icon, fuente }: { label: string; value: string | React.ReactNode; icon: React.ElementType, fuente?: Fuente }) => {
+  if (!value && typeof value !== 'number') return null;
+  return (
+    <div className="flex items-start gap-3 text-sm">
+      <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+      <div className="flex-1">
+        <span className="text-muted-foreground">{label}:</span>{' '}
+        <span className="font-semibold text-foreground">{value}</span>
+        {fuente && <SourcePopover fuente={fuente} />}
+      </div>
+    </div>
+  );
+};
+
 
 const MetricItem = ({ label, value, fuente, isCurrency = false }: { label: string, value: number | string | undefined | null, fuente?: Fuente, isCurrency?: boolean }) => (
     <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
@@ -477,8 +482,10 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
         const updatedLead = { ...lead, historial: updatedHistory };
         onUpdateLead(updatedLead);
         
-        const leadRef = doc(firestore, 'leads', lead.id);
-        setDoc(leadRef, { historial: updatedHistory }, { merge: true });
+        if (firestore) {
+            const leadRef = doc(firestore, 'leads', lead.id);
+            setDoc(leadRef, { historial: updatedHistory }, { merge: true });
+        }
 
         setNewNote('');
         toast({
@@ -504,11 +511,16 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
-                const leadRef = doc(firestore, 'leads', lead.id);
-                setDoc(leadRef, updatedLead, { merge: true }).then(() => {
+                if (firestore) {
+                    const leadRef = doc(firestore, 'leads', lead.id);
+                    setDoc(leadRef, updatedLead, { merge: true }).then(() => {
+                        onUpdateLead(updatedLead);
+                        setIsEnrichmentDone(true);
+                    });
+                } else {
                     onUpdateLead(updatedLead);
                     setIsEnrichmentDone(true);
-                });
+                }
 
             } else {
                  toast({
@@ -522,6 +534,8 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
 
     const fin = lead.metricasFinancieras;
     const risk = lead.metricasRiesgo;
+    const evid = lead.evidencias;
+    const logist = lead.logistica;
 
     const findSource = (dato: string) => lead.fuentes?.find(f => f.dato.toLowerCase() === dato.toLowerCase());
 
@@ -596,17 +610,47 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
             </div>
         </InfoCard>
+
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <InfoCard icon={MousePointerClick} title="Evidencias Digitales">
+                <div className="space-y-2">
+                    <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce || 'No detectado'} />
+                    <DataPoint icon={Languages} label="Idiomas Web" value={evid?.idiomas?.join(', ') || 'N/A'} />
+                    <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page ? 'Sí' : 'No'} />
+                    <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page ? 'Sí' : 'No'} />
+                    <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking ? 'Sí' : 'No'} />
+                    <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" value={evid?.señales_almacen ? 'Sí' : 'No'} />
+                    <DataPoint icon={Handshake} label="Partner 3PL Detectado" value={evid?.partner_3pl ? 'Sí' : 'No'} />
+                </div>
+            </InfoCard>
+            <InfoCard icon={GitBranch} title="Análisis Logístico">
+                 <div className="space-y-2">
+                    <DataPoint icon={TrendingUp} label="Volumen Estimado" value={logist?.volumen_estimado_tier || 'unknown'} />
+                    <DataPoint icon={Users} label="Tipo de Cliente" value={logist?.tipo_cliente || 'N/A'} />
+                    <DataPoint icon={MapPin} label="Destino Probable" value={logist?.destino_probable || 'N/A'} />
+                    <DataPoint icon={Package} label="Producto Probable" value={logist?.producto_probable || 'N/A'} />
+                    <DataPoint icon={AlertTriangle} label="Red Flags Logísticas" value={logist?.red_flags || 'Ninguna'} />
+                </div>
+            </InfoCard>
+        </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <InfoCard icon={BarChart} title="Salud Financiera">
-                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual || lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency />
+                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual ?? lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency />
                 <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} fuente={findSource('Resultado Ejercicio')} isCurrency />
+                <MetricItem label="EBITDA" value={fin?.ebitda} fuente={findSource('EBITDA')} isCurrency />
                 <MetricItem label="Activo Total" value={fin?.activoTotal} fuente={findSource('Activo Total')} isCurrency />
                 <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} fuente={findSource('Patrimonio Neto')} isCurrency />
                 <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} fuente={findSource('Deuda Financiera')} isCurrency />
-                <div className="flex justify-between items-center text-sm py-1.5">
-                    <p className="text-muted-foreground">Crec. Ventas</p>
+                <MetricItem label="Fondo de Maniobra" value={fin?.fondoManiobra} fuente={findSource('Fondo Maniobra')} isCurrency />
+
+                <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+                    <p className="text-muted-foreground flex items-center">Crec. Ventas {fuente && <SourcePopover fuente={fuente} />}</p>
                     <TrendIndicator value={fin?.crecimientoVentas} />
+                </div>
+                 <div className="flex justify-between items-center text-sm py-1.5">
+                    <p className="text-muted-foreground flex items-center">Crec. Beneficios {fuente && <SourcePopover fuente={fuente} />}</p>
+                    <TrendIndicator value={fin?.crecimientoBeneficios} />
                 </div>
             </InfoCard>
             <InfoCard icon={Shield} title="Indicadores de Riesgo">
@@ -621,6 +665,9 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 </RiskMetricItem>
                 <RiskMetricItem label="Impagos Registrados" fuente={findSource('Impagos Registrados')}>
                     {(risk?.impagosRegistrados?.existe === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
+                </RiskMetricItem>
+                 <RiskMetricItem label="Reclamaciones Adm." fuente={findSource('Reclamaciones Administrativas')}>
+                    {(risk?.reclamacionesAdministrativas === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.reclamacionesAdministrativas ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
                 </RiskMetricItem>
             </InfoCard>
         </div>

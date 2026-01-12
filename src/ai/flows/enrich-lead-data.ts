@@ -9,11 +9,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import type { ZonaMadrid, Confidence, Lead } from '@/lib/types';
-
-
-// Define Zod schemas that match the structure in `src/lib/types.ts`
-// This provides runtime validation and type safety for the AI output.
 
 const EnrichLeadInputSchema = z.object({
   empresa: z.string().describe('The name of the company.'),
@@ -57,6 +52,9 @@ const EvidenciasSchema = z.object({
   tracking: z.boolean().describe('Does the site offer order tracking?'),
   señales_almacen: z.boolean().describe('Were logistics-related job openings found (e.g., "warehouse manager")?'),
   partner_3pl: z.boolean().describe('Is there evidence of partnership with a 3PL provider?'),
+  traficoWebEstimado: z.number().optional().describe('Estimated monthly web traffic.'),
+  marcasRegistradas: z.array(z.string()).optional().describe('Any registered trademarks found.'),
+  enlacesRedesSociales: z.object({}).catchall(z.string().url()).optional().describe('An object containing URLs to social media profiles (e.g., { linkedin: "...", twitter: "..." }).')
 });
 
 const LogisticaSchema = z.object({
@@ -65,13 +63,40 @@ const LogisticaSchema = z.object({
   destino_probable: z.string().describe('Likely international shipping destinations.'),
   producto_probable: z.string().describe('The type of product they likely ship.'),
   red_flags: z.string().optional().describe('Any logistical red flags.'),
+  paisesImport: z.array(z.string()).optional().describe('Countries the company likely imports from.'),
+  paisesExport: z.array(z.string()).optional().describe('Countries the company likely exports to.'),
+  partidasArancelarias: z.array(z.string()).optional().describe('Relevant tariff codes, if found.'),
 });
 
 const CallPrepSchema = z.object({
-  linkedin_empresa: z.string().optional().describe('URL of the company\'s LinkedIn page.'),
+  linkedin_empresa: z.string().url().optional().describe('URL of the company\'s LinkedIn page.'),
   contacto_sugerido: z.string().describe('Suggested job title to contact (e.g., "Logistics Manager").'),
+  linkedinDirectivos: z.array(z.string().url()).optional().describe('Array of LinkedIn profile URLs for key executives.'),
   guion: z.string().describe('A personalized, quick opening script for a sales call.'),
 });
+
+const MetricasFinancierasSchema = z.object({
+    ebitda: z.number().optional().describe('EBITDA.'),
+    resultadoEjercicio: z.number().optional().describe('Net Profit/Loss for the year.'),
+    activoTotal: z.number().optional().describe('Total Assets.'),
+    patrimonioNeto: z.number().optional().describe('Net Equity.'),
+    deudaFinanciera: z.number().optional().describe('Financial Debt.'),
+    fondoManiobra: z.number().optional().describe('Working Capital.'),
+    crecimientoVentas: z.number().optional().describe('Sales growth percentage.'),
+    crecimientoBeneficios: z.number().optional().describe('Profit growth percentage.'),
+});
+
+const MetricasRiesgoSchema = z.object({
+    ratingPredictivo: z.number().optional().min(0).max(100).describe('Predictive risk rating (0-100).'),
+    limiteCreditoRecomendado: z.number().optional().describe('Recommended credit limit.'),
+    paydex: z.number().optional().describe('Average payment delay in days.'),
+    impagosRegistrados: z.object({
+        existe: z.boolean().describe('Are there registered payment defaults?'),
+        importeTotal: z.number().optional().describe('Total amount of defaults, if any.'),
+    }).optional(),
+    reclamacionesAdministrativas: z.boolean().optional().describe('Are there administrative claims against the company?'),
+});
+
 
 const FuenteSchema = z.object({
     dato: z.string().describe('The specific data point being sourced (e.g., "Facturación Anual 2023" or "Rating Predictivo").'),
@@ -79,26 +104,38 @@ const FuenteSchema = z.object({
     nombre: z.string().describe('The name of the source (e.g., "Registro Mercantil", "Informe Axesor", "Web de la empresa").')
 });
 
-// This is the full output schema the AI must conform to.
 const EnrichLeadOutputSchema = z.object({
+  // Identidad
   empresa: z.string(),
   web: z.string(),
   sector: z.string(),
   zona: z.enum(["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"]),
   direccion: z.string().describe('The full physical address of the company\'s operational headquarters in Madrid.'),
   coordenadas: CoordenadasSchema,
+  cif: z.string().optional(),
+  facturacionAnual: z.number().optional(),
+  
+  // Scoring & Análisis
   score: z.number().min(0).max(100).describe('The Score from 0-100, representing the lead\'s potential.'),
   decision: DecisionSchema,
   resumen: ResumenSchema,
   icpFit: IcpFitSchema,
+  
+  // Datos detallados
   evidencias: EvidenciasSchema,
   logistica: LogisticaSchema,
   callPrep: CallPrepSchema,
+  metricasFinancieras: MetricasFinancierasSchema,
+  metricasRiesgo: MetricasRiesgoSchema,
+  
+  // Fuentes
   fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
-  // Deprecated fields, AI should provide empty/default values
+  
+  // Campos deprecados
   señales: z.array(z.string()).describe('Provide an empty array for this deprecated field.'),
   analisisIA: z.string().describe('Provide an empty string for this deprecated field.'),
 });
+
 
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 
