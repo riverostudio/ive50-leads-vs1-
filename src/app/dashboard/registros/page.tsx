@@ -747,7 +747,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                     <AlertDialogTitle>¡Análisis Completado!</AlertDialogTitle>
                     <AlertDialogDescription>
                         El perfil de <span className='font-bold text-foreground'>{lead.empresa}</span> ha sido enriquecido con éxito por la IA.
-                    </Description>
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogAction onClick={() => setIsEnrichmentDone(false)}>Ver Lead Actualizado</AlertDialogAction>
@@ -927,3 +927,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
