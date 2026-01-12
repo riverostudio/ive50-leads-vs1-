@@ -212,10 +212,8 @@ const WebResearchOutputSchema = z.object({
 const webResearchPrompt = ai.definePrompt({
   name: 'webResearchPrompt',
   input: {schema: WebResearchInputSchema},
-  output: {schema: WebResearchOutputSchema},
   config: {
     googleSearchRetrieval: {},
-    response: { format: 'json' }
   },
   prompt: `You are a web research specialist. Your task is to investigate a company using its name and website.
   
@@ -228,7 +226,11 @@ const webResearchPrompt = ai.definePrompt({
   3.  Links to their main social media profiles (LinkedIn, etc.).
   4.  The languages the website is available in.
 
-  Provide a structured JSON output.`,
+  DEVUELVE ÚNICAMENTE UN JSON VÁLIDO:
+- sin markdown
+- sin backticks
+- sin texto antes o después
+Empieza directamente con { y termina con }.`,
 });
 
 
@@ -427,14 +429,17 @@ const enrichLeadDataFlow = ai.defineFlow(
   },
   async (input) => {
     // 1. Perform web research first
-    const { output: webResearchOutput } = await webResearchPrompt({
+    const webRes = await webResearchPrompt({
       empresa: input.empresa,
       web: input.web,
     });
-
-    if (!webResearchOutput) {
-        throw new Error('Web research step failed to produce an output.');
+    
+    const webRaw = webRes.text;
+    if (!webRaw) {
+        throw new Error('Web research step failed (no text/output).');
     }
+    const webResearchOutput = WebResearchOutputSchema.parse(JSON.parse(extractJson(webRaw)));
+
 
     // 2. Use web research output to feed the tool-based enrichment prompt
     const res = await toolEnrichmentPrompt({
@@ -454,9 +459,9 @@ const enrichLeadDataFlow = ai.defineFlow(
 
 
     // Process attribution to populate 'fuentes' from Google Search
-    const citations = res.attribution?.citations;
-    if (citations && citations.length > 0) {
-      const searchFuentes = citations.map((citation) => ({
+    const webCitations = webRes.attribution?.citations;
+    if (webCitations && webCitations.length > 0) {
+      const searchFuentes = webCitations.map((citation) => ({
         dato: citation.context?.title || new URL(citation.uri).hostname,
         url: citation.uri,
         nombre: new URL(citation.uri).hostname.replace('www.', ''),
@@ -476,5 +481,3 @@ const enrichLeadDataFlow = ai.defineFlow(
     return toolEnrichmentOutput;
   }
 );
-
-    
