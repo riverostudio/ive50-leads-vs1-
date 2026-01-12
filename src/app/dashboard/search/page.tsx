@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { SearchBar } from "@/components/ui/search-bar";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
-import { collection } from "firebase/firestore";
+import { collection, doc, setDoc } from "firebase/firestore";
 import { useFirestore } from "@/firebase";
 import { v4 as uuidv4 } from 'uuid';
 import type { Lead, Etapa } from '@/lib/types';
@@ -54,9 +54,9 @@ const SourceItem = ({ icon: Icon, title, description }: { icon: React.ElementTyp
 );
 
 
-const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode }) => {
+const StageSelector = ({ lead, onUpdateStage, children }: { lead: Lead, onUpdateStage: (lead: Lead, newStage: Etapa) => void, children?: React.ReactNode }) => {
     const handleSelectStage = (etapa: Etapa) => {
-        onUpdateLead({ ...lead, etapa });
+        onUpdateStage(lead, etapa);
     };
 
     return (
@@ -77,7 +77,7 @@ const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateL
 };
 
 
-const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onSelect: (lead: Lead) => void, onSave: (lead: Lead) => void, onUpdateStage: (lead: Lead) => void }) => {
+const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onSelect: (lead: Lead) => void, onSave: (lead: Lead) => void, onUpdateStage: (lead: Lead, newStage: Etapa) => void }) => {
     const [isSaved, setIsSaved] = useState(false);
     
     const handleSave = (e: React.MouseEvent) => {
@@ -118,7 +118,7 @@ const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onS
                 </Button>
             </div>
              <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                <StageSelector lead={lead} onUpdateLead={onUpdateStage}>
+                <StageSelector lead={lead} onUpdateStage={onUpdateStage}>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                         <MoreHorizontal className="h-4 w-4" />
                     </Button>
@@ -221,7 +221,7 @@ export default function SearchPage() {
         
         const newLead: Lead = {
             id: uuidv4(),
-            etapa: 'Nuevo',
+            etapa: (leadToSave as any).etapa || 'Nuevo',
             empresa: leadToSave.empresa,
             web: leadToSave.web,
             zona: leadToSave.zona as any,
@@ -262,24 +262,26 @@ export default function SearchPage() {
             historial: [],
         };
 
-        addDocumentNonBlocking(leadsCollection, newLead);
+        const leadDocRef = doc(leadsCollection, newLead.id);
+        setDoc(leadDocRef, newLead);
+
         toast({
             title: "Lead Guardado",
             description: `${newLead.empresa} ha sido añadido a tus registros.`
         });
     }
 
-    const handleUpdateStage = (updatedLead: Lead) => {
+    const handleUpdateStage = (updatedLead: Lead, newStage: Etapa) => {
         if (!searchResult) return;
 
         setSearchResult({
             ...searchResult,
-            leads: searchResult.leads.map(l => l.web === updatedLead.web ? updatedLead : l) as AiLead[]
+            leads: searchResult.leads.map(l => (l as unknown as Lead).id === updatedLead.id ? { ...l, etapa: newStage } : l) as AiLead[]
         });
         
         toast({
-            title: "Etapa guardada temporalmente",
-            description: "La etapa se asignará cuando guardes el lead."
+            title: "Etapa actualizada",
+            description: `La etapa de ${updatedLead.empresa} se ha cambiado a ${newStage}. Se guardará en Firestore al guardar el lead.`
         });
     }
 
@@ -438,5 +440,3 @@ export default function SearchPage() {
         </div>
     );
 }
-
-    

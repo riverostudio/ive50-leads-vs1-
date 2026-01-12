@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Lead, Etapa, Fuente } from '@/lib/types';
 import {
@@ -44,7 +43,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { getDistanceMatrix } from './actions';
+import { getDistanceMatrix, enrichLead } from './actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -69,7 +68,6 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { enrichAndSaveLead } from './actions';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ETAPAS } from '@/lib/data';
 import { motion } from 'framer-motion';
@@ -77,6 +75,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection, doc, setDoc } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
+import { type EnrichLeadOutput } from '@/ai/flows/enrich-lead-data';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -100,9 +102,14 @@ const stageColors: Record<string, { bg: string; text: string; border: string }> 
 const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode }) => {
     const config = stageConfig[lead.etapa] || stageConfig['Descartado'];
     const colors = stageColors[config.color];
+    const firestore = useFirestore();
 
     const handleSelectStage = (etapa: Etapa) => {
-        onUpdateLead({ ...lead, etapa });
+        const updatedLead = { ...lead, etapa };
+        onUpdateLead(updatedLead);
+        // Save change to Firestore non-blockingly
+        const leadRef = doc(firestore, 'leads', lead.id);
+        setDoc(leadRef, { etapa }, { merge: true });
     };
 
     return (
@@ -226,7 +233,7 @@ const RouteKpiCard = ({ lead }: { lead: Lead }) => {
 
   useEffect(() => {
     const calculateRoute = async () => {
-      if (!userLocation || !lead) return;
+      if (!userLocation || !lead || !lead.coordenadas) return;
 
       setIsLoading(true);
       setError(null);
@@ -323,6 +330,7 @@ export const EvidenceItem = ({
 const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean) => void, onAddLead: (newLead: Lead) => void }) => {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [empresa, setEmpresa] = useState('');
   const [web, setWeb] = useState('');
@@ -346,7 +354,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
         description: `La IA está investigando a ${empresa}. Esto puede tardar un momento.`,
       });
 
-      const result = await enrichAndSaveLead({ empresa, web, sector, zona });
+      const result = await enrichLead({ empresa, web, sector, zona });
 
       if (result.error) {
         toast({
@@ -355,12 +363,27 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
             description: result.error,
         });
       } else if (result.data) {
+          const newLead: Lead = {
+            ...result.data,
+            id: uuidv4(),
+            etapa: 'Investigando',
+            historial: [],
+            // Deprecated fields
+            señales: [],
+            analisisIA: '',
+        };
+
+        const leadsCollection = collection(firestore, 'leads');
+        // Use the new lead's ID to create the document reference
+        const leadDocRef = doc(leadsCollection, newLead.id);
+        await setDoc(leadDocRef, newLead);
+
         toast({
             variant: 'default',
             title: "¡Lead enriquecido y guardado!",
-            description: `${empresa} ha sido añadido a tus registros con un score de ${result.data?.score || 0}.`,
+            description: `${empresa} ha sido añadido a tus registros con un score de ${newLead.score}.`,
         });
-        onAddLead(result.data);
+        onAddLead(newLead);
         onOpenChange(false);
       }
     });
@@ -519,26 +542,24 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
     const { toast } = useToast();
     const [isEnriching, startEnrichTransition] = useTransition();
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
+    const firestore = useFirestore();
 
-  useEffect(() => {
-    // Reset enrichment done state when lead changes
-    setIsEnrichmentDone(false);
-  }, [lead?.id]);
+    useEffect(() => {
+        setIsEnrichmentDone(false);
+    }, [lead?.id]);
 
-
-  if (!lead) {
-    return (
-      <div className="w-full h-full flex items-center justify-center text-muted-foreground bg-secondary/20">
-        <div className="text-center">
-          <Database className="w-12 h-12 mx-auto mb-2" />
-          <p>Selecciona un lead para ver los detalles</p>
+    if (!lead) {
+        return (
+        <div className="w-full h-full flex items-center justify-center text-muted-foreground bg-secondary/20">
+            <div className="text-center">
+            <Database className="w-12 h-12 mx-auto mb-2" />
+            <p>Selecciona un lead para ver los detalles</p>
+            </div>
         </div>
-      </div>
-    );
-  }
+        );
+    }
 
-  const scoreColor =
-    lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
+    const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleSaveNote = () => {
         if (!newNote.trim()) {
@@ -558,8 +579,13 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 nota: newNote,
             }
         ];
+        
+        const updatedLead = { ...lead, historial: updatedHistory };
+        onUpdateLead(updatedLead);
+        
+        const leadRef = doc(firestore, 'leads', lead.id);
+        updateDoc(leadRef, { historial: updatedHistory });
 
-        onUpdateLead({ ...lead, historial: updatedHistory });
         setNewNote('');
         toast({
             title: 'Nota guardada',
@@ -573,9 +599,19 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                 title: "Iniciando análisis...",
                 description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
             });
-            const result = await enrichAndSaveLead({ empresa: lead.empresa, web: lead.web });
+            const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
             if (result.data) {
-                onUpdateLead(result.data);
+                const enrichedData = result.data;
+                const updatedLead = {
+                    ...lead, // Keep existing data like id, historial, etc.
+                    ...enrichedData, // Overwrite with new enriched data
+                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa, // Move from Nuevo
+                };
+                
+                const leadRef = doc(firestore, 'leads', lead.id);
+                await setDoc(leadRef, updatedLead, { merge: true });
+
+                onUpdateLead(updatedLead);
                 setIsEnrichmentDone(true);
             } else {
                  toast({
@@ -602,7 +638,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
               {lead.empresa}
             </h2>
             <a
-              href={lead.web.startsWith('http') ? lead.web : `https://${lead.web}`}
+              href={lead.web && !lead.web.startsWith('http') ? `https://${lead.web}`: lead.web}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-primary hover:underline flex items-center gap-1"

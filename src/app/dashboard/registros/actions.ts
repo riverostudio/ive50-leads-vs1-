@@ -2,11 +2,7 @@
 'use server';
 
 import type { Coordenadas, Lead } from '@/lib/types';
-import { enrichLeadData } from '@/ai/flows/enrich-lead-data';
-import { initializeFirebase } from '@/firebase';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { collection } from 'firebase/firestore';
-import { v4 as uuidv4 } from 'uuid';
+import { enrichLeadData, type EnrichLeadOutput } from '@/ai/flows/enrich-lead-data';
 
 type DistanceMatrixResult = {
   distance: string;
@@ -57,41 +53,24 @@ export async function getDistanceMatrix(
   }
 }
 
-export async function enrichAndSaveLead(input: {
+export async function enrichLead(input: {
     empresa: string;
     web: string;
     sector?: string;
     zona?: string;
-}): Promise<{ data?: Lead; error?: string }> {
+}): Promise<{ data?: EnrichLeadOutput; error?: string }> {
     try {
-        // Call the AI enrichment flow
         const enrichedData = await enrichLeadData({
             empresa: input.empresa,
             web: input.web,
             sector: input.sector || '',
             zona: input.zona || ''
         });
-
-        // Prepare the final Lead object for Firestore
-        const newLead: Lead = {
-            ...enrichedData,
-            id: uuidv4(), // Generate a new unique ID
-            etapa: 'Investigando', // Set initial stage
-            historial: [],
-        };
-
-        // Save to Firestore non-blockingly
-        const { firestore } = initializeFirebase();
-        const leadsCollection = collection(firestore, 'leads');
-        addDocumentNonBlocking(leadsCollection, newLead);
-
-        return { data: newLead };
+        return { data: enrichedData };
 
     } catch (error) {
-        console.error('Error enriching and saving lead:', error);
+        console.error('Error enriching lead:', error);
         const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during AI analysis.';
         return { error: errorMessage };
     }
 }
-
-    

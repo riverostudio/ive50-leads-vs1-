@@ -23,7 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
-import { enrichAndSaveLead } from '../registros/actions';
+import { enrichLead } from '../registros/actions';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -33,6 +33,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useFirestore } from '@/firebase';
+import { doc, setDoc, updateDoc } from 'firebase/firestore';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string; icon: React.ElementType }> = {
@@ -90,6 +92,7 @@ const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpda
     const [actionText, setActionText] = useState(lead.proximaAccion?.texto || '');
     const [actionDate, setActionDate] = useState<Date | undefined>(lead.proximaAccion?.fecha ? parseISO(lead.proximaAccion.fecha) : undefined);
     const { toast } = useToast();
+    const firestore = useFirestore();
 
     const handleSave = () => {
         if (!actionText || !actionDate) {
@@ -101,14 +104,20 @@ const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpda
             return;
         }
 
+        const proximaAccion = {
+            texto: actionText,
+            fecha: actionDate.toISOString(),
+        };
+
         const updatedLead: Lead = {
             ...lead,
-            proximaAccion: {
-                texto: actionText,
-                fecha: actionDate.toISOString(),
-            }
+            proximaAccion,
         };
         onUpdateLead(updatedLead);
+
+        const leadRef = doc(firestore, 'leads', lead.id);
+        updateDoc(leadRef, { proximaAccion });
+
         toast({
             title: 'Acción actualizada',
             description: `Próxima acción para ${lead.empresa} guardada.`,
@@ -386,6 +395,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
     const { toast } = useToast();
     const [isEnriching, startEnrichTransition] = useTransition();
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
+    const firestore = useFirestore();
 
     useEffect(() => {
       // Reset enrichment done state when lead changes
@@ -413,8 +423,13 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                 nota: newNote,
             }
         ];
+        
+        const updatedLead = { ...lead, historial: updatedHistory };
+        onUpdateLead(updatedLead);
+        
+        const leadRef = doc(firestore, 'leads', lead.id);
+        updateDoc(leadRef, { historial: updatedHistory });
 
-        onUpdateLead({ ...lead, historial: updatedHistory });
         setNewNote('');
         toast({
             title: 'Nota guardada',
@@ -428,9 +443,19 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                 title: "Iniciando análisis...",
                 description: `La IA ha comenzado a investigar a ${lead.empresa}. Te avisaremos cuando haya terminado.`,
             });
-            const result = await enrichAndSaveLead({ empresa: lead.empresa, web: lead.web });
+            const result = await enrichLead({ empresa: lead.empresa, web: lead.web });
             if (result.data) {
-                onUpdateLead(result.data);
+                const enrichedData = result.data;
+                const updatedLead = {
+                    ...lead, // Keep existing data like id, historial, etc.
+                    ...enrichedData, // Overwrite with new enriched data
+                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa, // Move from Nuevo
+                };
+                
+                const leadRef = doc(firestore, 'leads', lead.id);
+                await setDoc(leadRef, updatedLead, { merge: true });
+
+                onUpdateLead(updatedLead);
                 setIsEnrichmentDone(true);
             } else {
                  toast({
