@@ -131,4 +131,28 @@ export async function getPlaceDetails(coords: Coordenadas & { placeId?: string }
     }
 }
 
+export async function getPageSpeedInsights(siteUrl: string): Promise<{data?: any, error?: string}> {
+    if (!process.env.GEMINI_API_KEY) {
+        return { error: 'API Key is not configured.' };
+    }
+    
+    const apiKey = process.env.GEMINI_API_KEY;
+    const url = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(siteUrl)}&key=${apiKey}`;
+
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+        
+        if (response.status !== 200) {
+            throw new Error(data.error?.message || 'Failed to retrieve PageSpeed Insights data.');
+        }
+
+        return { data };
+    } catch (error) {
+        console.error('PageSpeed Insights API error:', error);
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+        return { error: errorMessage };
+    }
+}
+
     

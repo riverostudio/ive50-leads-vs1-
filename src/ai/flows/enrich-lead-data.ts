@@ -9,7 +9,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { geocodeAddress, getPlaceDetails } from '../../app/dashboard/tools';
+import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
 import { Output, Attribution } from 'genkit';
 
 
@@ -45,6 +45,25 @@ const LocationAnalysisToolOutputSchema = z.object({
     nearbyBusinessTypes: z.array(z.string()).describe("A list of business types found nearby."),
   }).optional(),
 });
+
+const TechStackToolInputSchema = z.object({
+  url: z.string().url().describe('The website URL to analyze.'),
+});
+
+const TechStackToolOutputSchema = z.object({
+  platform: z.enum(['Shopify', 'WooCommerce', 'Magento', 'PrestaShop', 'Web propia (no e-commerce transaccional)', 'No detectado']),
+});
+
+const TrafficEstimationToolInputSchema = z.object({
+    url: z.string().url().describe('The website URL to analyze for traffic estimation.'),
+});
+
+const TrafficEstimationToolOutputSchema = z.object({
+    hasEnoughData: z.boolean().describe('True if the website has enough real-world data in the Chrome User Experience Report.'),
+    rank: z.string().optional().describe('A relative ranking of the site\'s popularity (e.g., "Top 1M", "Top 100k") if available.'),
+    metrics: z.any().optional().describe('Raw performance metrics from PageSpeed Insights.'),
+});
+
 
 // Tools Definition
 const obtenerDatosFinancieros = ai.defineTool(
@@ -115,6 +134,54 @@ const analizarUbicacion = ai.defineTool(
   }
 );
 
+const detectarStackTecnologico = ai.defineTool({
+    name: 'detectarStackTecnologico',
+    description: 'Analyzes a website\'s source code to detect the underlying e-commerce platform.',
+    inputSchema: TechStackToolInputSchema,
+    outputSchema: TechStackToolOutputSchema,
+    },
+    async ({ url }) => {
+        try {
+            const response = await fetch(url);
+            const html = await response.text();
+
+            if (html.includes('cdn.shopify.com') || html.includes('Shopify.theme')) return { platform: 'Shopify' };
+            if (html.includes('/wp-content/plugins/woocommerce/')) return { platform: 'WooCommerce' };
+            if (html.includes('Mage.Cookies') || html.includes('/skin/frontend/')) return { platform: 'Magento' };
+            if (html.includes('prestashop.js') || html.includes('/themes/prestashop/')) return { platform: 'PrestaShop' };
+            
+            // Check for transactional body classes or scripts
+            if (html.includes('checkout') || html.includes('cart') || html.includes('add-to-cart')) {
+                 return { platform: 'Web propia (no e-commerce transaccional)' }; // Might be custom
+            }
+
+            return { platform: 'No detectado' };
+        } catch (error) {
+            console.error(`Error fetching URL for tech stack detection: ${error}`);
+            return { platform: 'No detectado' };
+        }
+    }
+);
+
+const estimarTraficoWeb = ai.defineTool({
+    name: 'estimarTraficoWeb',
+    description: 'Uses Google PageSpeed Insights API to get an estimation of a website\'s traffic popularity from the Chrome User Experience Report (CrUX).',
+    inputSchema: TrafficEstimationToolInputSchema,
+    outputSchema: TrafficEstimationToolOutputSchema,
+    }, async ({ url }) => {
+        const result = await getPageSpeedInsights(url);
+        if (result.error || !result.data) {
+            return { hasEnoughData: false, error: result.error };
+        }
+        
+        const hasCrUXData = !!result.data.loadingExperience?.metrics;
+        return {
+            hasEnoughData: hasCrUXData,
+            metrics: result.data.loadingExperience,
+        };
+    }
+);
+
 
 const EnrichLeadInputSchema = z.object({
   empresa: z.string().describe('The name of the company.'),
@@ -158,7 +225,7 @@ const EvidenciasSchema = z.object({
   tracking: z.boolean().describe('Does the site offer order tracking?'),
   señales_almacen: z.boolean().describe('Were logistics-related job openings found (e.g., "warehouse manager")?'),
   partner_3pl: z.boolean().describe('Is there evidence of partnership with a 3PL provider?'),
-  traficoWebEstimado: z.number().optional().describe('Estimated monthly web traffic.'),
+  traficoWebEstimado: z.number().optional().describe('Estimated monthly web traffic. Use data from `estimarTraficoWeb` to inform this.'),
   marcasRegistradas: z.array(z.string()).optional().describe('Any registered trademarks found.'),
   enlacesRedesSociales: z.object({}).catchall(z.string().url()).optional().describe('An object containing URLs to social media profiles (e.g., { linkedin: "...", twitter: "..." }).')
 });
@@ -255,7 +322,7 @@ const enrichLeadDataPrompt = ai.definePrompt({
   input: { schema: EnrichLeadInputSchema },
   output: { schema: EnrichLeadOutputSchema },
   model: 'googleai/gemini-1.5-pro-latest',
-  tools: [obtenerDatosFinancieros, analizarUbicacion, { urlContext: {} }],
+  tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb, { urlContext: {} }],
   config: {
     googleSearchRetrieval: {},
   },
@@ -270,13 +337,13 @@ const enrichLeadDataPrompt = ai.definePrompt({
   **INVESTIGATION PROTOCOL (Chain of Thought):**
 
   **Paso 1: Análisis Preliminar y de Entorno.**
-  - Use Google Search and the 'urlContext' tool on the company's website ({{{web}}}) to understand their business model, products, and online presence.
-  - Find the full, physical OPERATIONAL headquarters address in the Community of Madrid. This is critical.
-  
+  - Use Google Search and the 'urlContext' tool on the company's website ({{{web}}}) to understand their business model, products, and online presence. Find the full, physical OPERATIONAL headquarters address in the Community of Madrid. This is critical.
+  - Use the 'detectarStackTecnologico' tool to identify the e-commerce platform. This is a key signal for volume.
+  - Use the 'estimarTraficoWeb' tool to check if the site has significant real-world traffic, another key volume indicator.
+
   **Paso 2: Análisis Geoespacial.**
   - Once you have the address, use the 'analizarUbicacion' tool to understand its context.
-  - Is it in an industrial park? An office building? A residential area? Note this in your analysis.
-  - This step is vital to validate if they can have logistical operations.
+  - Is it in an industrial park? An office building? A residential area? Note this in your analysis. This step is vital to validate if they can have logistical operations.
   
   **Paso 3: Análisis Financiero.**
   - Use the 'obtenerDatosFinancieros' tool to fetch structured financial data. This is PREFERRED over general web searches for financial metrics.
@@ -288,7 +355,7 @@ const enrichLeadDataPrompt = ai.definePrompt({
   - 'score': Base this 0-100 score on all findings. High score means high probability of meeting all ICP criteria.
   - 'icpFit': Use 'true', 'false', or 'unknown' based on evidence.
   - 'fuentes': Populate this array with sources from your search and tool use. This is mandatory for verifiability.
-  - 'guion': Create a powerful, personalized opening line for a cold call that references a SPECIFIC, verifiable finding from your investigation (e.g., "Hola, veo que recientemente habéis cerrado una ronda de financiación..." o "Hola, veo que operáis desde el polígono industrial de Getafe...").
+  - 'guion': Create a powerful, personalized opening line for a cold call that references a SPECIFIC, verifiable finding from your investigation (e.g., "Hola, veo que usáis Shopify y que tenéis bastante tráfico según el Chrome User Report..." o "Hola, veo que operáis desde el polígono industrial de Getafe...").
 
   Provide your complete, SOURCED analysis in the specified JSON format.`,
 });
