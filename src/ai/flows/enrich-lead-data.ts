@@ -327,7 +327,6 @@ const enrichLeadDataPrompt = ai.definePrompt({
   name: 'enrichLeadDataPrompt',
   inputSchema: EnrichLeadInputSchema,
   outputSchema: EnrichLeadOutputSchema,
-  model: 'googleai/gemini-1.5-pro-latest',
   tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb],
   config: {
     googleSearchRetrieval: {},
