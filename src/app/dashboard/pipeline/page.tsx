@@ -16,7 +16,7 @@ import { IcpChecklistItem } from '../registros/page';
 import { LEADS } from '@/lib/data';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO, isPast } from 'date-fns';
+import { format, parseISO, isPast, isToday } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -116,8 +116,11 @@ const NextActionEditor = ({ lead, onUpdateLead, children }: { lead: Lead, onUpda
         };
         onUpdateLead(updatedLead);
 
-        const leadRef = doc(firestore, 'leads', lead.id);
-        updateDoc(leadRef, { proximaAccion });
+        if (firestore) {
+          const leadRef = doc(firestore, 'leads', lead.id);
+          updateDoc(leadRef, { proximaAccion });
+        }
+
 
         toast({
             title: 'Acción actualizada',
@@ -209,7 +212,9 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
   const stageConfigItem = stageConfig[lead.etapa] || stageConfig['Descartado'];
   const colors = stageColors[stageConfigItem.color];
   const nextActionDate = lead.proximaAccion?.fecha ? parseISO(lead.proximaAccion.fecha) : null;
-  const isActionPast = nextActionDate && isPast(nextActionDate) && lead.etapa !== 'Descartado';
+  const isActionPast = nextActionDate && isPast(nextActionDate) && !isToday(nextActionDate) && lead.etapa !== 'Descartado';
+  const isActionToday = nextActionDate && isToday(nextActionDate) && lead.etapa !== 'Descartado';
+
 
   return (
     <motion.div 
@@ -237,12 +242,12 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
             
             <div className="mt-4 space-y-2">
                 <NextActionEditor lead={lead} onUpdateLead={onUpdateLead}>
-                    <div className={cn("p-1.5 -m-1.5 rounded-md hover:bg-secondary", isActionPast ? 'bg-red-500/10' : '')}>
+                    <div className={cn("p-1.5 -m-1.5 rounded-md hover:bg-secondary", isActionPast ? 'bg-red-500/10' : isActionToday ? 'bg-blue-500/10' : '')}>
                         {lead.proximaAccion?.texto ? (
                             <div className="flex items-center gap-2 text-xs">
-                                <CalendarIcon className={cn("w-3.5 h-3.5", isActionPast ? 'text-red-500' : 'text-primary')} />
-                                <span className={cn("font-semibold", isActionPast ? 'text-red-600' : 'text-foreground')}>{lead.proximaAccion.texto}</span>
-                                <span className={cn("font-medium", isActionPast ? 'text-red-500' : 'text-muted-foreground')}>- {format(parseISO(lead.proximaAccion.fecha), "d MMM", { locale: es })}</span>
+                                <CalendarIcon className={cn("w-3.5 h-3.5", isActionPast ? 'text-red-500' : isActionToday ? 'text-blue-500' : 'text-primary')} />
+                                <span className={cn("font-semibold", isActionPast ? 'text-red-600' : isActionToday ? 'text-blue-600' : 'text-foreground')}>{lead.proximaAccion.texto}</span>
+                                <span className={cn("font-medium", isActionPast ? 'text-red-500' : isActionToday ? 'text-blue-500' : 'text-muted-foreground')}>- {format(parseISO(lead.proximaAccion.fecha), "d MMM", { locale: es })}</span>
                             </div>
                         ) : (
                              <div className="flex items-center gap-2 text-xs text-amber-600 font-semibold">
@@ -428,8 +433,11 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
         const updatedLead = { ...lead, historial: updatedHistory };
         onUpdateLead(updatedLead);
         
-        const leadRef = doc(firestore, 'leads', lead.id);
-        updateDoc(leadRef, { historial: updatedHistory });
+        if (firestore) {
+          const leadRef = doc(firestore, 'leads', lead.id);
+          updateDoc(leadRef, { historial: updatedHistory });
+        }
+
 
         setNewNote('');
         toast({
@@ -455,11 +463,14 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
                 };
                 
-                const leadRef = doc(firestore, 'leads', lead.id);
-                setDoc(leadRef, updatedLead, { merge: true }).then(() => {
-                    onUpdateLead(updatedLead);
-                    setIsEnrichmentDone(true);
-                });
+                if (firestore) {
+                    const leadRef = doc(firestore, 'leads', lead.id);
+                    setDoc(leadRef, updatedLead, { merge: true }).then(() => {
+                        onUpdateLead(updatedLead);
+                        setIsEnrichmentDone(true);
+                    });
+                }
+
 
             } else {
                  toast({
@@ -649,6 +660,8 @@ export default function PipelinePage() {
 
   const [leads, setLeads] = useState<Lead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const firestore = useFirestore();
+
 
   useEffect(() => {
     // Simulate fetching data

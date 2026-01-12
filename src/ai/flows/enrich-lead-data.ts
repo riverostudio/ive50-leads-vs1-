@@ -270,6 +270,10 @@ const MetricasRiesgoSchema = z.object({
     reclamacionesAdministrativas: z.boolean().optional().describe('Are there administrative claims against the company?'),
 });
 
+const ProximaAccionSchema = z.object({
+    texto: z.string().describe('A clear, concise next action to take with this lead.'),
+    fecha: z.string().datetime().describe('The suggested date and time for the next action in ISO 8601 format.'),
+});
 
 const FuenteSchema = z.object({
     dato: z.string().describe('The specific data point being sourced (e.g., "Facturación Anual 2023" or "Rating Predictivo").'),
@@ -301,6 +305,9 @@ const EnrichLeadOutputSchema = z.object({
   metricasFinancieras: MetricasFinancierasSchema,
   metricasRiesgo: MetricasRiesgoSchema,
   
+  // Inteligencia de Acción
+  proximaAccion: ProximaAccionSchema.describe('The suggested next best action for this lead.'),
+
   // Fuentes
   fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
   
@@ -357,6 +364,13 @@ const enrichLeadDataPrompt = ai.definePrompt({
   - 'fuentes': Populate this array with sources from your search and tool use. This is mandatory for verifiability.
   - 'guion': Create a powerful, personalized opening line for a cold call that references a SPECIFIC, verifiable finding from your investigation (e.g., "Hola, veo que usáis Shopify y que tenéis bastante tráfico según el Chrome User Report..." o "Hola, veo que operáis desde el polígono industrial de Getafe...").
 
+  **Paso 5: Sugerir Próxima Acción.**
+  - Based on your final analysis and score, define the most logical next step ('proximaAccion').
+  - If score > 90 and ICP fit is strong: suggest an immediate call.
+  - If score is 75-89 or there's a key unknown: suggest a specific investigation step (e.g., "Verificar el tipo de producto en su catálogo para confirmar si es paquetería").
+  - If score < 75 or it's a clear misfit: suggest closing the lead.
+  - Set the 'fecha' to a reasonable future date (e.g., tomorrow morning for a call, in 2 days for an investigation). Use ISO 8601 format.
+
   Provide your complete, SOURCED analysis in the specified JSON format.`,
 });
 
@@ -387,5 +401,3 @@ const enrichLeadDataFlow = ai.defineFlow(
     return output;
   }
 );
-
-    
