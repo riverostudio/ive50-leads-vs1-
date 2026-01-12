@@ -9,6 +9,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import { Output, Attribution } from 'genkit';
 
 const EnrichLeadInputSchema = z.object({
   empresa: z.string().describe('The name of the company.'),
@@ -148,6 +149,11 @@ const enrichLeadDataPrompt = ai.definePrompt({
   name: 'enrichLeadDataPrompt',
   input: { schema: EnrichLeadInputSchema },
   output: { schema: EnrichLeadOutputSchema },
+  model: 'googleai/gemini-1.5-pro-latest',
+  tools: [{ urlContext: {} }],
+  config: {
+    googleSearchRetrieval: {},
+  },
   prompt: `You are an expert senior business analyst, not just a data scraper. Your primary goal is accuracy and verifiability for a B2B logistics company in Madrid.
   Your task is to take basic company information, conduct a thorough investigation, and enrich it with detailed, structured, and SOURCED data.
 
@@ -158,8 +164,8 @@ const enrichLeadDataPrompt = ai.definePrompt({
   - Zone (optional): {{{zona}}}
 
   **CORE PRINCIPLES:**
-  1.  **ACCURACY FIRST:** If a data point cannot be verified from a reliable source (official company filings, reputable business directories like Informa/Axesor, the company's official site), you MUST state it is an estimation or not found. Do not invent data.
-  2.  **SOURCE EVERYTHING:** For every key financial, risk, or logistical data point you find, you MUST provide the source in the 'fuentes' array. This includes Annual Revenue, Credit Ratings, etc.
+  1.  **ACCURACY FIRST:** If a data point cannot be verified from a reliable source (official company filings, reputable business directories like Informa/Axesor, the company's official site), you MUST state it is an estimation or not found. Do not invent data. For any metric (financial, risk), if you cannot find it, return null for that field, do not invent a number.
+  2.  **SOURCE EVERYTHING:** For every key financial, risk, or logistical data point you find, you MUST provide the source in the 'fuentes' array. Use your search tool and urlContext tool extensively. This includes Annual Revenue, Credit Ratings, etc.
   3.  **PRIORITIZE SOURCES:** Prefer primary sources (company website, official registries) and high-reputation financial data providers. Secondary sources like news articles can be used for context but should be noted as such.
 
   **CRITICAL REQUIREMENTS (Your primary filter):**
@@ -170,11 +176,11 @@ const enrichLeadDataPrompt = ai.definePrompt({
   5.  **Exclusions:** Exclude dangerous goods, cold chain, fresh food, heavy industrial cargo, and obvious giants (Amazon, Zara, etc.).
 
   **TASK:**
-  Thoroughly research the company. Populate ALL fields in the JSON output schema.
+  Thoroughly research the company using your search and URL analysis tools. Populate ALL fields in the JSON output schema.
   - 'score': A 0-100 probability that the lead meets ALL critical requirements.
   - 'coordenadas': Geocode the physical address.
   - 'icpFit': Use 'true', 'false', or 'unknown'.
-  - 'fuentes': For each key metric, provide the source.
+  - 'fuentes': For each key metric, provide the source. You MUST populate this field with the real sources you consult.
   - 'guion': A concise, powerful opening line for a cold call that references a specific finding from your research.
 
   Provide your complete, SOURCED analysis in the specified JSON format.`,
@@ -186,11 +192,24 @@ const enrichLeadDataFlow = ai.defineFlow(
     inputSchema: EnrichLeadInputSchema,
     outputSchema: EnrichLeadOutputSchema,
   },
-  async input => {
-    const { output } = await enrichLeadDataPrompt(input);
+  async (input) => {
+    const response = await enrichLeadDataPrompt(input);
+    const output = response.output();
+
     if (!output) {
-        throw new Error('AI analysis failed to produce an output.');
+      throw new Error('AI analysis failed to produce an output.');
     }
+
+    // Process attribution to populate 'fuentes'
+    const citations: Attribution = response.attribution();
+    if (citations?.citations && citations.citations.length > 0) {
+      output.fuentes = citations.citations.map((citation) => ({
+        dato: citation.context?.title || 'Fuente General',
+        url: citation.uri,
+        nombre: citation.context?.title || new URL(citation.uri).hostname,
+      }));
+    }
+
     return output;
   }
 );
