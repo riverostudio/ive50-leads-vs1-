@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { 
     Phone, Mail, Globe, Save, Loader2, Edit,
     Building, Briefcase, BarChart, TrendingUp, TrendingDown, Shield, Handshake, Target,
-    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus, Sparkles, Info, Bot
+    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus, Sparkles, Info, Bot, PhoneOff, ArrowRight, ArrowLeft
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -540,8 +540,8 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                             <div className="space-y-1.5">
                                 <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
                                 <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
-                                <IcpChecklistItem label="Formato Parcel (<25kg)" value={lead.icpFit.parcel_fit} />
-                                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
+                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit.parcel_fit} />
+                                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
                             </div>
                         </InfoCard>
                         
@@ -653,6 +653,94 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
     );
 };
 
+const CallMode = ({ lead, onSaveAndNext, onExit, queuePosition, queueLength }: { lead: Lead, onSaveAndNext: (leadId: string, note: string) => void, onExit: () => void, queuePosition: number, queueLength: number }) => {
+    const [note, setNote] = useState('');
+    const { toast } = useToast();
+
+    const handleSave = () => {
+        if (!note.trim()) {
+            toast({
+                variant: 'destructive',
+                title: 'Nota vacía',
+                description: 'Añade una nota antes de continuar.'
+            });
+            return;
+        }
+        onSaveAndNext(lead.id, note);
+        setNote('');
+    };
+
+    return (
+        <div className="flex flex-col h-full bg-gradient-to-br from-background to-secondary/30 p-6 animate-in fade-in duration-500">
+            {/* Header */}
+            <div className='flex justify-between items-start mb-6'>
+                <div>
+                    <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
+                        <Phone className="w-6 h-6 text-primary animate-pulse" /> Modo Llamadas
+                    </h2>
+                    <p className='text-muted-foreground'>Focus mode para máxima productividad.</p>
+                </div>
+                <Button variant="ghost" onClick={onExit}>
+                    <PhoneOff className="w-4 h-4 mr-2" /> Salir del modo
+                </Button>
+            </div>
+
+            {/* Content */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
+                {/* Left Panel - Info & Script */}
+                <div className="flex flex-col gap-6">
+                    <div className="bg-card/80 border rounded-xl p-6 shadow-sm">
+                        <div className='flex justify-between items-start'>
+                           <div>
+                                <h3 className="text-xl font-bold text-foreground">{lead.empresa}</h3>
+                                <p className="text-sm text-muted-foreground">{lead.sector} - {lead.zona}</p>
+                           </div>
+                           <div className={cn("text-2xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
+                               {lead.score}
+                           </div>
+                        </div>
+                        <div className="mt-4 flex items-center gap-2">
+                            <ContactPopover lead={lead} icon={Phone} type="tel" value={lead.datosOriginales?.telefono} />
+                            <ContactPopover lead={lead} icon={Mail} type="mailto" value={"contacto@placeholder.com"} />
+                            <ContactPopover lead={lead} icon={Globe} type="web" value={lead.web} />
+                            <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep.linkedin_empresa} />
+                        </div>
+                    </div>
+                     <div className="bg-card/80 border border-dashed border-primary/30 rounded-xl p-6 shadow-sm flex-1">
+                        <h4 className='font-semibold text-primary mb-2 text-lg'>Guion de Llamada Rápido</h4>
+                        <p className='text-foreground/90 whitespace-pre-wrap'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
+                    </div>
+                </div>
+                 {/* Right Panel - Notes */}
+                <div className="flex flex-col">
+                     <div className="bg-card/80 border rounded-xl p-6 shadow-sm flex-1 flex flex-col">
+                        <h4 className="font-semibold text-foreground mb-3 text-lg">Notas de la Llamada</h4>
+                        <Textarea 
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                            className="w-full bg-secondary/50 border-border rounded-lg p-3 text-base flex-1" 
+                            placeholder="Escribe aquí el resultado de la llamada, acuerdos, próxima acción..."
+                        />
+                    </div>
+                </div>
+            </div>
+
+             {/* Footer */}
+            <div className="mt-6 flex justify-between items-center">
+                 <p className='text-sm font-semibold text-muted-foreground'>Lead {queuePosition} de {queueLength}</p>
+                 <div className='flex items-center gap-3'>
+                    <Button variant="secondary" onClick={handleSave}>
+                        <Save className="w-4 h-4 mr-2"/> Guardar y Reprogramar
+                    </Button>
+                    <Button onClick={handleSave} className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20">
+                        Guardar y Siguiente <ArrowRight className="w-4 h-4 ml-2"/>
+                    </Button>
+                 </div>
+            </div>
+        </div>
+    )
+}
+
 
 export default function PipelinePage() {
   const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
@@ -662,6 +750,9 @@ export default function PipelinePage() {
   const [isLoading, setIsLoading] = useState(true);
   const firestore = useFirestore();
 
+  const [isCallMode, setIsCallMode] = useState(false);
+  const [callQueue, setCallQueue] = useState<Lead[]>([]);
+  const [currentCallIndex, setCurrentCallIndex] = useState(0);
 
   useEffect(() => {
     // Simulate fetching data
@@ -675,13 +766,67 @@ export default function PipelinePage() {
         setSelectedLead(updatedLead); // Keep the panel open with updated info
     }
   };
+
+  const startCallMode = () => {
+    const leadsToCall = leads
+        .filter(lead => lead.etapa !== 'Descartado' && lead.etapa !== 'Oportunidad' && lead.proximaAccion?.fecha)
+        .sort((a, b) => new Date(a.proximaAccion!.fecha).getTime() - new Date(b.proximaAccion!.fecha).getTime());
+
+    if (leadsToCall.length === 0) {
+        alert("No hay leads con acciones programadas para llamar.");
+        return;
+    }
+
+    setCallQueue(leadsToCall);
+    setCurrentCallIndex(0);
+    setIsCallMode(true);
+  };
+
+  const handleSaveAndNext = (leadId: string, note: string) => {
+    const updatedHistory = [
+        ...(callQueue[currentCallIndex].historial || []),
+        { fecha: new Date().toISOString(), usuario: 'Álvaro', nota: note }
+    ];
+    
+    const updatedLead = { 
+        ...callQueue[currentCallIndex], 
+        historial: updatedHistory 
+    };
+
+    handleUpdateLead(updatedLead);
+     if (firestore) {
+        const leadRef = doc(firestore, 'leads', updatedLead.id);
+        updateDoc(leadRef, { historial: updatedHistory });
+     }
+
+    if (currentCallIndex < callQueue.length - 1) {
+        setCurrentCallIndex(prev => prev + 1);
+    } else {
+        alert("¡Has terminado la cola de llamadas!");
+        setIsCallMode(false);
+    }
+  };
+
+  if (isCallMode) {
+      if (callQueue.length === 0) return null;
+      const currentLead = callQueue[currentCallIndex];
+      return (
+          <CallMode 
+              lead={currentLead}
+              onSaveAndNext={handleSaveAndNext}
+              onExit={() => setIsCallMode(false)}
+              queuePosition={currentCallIndex + 1}
+              queueLength={callQueue.length}
+          />
+      )
+  }
   
   return (
     <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
         <div className="h-[calc(100vh-140px)] flex flex-col animate-in fade-in duration-500">
             <div className="px-2 pb-4 flex justify-between items-center">
                  <h2 className="text-xl font-semibold text-foreground">Flujo de Ventas</h2>
-                 <Button className="bg-primary/90 hover:bg-primary">
+                 <Button onClick={startCallMode} className="bg-primary/90 hover:bg-primary">
                     <Phone className="w-4 h-4 mr-2" /> Modo Llamadas
                  </Button>
             </div>
@@ -740,3 +885,5 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
+
+    
