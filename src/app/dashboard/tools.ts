@@ -1,0 +1,115 @@
+
+'use server';
+
+import type {Coordenadas} from '@/lib/types';
+
+type DistanceMatrixResult = {
+  distance: string;
+  duration: string;
+};
+
+export async function getDistanceMatrix(
+  origin: Coordenadas,
+  destination: Coordenadas
+): Promise<{data?: DistanceMatrixResult; error?: string}> {
+  if (!process.env.GOOGLE_MAPS_API_KEY) {
+    return {error: 'Google Maps API Key is not configured.'};
+  }
+  if (!origin) {
+    return {error: 'Origin is not set.'};
+  }
+
+  const originStr = `${origin.lat},${origin.lng}`;
+  const destStr = `${destination.lat},${destination.lng}`;
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+
+  const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originStr}&destinations=${destStr}&key=${apiKey}&units=metric&language=es`;
+
+  try {
+    const response = await fetch(url, {cache: 'force-cache'});
+    const data = await response.json();
+
+    if (data.status !== 'OK' || !data.rows[0].elements[0]) {
+      throw new Error(data.error_message || 'Failed to retrieve distance data.');
+    }
+
+    const element = data.rows[0].elements[0];
+    if (element.status !== 'OK') {
+      return {error: 'Could not calculate a route to the destination.'};
+    }
+
+    const result: DistanceMatrixResult = {
+      distance: element.distance.text,
+      duration: element.duration.text,
+    };
+
+    return {data: result};
+  } catch (error) {
+    console.error('Distance Matrix API error:', error);
+    const errorMessage =
+      error instanceof Error ? error.message : 'An unknown error occurred.';
+    return {error: errorMessage};
+  }
+}
+
+export async function geocodeAddress(
+  address: string
+): Promise<{data?: Coordenadas & { placeId?: string }; error?: string}> {
+  if (!process.env.GOOGLE_MAPS_API_KEY) {
+    return {error: 'Google Maps API Key is not configured.'};
+  }
+
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
+    address
+  )}&key=${apiKey}&region=ES`;
+
+  try {
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (data.status !== 'OK' || data.results.length === 0) {
+      throw new Error(
+        data.error_message || `No results found for address: ${address}`
+      );
+    }
+
+    const result = data.results[0];
+    const location = result.geometry.location;
+    return {data: {lat: location.lat, lng: location.lng, placeId: result.place_id}};
+  } catch (error) {
+    console.error('Geocoding API error:', error);
+    const errorMessage =
+      error instanceof Error ? error.message : 'An unknown error occurred.';
+    return {error: errorMessage};
+  }
+}
+
+export async function getPlaceDetails(coords: Coordenadas & { placeId?: string }): Promise<{data?: { types: string[] }; error?: string}> {
+    if (!process.env.GOOGLE_MAPS_API_KEY) {
+        return {error: 'Google Maps API Key is not configured.'};
+    }
+
+    if (!coords.placeId) {
+        // Fallback or error if no placeId is available
+        return { error: 'Place ID is required to get place details.' };
+    }
+
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${coords.placeId}&fields=type&key=${apiKey}`;
+
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.status !== 'OK') {
+            throw new Error(data.error_message || `Failed to get details for placeId: ${coords.placeId}`);
+        }
+
+        return { data: { types: data.result.types } };
+    } catch (error) {
+        console.error('Place Details API error:', error);
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+        return { error: errorMessage };
+    }
+}

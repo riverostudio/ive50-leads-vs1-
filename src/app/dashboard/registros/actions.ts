@@ -10,13 +10,7 @@ export async function enrichLead(input: {
     zona?: string;
 }): Promise<{ data?: EnrichLeadOutput; error?: string }> {
     try {
-        const enrichedData = await enrichLeadData({
-            empresa: input.empresa,
-            web: input.web,
-            sector: input.sector || '',
-            zona: input.zona || ''
-        });
-
+        const enrichedData = await enrichLeadData(input);
         return { data: enrichedData };
     } catch (error) {
         console.error('Error enriching lead:', error);

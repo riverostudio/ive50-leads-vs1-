@@ -54,7 +54,7 @@ export async function getDistanceMatrix(
 
 export async function geocodeAddress(
   address: string
-): Promise<{data?: Coordenadas; error?: string}> {
+): Promise<{data?: Coordenadas & { placeId?: string }; error?: string}> {
   if (!process.env.GOOGLE_MAPS_API_KEY) {
     return {error: 'Google Maps API Key is not configured.'};
   }
@@ -74,12 +74,46 @@ export async function geocodeAddress(
       );
     }
 
-    const location = data.results[0].geometry.location;
-    return {data: {lat: location.lat, lng: location.lng}};
+    const result = data.results[0];
+    const location = result.geometry.location;
+    return {data: {lat: location.lat, lng: location.lng, placeId: result.place_id}};
   } catch (error) {
     console.error('Geocoding API error:', error);
     const errorMessage =
       error instanceof Error ? error.message : 'An unknown error occurred.';
     return {error: errorMessage};
   }
+}
+
+export async function getPlaceDetails(coords: Coordenadas & { placeId?: string }): Promise<{data?: { types: string[] }; error?: string}> {
+    if (!process.env.GOOGLE_MAPS_API_KEY) {
+        return {error: 'Google Maps API Key is not configured.'};
+    }
+
+    if (!coords.placeId) {
+        // Fallback or error if no placeId is available
+        const geocodeResponse = await geocodeAddress(`${coords.lat},${coords.lng}`);
+        if(geocodeResponse.error || !geocodeResponse.data?.placeId) {
+            return { error: 'Place ID is required and could not be determined from coordinates.' };
+        }
+        coords.placeId = geocodeResponse.data.placeId;
+    }
+
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${coords.placeId}&fields=types&key=${apiKey}`;
+
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.status !== 'OK') {
+            throw new Error(data.error_message || `Failed to get details for placeId: ${coords.placeId}`);
+        }
+
+        return { data: { types: data.result.types } };
+    } catch (error) {
+        console.error('Place Details API error:', error);
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+        return { error: errorMessage };
+    }
 }

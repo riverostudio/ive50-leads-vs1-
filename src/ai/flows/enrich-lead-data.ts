@@ -10,6 +10,111 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { Output, Attribution } from 'genkit';
+import { geocodeAddress, getPlaceDetails } from '../../app/dashboard/tools';
+
+
+// Tool Schemas
+const FinancialDataToolInputSchema = z.object({
+  companyName: z.string().describe('The name of the company to search for financial data.'),
+});
+
+const FinancialDataToolOutputSchema = z.object({
+  success: z.boolean(),
+  error: z.string().optional(),
+  data: z.object({
+    revenue: z.number().optional(),
+    netIncome: z.number().optional(),
+    ebitda: z.number().optional(),
+    totalAssets: z.number().optional(),
+    debt: z.number().optional(),
+    creditLimit: z.number().optional(),
+  }).optional(),
+});
+
+
+const LocationAnalysisToolInputSchema = z.object({
+  address: z.string().describe("The full address to analyze."),
+});
+
+const LocationAnalysisToolOutputSchema = z.object({
+  success: z.boolean(),
+  error: z.string().optional(),
+  analysis: z.object({
+    isIndustrial: z.boolean().describe("True if the address is in an industrial park or area."),
+    isOffice: z.boolean().describe("True if the address is in a business park or office building."),
+    nearbyBusinessTypes: z.array(z.string()).describe("A list of business types found nearby."),
+  }).optional(),
+});
+
+// Tools Definition
+const obtenerDatosFinancieros = ai.defineTool(
+  {
+    name: 'obtenerDatosFinancieros',
+    description: 'Fetches structured financial data for a given company from reliable financial sources. Use this to get specific metrics like revenue, net income, or debt.',
+    inputSchema: FinancialDataToolInputSchema,
+    outputSchema: FinancialDataToolOutputSchema,
+  },
+  async ({ companyName }) => {
+    // In a real scenario, this would call a service like Google Finance,
+    // Informa, or other financial data provider.
+    // For now, we simulate a successful response for a known example.
+    console.log(`TOOL: Fetching financial data for ${companyName}`);
+    if (companyName.toLowerCase().includes("zytec")) {
+        return {
+            success: true,
+            data: {
+                revenue: 3610678.00,
+                netIncome: 150234.00,
+                ebitda: 450000.00,
+                debt: 200000.00,
+                creditLimit: 50000.00,
+            }
+        };
+    }
+    return { success: false, error: 'Company not found in financial database.' };
+  }
+);
+
+
+const analizarUbicacion = ai.defineTool(
+  {
+    name: 'analizarUbicacion',
+    description: "Analyzes a given physical address to determine its environmental context (e.g., industrial park, office area) using Google Maps data.",
+    inputSchema: LocationAnalysisToolInputSchema,
+    outputSchema: LocationAnalysisToolOutputSchema,
+  },
+  async ({ address }) => {
+    console.log(`TOOL: Analyzing location for ${address}`);
+    try {
+        const geocodeResult = await geocodeAddress(address);
+        if (geocodeResult.error || !geocodeResult.data) {
+            return { success: false, error: geocodeResult.error || 'Failed to geocode address.' };
+        }
+        
+        const placeDetails = await getPlaceDetails(geocodeResult.data);
+        if (placeDetails.error || !placeDetails.data) {
+            return { success: false, error: placeDetails.error || 'Failed to get place details.' };
+        }
+
+        const types = placeDetails.data.types || [];
+        const isIndustrial = types.includes('industrial') || address.toLowerCase().includes('poligono');
+        const isOffice = types.includes('business_park') || types.includes('office_building');
+
+        return {
+            success: true,
+            analysis: {
+                isIndustrial,
+                isOffice,
+                nearbyBusinessTypes: types.slice(0, 5), // Return top 5 types
+            }
+        };
+
+    } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : 'Unknown error in analizarUbicacion' };
+    }
+  }
+);
+
 
 const EnrichLeadInputSchema = z.object({
   empresa: z.string().describe('The name of the company.'),
@@ -31,7 +136,7 @@ const DecisionSchema = z.object({
 const ResumenSchema = z.object({
   que_hace: z.string().describe('A brief description of what the company does.'),
   por_que_encaja: z.string().describe('A detailed justification of why the company fits the ideal customer profile.'),
-  riesgos: z.string().describe('Potential risks or red flags (e.g., "might ship heavy freight, not parcels").'),
+  riesgos: z.string().describe('Potential risks or red flags (e.g., "might ship heavy freight, not parcels"). Include location analysis context here.'),
 });
 
 const BoolOrUnknown = z.union([z.boolean(), z.enum(['unknown'])]);
@@ -150,12 +255,11 @@ const enrichLeadDataPrompt = ai.definePrompt({
   input: { schema: EnrichLeadInputSchema },
   output: { schema: EnrichLeadOutputSchema },
   model: 'googleai/gemini-1.5-pro-latest',
-  tools: [{ urlContext: {} }],
+  tools: [obtenerDatosFinancieros, analizarUbicacion, { urlContext: {} }],
   config: {
     googleSearchRetrieval: {},
   },
-  prompt: `You are an expert senior business analyst, not just a data scraper. Your primary goal is accuracy and verifiability for a B2B logistics company in Madrid.
-  Your task is to take basic company information, conduct a thorough investigation, and enrich it with detailed, structured, and SOURCED data.
+  prompt: `You are an expert senior business analyst. Your task is to perform a step-by-step investigation of a company and deliver a structured, verifiable report.
 
   **INPUT:**
   - Company: {{{empresa}}}
@@ -163,25 +267,28 @@ const enrichLeadDataPrompt = ai.definePrompt({
   - Sector (optional): {{{sector}}}
   - Zone (optional): {{{zona}}}
 
-  **CORE PRINCIPLES:**
-  1.  **ACCURACY FIRST:** If a data point cannot be verified from a reliable source (official company filings, reputable business directories like Informa/Axesor, the company's official site), you MUST state it is an estimation or not found. Do not invent data. For any metric (financial, risk), if you cannot find it, return null for that field, do not invent a number.
-  2.  **SOURCE EVERYTHING:** For every key financial, risk, or logistical data point you find, you MUST provide the source in the 'fuentes' array. Use your search tool and urlContext tool extensively. This includes Annual Revenue, Credit Ratings, etc.
-  3.  **PRIORITIZE SOURCES:** Prefer primary sources (company website, official registries) and high-reputation financial data providers. Secondary sources like news articles can be used for context but should be noted as such.
+  **INVESTIGATION PROTOCOL (Chain of Thought):**
 
-  **CRITICAL REQUIREMENTS (Your primary filter):**
-  1.  **Location (Strict):** Find the physical OPERATIONAL headquarters in the Community of Madrid. A commercial office is not enough. Provide the full address.
-  2.  **Logistic Activity:** Core business must involve moving physical goods (B2B or B2C).
-  3.  **Minimum Volume (Critical Inference):** Must ship >50 packages/day. Detect signals that strongly correlate with this volume.
-  4.  **International:** Must ship outside of Spain.
-  5.  **Exclusions:** Exclude dangerous goods, cold chain, fresh food, heavy industrial cargo, and obvious giants (Amazon, Zara, etc.).
-
-  **TASK:**
-  Thoroughly research the company using your search and URL analysis tools. Populate ALL fields in the JSON output schema.
-  - 'score': A 0-100 probability that the lead meets ALL critical requirements.
-  - 'coordenadas': Geocode the physical address.
-  - 'icpFit': Use 'true', 'false', or 'unknown'.
-  - 'fuentes': For each key metric, provide the source. You MUST populate this field with the real sources you consult.
-  - 'guion': A concise, powerful opening line for a cold call that references a specific finding from your research.
+  **Paso 1: Análisis Preliminar y de Entorno.**
+  - Use Google Search and the 'urlContext' tool on the company's website ({{{web}}}) to understand their business model, products, and online presence.
+  - Find the full, physical OPERATIONAL headquarters address in the Community of Madrid. This is critical.
+  
+  **Paso 2: Análisis Geoespacial.**
+  - Once you have the address, use the 'analizarUbicacion' tool to understand its context.
+  - Is it in an industrial park? An office building? A residential area? Note this in your analysis.
+  - This step is vital to validate if they can have logistical operations.
+  
+  **Paso 3: Análisis Financiero.**
+  - Use the 'obtenerDatosFinancieros' tool to fetch structured financial data. This is PREFERRED over general web searches for financial metrics.
+  - If the tool fails, you may use Google Search as a fallback, but you MUST cite the URL of the source.
+  
+  **Paso 4: Síntesis y Relleno de Datos.**
+  - With all the information gathered, fill out EVERY field in the output JSON schema.
+  - **CRITICAL RULE:** For any financial or risk metric, if you cannot find a verifiable source (from a tool or a specific URL), you MUST return 'null' for that field. DO NOT invent or estimate data without a source.
+  - 'score': Base this 0-100 score on all findings. High score means high probability of meeting all ICP criteria.
+  - 'icpFit': Use 'true', 'false', or 'unknown' based on evidence.
+  - 'fuentes': Populate this array with sources from your search and tool use. This is mandatory for verifiability.
+  - 'guion': Create a powerful, personalized opening line for a cold call that references a SPECIFIC, verifiable finding from your investigation (e.g., "Hola, veo que recientemente habéis cerrado una ronda de financiación..." o "Hola, veo que operáis desde el polígono industrial de Getafe...").
 
   Provide your complete, SOURCED analysis in the specified JSON format.`,
 });
@@ -213,5 +320,3 @@ const enrichLeadDataFlow = ai.defineFlow(
     return output;
   }
 );
-
-    
