@@ -306,9 +306,9 @@ export function AnimatedLoginForm() {
 
     try {
       if (isLoginView) {
-        initiateEmailSignIn(auth, email, password);
+        await initiateEmailSignIn(auth, email, password);
       } else {
-        initiateEmailSignUp(auth, email, password);
+        await initiateEmailSignUp(auth, email, password);
       }
       router.push('/dashboard');
     } catch (err: any) {
@@ -316,10 +316,9 @@ export function AnimatedLoginForm() {
       if (err.code) {
         switch (err.code) {
             case 'auth/user-not-found':
-                friendlyMessage = 'No se ha encontrado ninguna cuenta con este email.';
-                break;
             case 'auth/wrong-password':
-                friendlyMessage = 'La contraseña no es correcta. Inténtalo de nuevo.';
+            case 'auth/invalid-credential':
+                friendlyMessage = 'El email o la contraseña son incorrectos. Inténtalo de nuevo o crea una cuenta.';
                 break;
             case 'auth/email-already-in-use':
                 friendlyMessage = 'Este email ya está registrado. Intenta iniciar sesión.';
@@ -335,7 +334,8 @@ export function AnimatedLoginForm() {
         }
       }
       setError(friendlyMessage);
-      setIsLoading(false);
+    } finally {
+        setIsLoading(false);
     }
   };
 
@@ -733,5 +733,3 @@ export function AnimatedLoginForm() {
     </div>
   );
 }
-
-    

@@ -9,9 +9,9 @@ import {
 } from 'firebase/auth';
 
 /** Initiate anonymous sign-in (non-blocking). */
-export function initiateAnonymousSignIn(authInstance: Auth): void {
+export async function initiateAnonymousSignIn(authInstance: Auth): Promise<void> {
   // CRITICAL: Call signInAnonymously directly. Do NOT use 'await signInAnonymously(...)'.
-  signInAnonymously(authInstance).catch(error => {
+  await signInAnonymously(authInstance).catch(error => {
     // Although we don't block, we should still handle potential immediate errors
     // like network issues or disabled anonymous auth.
     console.error("Anonymous sign-in initiation failed:", error);
@@ -20,9 +20,9 @@ export function initiateAnonymousSignIn(authInstance: Auth): void {
 }
 
 /** Initiate email/password sign-up (non-blocking). */
-export function initiateEmailSignUp(authInstance: Auth, email: string, password: string): void {
+export async function initiateEmailSignUp(authInstance: Auth, email: string, password: string): Promise<void> {
   // CRITICAL: Call createUserWithEmailAndPassword directly. Do NOT use 'await createUserWithEmailAndPassword(...)'.
-  createUserWithEmailAndPassword(authInstance, email, password).catch(error => {
+  await createUserWithEmailAndPassword(authInstance, email, password).catch(error => {
     console.error("Email/password sign-up failed:", error);
     // Re-throw or handle as needed, maybe via a global error handler
     throw error;
@@ -31,9 +31,9 @@ export function initiateEmailSignUp(authInstance: Auth, email: string, password:
 }
 
 /** Initiate email/password sign-in (non-blocking). */
-export function initiateEmailSignIn(authInstance: Auth, email: string, password: string): void {
+export async function initiateEmailSignIn(authInstance: Auth, email: string, password: string): Promise<void> {
   // CRITICAL: Call signInWithEmailAndPassword directly. Do NOT use 'await signInWithEmailAndPassword(...)'.
-  signInWithEmailAndPassword(authInstance, email, password).catch(error => {
+  await signInWithEmailAndPassword(authInstance, email, password).catch(error => {
     console.error("Email/password sign-in failed:", error);
     // Re-throw or handle as needed
     throw error;
