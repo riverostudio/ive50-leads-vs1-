@@ -10,7 +10,6 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
-import { Output, Attribution } from 'genkit';
 
 
 // Tool Schemas
@@ -326,8 +325,8 @@ export async function enrichLeadData(input: z.infer<typeof EnrichLeadInputSchema
 
 const enrichLeadDataPrompt = ai.definePrompt({
   name: 'enrichLeadDataPrompt',
-  input: { schema: EnrichLeadInputSchema },
-  output: { schema: EnrichLeadOutputSchema },
+  inputSchema: EnrichLeadInputSchema,
+  outputSchema: EnrichLeadOutputSchema,
   model: 'googleai/gemini-1.5-pro-latest',
   tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb, { urlContext: {} }],
   config: {
@@ -381,15 +380,15 @@ const enrichLeadDataFlow = ai.defineFlow(
     outputSchema: EnrichLeadOutputSchema,
   },
   async (input) => {
-    const response = await enrichLeadDataPrompt.generate({ input });
-    const output = response.output();
+    const response = await enrichLeadDataPrompt(input);
+    const output = response.output;
 
     if (!output) {
       throw new Error('AI analysis failed to produce an output.');
     }
 
     // Process attribution to populate 'fuentes'
-    const citations = response.attribution()?.citations;
+    const citations = response.attribution?.citations;
     if (citations && citations.length > 0) {
       output.fuentes = citations.map((citation) => ({
         dato: citation.context?.title || new URL(citation.uri).hostname,
