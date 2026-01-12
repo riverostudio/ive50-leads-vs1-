@@ -193,7 +193,7 @@ const enrichLeadDataFlow = ai.defineFlow(
     outputSchema: EnrichLeadOutputSchema,
   },
   async (input) => {
-    const response = await enrichLeadDataPrompt(input);
+    const response = await enrichLeadDataPrompt.generate({ input });
     const output = response.output();
 
     if (!output) {
@@ -201,12 +201,12 @@ const enrichLeadDataFlow = ai.defineFlow(
     }
 
     // Process attribution to populate 'fuentes'
-    const citations: Attribution = response.attribution();
-    if (citations?.citations && citations.citations.length > 0) {
-      output.fuentes = citations.citations.map((citation) => ({
-        dato: citation.context?.title || 'Fuente General',
+    const citations = response.attribution()?.citations;
+    if (citations && citations.length > 0) {
+      output.fuentes = citations.map((citation) => ({
+        dato: citation.context?.title || new URL(citation.uri).hostname,
         url: citation.uri,
-        nombre: citation.context?.title || new URL(citation.uri).hostname,
+        nombre: new URL(citation.uri).hostname.replace('www.', ''),
       }));
     }
 
