@@ -215,6 +215,7 @@ const webResearchPrompt = ai.definePrompt({
   output: {schema: WebResearchOutputSchema},
   config: {
     googleSearchRetrieval: {},
+    response: { format: 'json' }
   },
   prompt: `You are a web research specialist. Your task is to investigate a company using its name and website.
   
@@ -360,7 +361,6 @@ const ToolEnrichmentInputSchema = EnrichLeadInputSchema.extend({
 const toolEnrichmentPrompt = ai.definePrompt({
   name: 'toolEnrichmentPrompt',
   inputSchema: ToolEnrichmentInputSchema,
-  outputSchema: EnrichLeadOutputSchema,
   tools: [obtenerDatosFinancieros, analizarUbicacion, detectarStackTecnologico, estimarTraficoWeb],
   prompt: `You are an expert senior business analyst. You have been provided with a web research summary. Your task is to complete a structured report using specialized tools.
 
@@ -390,12 +390,31 @@ const toolEnrichmentPrompt = ai.definePrompt({
   **Paso 3: Sugerir Próxima Acción.**
   - Based on your final analysis, define the 'proximaAccion' (next logical step).
 
-  Provide your complete, SOURCED analysis in the specified JSON format.`,
+  DEVUELVE ÚNICAMENTE UN JSON VÁLIDO:
+- sin markdown
+- sin backticks
+- sin texto antes o después
+Empieza directamente con { y termina con }.`,
 });
 
 // The main exported function that will be called by the server action.
 export async function enrichLeadData(input: z.infer<typeof EnrichLeadInputSchema>): Promise<EnrichLeadOutput> {
   return enrichLeadDataFlow(input);
+}
+
+function extractJson(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?/i, '')
+    .replace(/```$/i, '')
+    .trim();
+
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error(`No se encontró un JSON en la respuesta del modelo. Respuesta: ${cleaned.slice(0, 400)}`);
+  }
+  return cleaned.slice(start, end + 1);
 }
 
 
@@ -418,20 +437,24 @@ const enrichLeadDataFlow = ai.defineFlow(
     }
 
     // 2. Use web research output to feed the tool-based enrichment prompt
-    const { output: toolEnrichmentOutput, attribution } = await toolEnrichmentPrompt({
+    const res = await toolEnrichmentPrompt({
       ...input,
       webSummary: webResearchOutput.webSummary,
       fullAddress: webResearchOutput.fullAddress,
       socialLinks: webResearchOutput.socialLinks,
       websiteLanguages: webResearchOutput.websiteLanguages,
     });
-
-    if (!toolEnrichmentOutput) {
-      throw new Error('Tool enrichment step failed to produce an output.');
-    }
     
+    const raw = res.text;
+    if (!raw) throw new Error('Tool enrichment step failed (no text/output).');
+
+    const parsed = EnrichLeadOutputSchema.parse(JSON.parse(extractJson(raw)));
+    
+    let toolEnrichmentOutput = parsed;
+
+
     // Process attribution to populate 'fuentes' from Google Search
-    const citations = attribution?.citations;
+    const citations = res.attribution?.citations;
     if (citations && citations.length > 0) {
       const searchFuentes = citations.map((citation) => ({
         dato: citation.context?.title || new URL(citation.uri).hostname,
