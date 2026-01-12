@@ -90,20 +90,37 @@ export async function getPlaceDetails(coords: Coordenadas & { placeId?: string }
         return {error: 'Google Maps API Key is not configured.'};
     }
 
-    if (!coords.placeId) {
-        // Fallback or error if no placeId is available
-        return { error: 'Place ID is required to get place details.' };
+    let placeId = coords.placeId;
+
+    // If placeId is not provided, try to find it using coordinates
+    if (!placeId) {
+        const reverseGeocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${coords.lat},${coords.lng}&key=${process.env.GOOGLE_MAPS_API_KEY}`;
+        try {
+            const geoResponse = await fetch(reverseGeocodeUrl);
+            const geoData = await geoResponse.json();
+            if (geoData.status === 'OK' && geoData.results[0]) {
+                placeId = geoData.results[0].place_id;
+            } else {
+                 return { error: 'Could not determine Place ID from coordinates.' };
+            }
+        } catch (error) {
+             return { error: 'Failed to reverse geocode to find Place ID.' };
+        }
+    }
+    
+    if (!placeId) {
+        return { error: 'Place ID is required and could not be determined.' };
     }
 
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${coords.placeId}&fields=type&key=${apiKey}`;
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=types&key=${apiKey}`;
 
     try {
         const response = await fetch(url);
         const data = await response.json();
 
         if (data.status !== 'OK') {
-            throw new Error(data.error_message || `Failed to get details for placeId: ${coords.placeId}`);
+            throw new Error(data.error_message || `Failed to get details for placeId: ${placeId}`);
         }
 
         return { data: { types: data.result.types } };
@@ -113,3 +130,5 @@ export async function getPlaceDetails(coords: Coordenadas & { placeId?: string }
         return { error: errorMessage };
     }
 }
+
+    
