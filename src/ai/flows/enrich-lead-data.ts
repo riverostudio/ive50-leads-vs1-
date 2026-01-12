@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { urlContext } from '@genkit-ai/google-genai';
+import { urlContext } from 'genkit/tools';
 import { z } from 'zod';
 import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
 
