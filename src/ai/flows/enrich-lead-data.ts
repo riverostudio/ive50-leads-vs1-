@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -8,7 +9,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { geocodeAddress, getPageSpeedInsights, getPlaceDetails } from '../../app/dashboard/tools';
-import { LeadSchema } from '@/lib/types';
+import { LeadSchema, SocialLinkSchema } from '@/lib/types';
 
 
 // Tool Schemas
@@ -180,16 +181,6 @@ const estimarTraficoWeb = ai.defineTool({
     }
 );
 
-// Input schema for the main flow
-const EnrichLeadInputSchema = LeadSchema;
-
-// Schema for social links (replaces z.record)
-const SocialLinkSchema = z.object({
-  platform: z.enum([
-    'linkedin', 'twitter', 'instagram', 'facebook', 'tiktok', 'youtube', 'other'
-  ]),
-  url: z.string().url(),
-});
 
 // STEP 1: Web Research Prompt
 const WebResearchInputSchema = z.object({
@@ -262,11 +253,11 @@ const IcpFitSchema = z.object({
 const EvidenciasSchema = z.object({
   stack_ecommerce: z.enum(['Shopify', 'WooCommerce', 'Magento', 'PrestaShop', 'Web propia (no e-commerce transaccional)', 'No detectado']).optional().describe('Detected e-commerce technology.'),
   idiomas: z.array(z.string()).optional().describe('List of languages found on the website.'),
-  shipping_page: z.boolean().describe('Was a dedicated "Shipping" page found?'),
-  returns_page: z.boolean().describe('Was a dedicated "Returns" page found?'),
-  tracking: z.boolean().describe('Does the site offer order tracking?'),
-  señales_almacen: z.boolean().describe('Were logistics-related job openings found (e.g., "warehouse manager")?'),
-  partner_3pl: z.boolean().describe('Is there evidence of partnership with a 3PL provider?'),
+  shipping_page: z.boolean(),
+  returns_page: z.boolean(),
+  tracking: z.boolean(),
+  señales_almacen: z.boolean(),
+  partner_3pl: z.boolean(),
   traficoWebEstimado: z.number().optional().describe('Estimated monthly web traffic. Use data from `estimarTraficoWeb` to inform this.'),
   marcasRegistradas: z.array(z.string()).optional().describe('Any registered trademarks found.'),
   enlacesRedesSociales: z.array(SocialLinkSchema).optional().describe('An array of social media profiles found.')
@@ -291,14 +282,14 @@ const CallPrepSchema = z.object({
 });
 
 const MetricasFinancierasSchema = z.object({
-    ebitda: z.number().optional().describe('EBITDA.'),
-    resultadoEjercicio: z.number().optional().describe('Net Profit/Loss for the year.'),
-    activoTotal: z.number().optional().describe('Total Assets.'),
-    patrimonioNeto: z.number().optional().describe('Net Equity.'),
-    deudaFinanciera: z.number().optional().describe('Financial Debt.'),
-    fondoManiobra: z.number().optional().describe('Working Capital.'),
-    crecimientoVentas: z.number().optional().describe('Sales growth percentage.'),
-    crecimientoBeneficios: z.number().optional().describe('Profit growth percentage.'),
+    ebitda: z.number().optional(),
+    resultadoEjercicio: z.number().optional(),
+    activoTotal: z.number().optional(),
+    patrimonioNeto: z.number().optional(),
+    deudaFinanciera: z.number().optional(),
+    fondoManiobra: z.number().optional(),
+    crecimientoVentas: z.number().optional(),
+    crecimientoBeneficios: z.number().optional(),
 });
 
 const MetricasRiesgoSchema = z.object({
@@ -340,8 +331,8 @@ const EnrichLeadOutputSchema = z.object({
   logistica: LogisticaSchema,
   callPrep: CallPrepSchema,
   metricasFinancieras: MetricasFinancierasSchema,
-  metricasRiesgo: MetricasRiesgoSchema,
-  proximaAccion: ProximaAccionSchema.describe('The suggested next best action for this lead.'),
+  metricasRiesgo: MetricasRiesgoSchema.optional(),
+  proximaAccion: ProximaAccionSchema.optional(),
   fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
   // DEPRECATED: Keep for schema compatibility but instruct AI to leave empty
   señales: z.array(z.string()).optional().describe('DEPRECATED: Provide an empty array for this field.'),
@@ -351,9 +342,10 @@ const EnrichLeadOutputSchema = z.object({
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 
 // STEP 2: Tool-based Enrichment Prompt
-const ToolEnrichmentInputSchema = EnrichLeadInputSchema.extend({
-  webSummary: z.string().describe("Summary of the company from web research."),
-  fullAddress: z.string().describe("The address found during web research."),
+const ToolEnrichmentInputSchema = z.object({
+  lead: LeadSchema,
+  webSummary: z.string().optional(),
+  fullAddress: z.string().optional(),
   socialLinks: z.array(SocialLinkSchema).optional(),
   websiteLanguages: z.array(z.string()).optional(),
 });
@@ -380,6 +372,8 @@ const toolEnrichmentPrompt = ai.definePrompt({
   **Paso 1: Análisis de Datos Existentes.**
   - Revisa el objeto JSON del lead. IDENTIFICA qué campos clave están vacíos, nulos o con valores por defecto como "Análisis pendiente.".
   - Tu objetivo es rellenar SOLAMENTE la información que falta. NO busques ni sobrescribas datos que ya existen y son válidos.
+  - For numeric fields (like ebitda, ratingPredictivo, etc.), if you cannot find the data after using the tools, OMIT the field entirely or set it to null. DO NOT use the string "No encontrada".
+  - For text fields, you can use "No encontrada" if appropriate.
 
   **Paso 2: Uso Selectivo de Herramientas.**
   - Basado en la información que falta, usa las herramientas disponibles de forma selectiva.
@@ -390,12 +384,11 @@ const toolEnrichmentPrompt = ai.definePrompt({
 
   **Paso 3: Síntesis y Relleno de Datos.**
   - Con los resultados de las herramientas, rellena TODOS los campos que faltaban en el objeto lead.
-  - Si una herramienta no devuelve un dato (ej. 'obtenerDatosFinancieros' no encuentra la empresa), rellena los campos correspondientes con "No encontrada". NO dejes campos vacíos ni inventes datos.
   - El campo 'resumen.que_hace' debe basarse en el 'webSummary' proporcionado.
   - Basa 'score', 'icpFit', 'guion', etc., en TODA la información disponible (datos originales del lead + contexto web + resultados de herramientas).
 
   **Paso 4: Sugerir Próxima Acción.**
-  - Basado en tu análisis final, define la 'proximaAccion' (next logical step).
+  - Based on your final analysis, define the 'proximaAccion'. IMPORTANT: This must be an object with a 'texto' and a 'fecha' field (in ISO 8601 format).
 
   **OUTPUT FORMAT:**
   DEVUELVE ÚNICAMENTE UN JSON VÁLIDO que represente el objeto Lead COMPLETO y actualizado.
@@ -404,8 +397,8 @@ const toolEnrichmentPrompt = ai.definePrompt({
 });
 
 // The main exported function that will be called by the server action.
-export async function enrichLeadData(input: z.infer<typeof EnrichLeadInputSchema>): Promise<EnrichLeadOutput> {
-  return enrichLeadDataFlow(input);
+export async function enrichLeadData(lead: z.infer<typeof LeadSchema>): Promise<EnrichLeadOutput> {
+  return enrichLeadDataFlow(lead);
 }
 
 function extractJson(raw: string): string {
@@ -428,7 +421,7 @@ function extractJson(raw: string): string {
 const enrichLeadDataFlow = ai.defineFlow(
   {
     name: 'enrichLeadDataFlow',
-    inputSchema: EnrichLeadInputSchema,
+    inputSchema: LeadSchema,
     outputSchema: EnrichLeadOutputSchema,
   },
   async (lead) => {
@@ -448,8 +441,8 @@ const enrichLeadDataFlow = ai.defineFlow(
     // 2. Use web research output to feed the tool-based enrichment prompt
     const res = await toolEnrichmentPrompt({
       lead: lead, // Pass the whole lead object
-      webSummary: webResearchOutput.webSummary || '',
-      fullAddress: webResearchOutput.fullAddress || '',
+      webSummary: webResearchOutput.webSummary,
+      fullAddress: webResearchOutput.fullAddress,
       socialLinks: webResearchOutput.socialLinks,
       websiteLanguages: webResearchOutput.websiteLanguages,
     });
@@ -457,7 +450,17 @@ const enrichLeadDataFlow = ai.defineFlow(
     const raw = res.text;
     if (!raw) throw new Error('Tool enrichment step failed (no text/output).');
 
-    const parsed = EnrichLeadOutputSchema.parse(JSON.parse(extractJson(raw)));
+    // 3. Normalize the data before parsing
+    const rawJson = JSON.parse(extractJson(raw));
+
+    if (typeof rawJson.proximaAccion === 'string') {
+        rawJson.proximaAccion = {
+            texto: rawJson.proximaAccion,
+            fecha: new Date().toISOString(),
+        };
+    }
+    
+    const parsed = EnrichLeadOutputSchema.parse(rawJson);
     
     let toolEnrichmentOutput = parsed;
 
@@ -474,7 +477,9 @@ const enrichLeadDataFlow = ai.defineFlow(
     }
     
     // Pass through some data from web research directly
-    toolEnrichmentOutput.resumen.que_hace = webResearchOutput.webSummary || '';
+    if(webResearchOutput.webSummary) {
+      toolEnrichmentOutput.resumen.que_hace = webResearchOutput.webSummary;
+    }
     if (webResearchOutput.socialLinks) {
        toolEnrichmentOutput.evidencias.enlacesRedesSociales = webResearchOutput.socialLinks;
     }
@@ -485,3 +490,5 @@ const enrichLeadDataFlow = ai.defineFlow(
     return toolEnrichmentOutput;
   }
 );
+
+    

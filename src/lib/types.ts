@@ -36,7 +36,7 @@ export interface Fuente {
     nombre: string;
 }
 
-const SocialLinkSchema = z.object({
+export const SocialLinkSchema = z.object({
   platform: z.enum([
     'linkedin', 'twitter', 'instagram', 'facebook', 'tiktok', 'youtube', 'other'
   ]),
@@ -174,3 +174,5 @@ export const LeadSchema = z.object({
 });
 
 export type Lead = z.infer<typeof LeadSchema>;
+
+    
