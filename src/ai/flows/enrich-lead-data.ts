@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -321,7 +322,30 @@ const FuenteSchema = z.object({
     nombre: z.string().describe('The name of the source (e.g., "Registro Mercantil", "Informe Axesor", "Web de la empresa").')
 });
 
-const EnrichLeadOutputSchema = LeadSchema;
+const EnrichLeadOutputSchema = z.object({
+  empresa: z.string(),
+  web: z.string(),
+  sector: z.string(),
+  zona: z.enum(["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"]),
+  direccion: z.string().describe('The full physical address of the company\'s operational headquarters in Madrid.'),
+  coordenadas: CoordenadasSchema,
+  cif: z.string().optional(),
+  facturacionAnual: z.number().optional(),
+  score: z.number().min(0).max(100).describe('The Score from 0-100, representing the lead\'s potential.'),
+  decision: DecisionSchema,
+  resumen: ResumenSchema,
+  icpFit: IcpFitSchema,
+  evidencias: EvidenciasSchema,
+  logistica: LogisticaSchema,
+  callPrep: CallPrepSchema,
+  metricasFinancieras: MetricasFinancierasSchema,
+  metricasRiesgo: MetricasRiesgoSchema,
+  proximaAccion: ProximaAccionSchema.describe('The suggested next best action for this lead.'),
+  fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
+  // DEPRECATED: Keep for schema compatibility but instruct AI to leave empty
+  señales: z.array(z.string()).optional().describe('DEPRECATED: Provide an empty array for this field.'),
+  analisisIA: z.string().optional().describe('DEPRECATED: Provide an empty string for this field.'),
+});
 
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 
@@ -406,26 +430,23 @@ const enrichLeadDataFlow = ai.defineFlow(
     inputSchema: EnrichLeadInputSchema,
     outputSchema: EnrichLeadOutputSchema,
   },
-  async (input) => {
-    // 1. Perform web research first (only if needed)
-    let webResearchOutput: z.infer<typeof WebResearchOutputSchema>;
-    
-    // For simplicity, we run it every time, but could be conditional
+  async (lead) => {
+    // 1. Perform web research first
     const webRes = await webResearchPrompt({
-      empresa: input.empresa,
-      web: input.web,
+      empresa: lead.empresa,
+      web: lead.web,
     });
     
     const webRaw = webRes.text;
     if (!webRaw) {
         throw new Error('Web research step failed (no text/output).');
     }
-    webResearchOutput = WebResearchOutputSchema.parse(JSON.parse(extractJson(webRaw)));
+    const webResearchOutput = WebResearchOutputSchema.parse(JSON.parse(extractJson(webRaw)));
 
 
     // 2. Use web research output to feed the tool-based enrichment prompt
     const res = await toolEnrichmentPrompt({
-      lead: input, // Pass the whole lead object
+      lead: lead, // Pass the whole lead object
       webSummary: webResearchOutput.webSummary,
       fullAddress: webResearchOutput.fullAddress,
       socialLinks: webResearchOutput.socialLinks,

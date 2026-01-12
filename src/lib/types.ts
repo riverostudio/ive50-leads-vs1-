@@ -2,7 +2,9 @@
 import { z } from 'zod';
 
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
-export type ZonaMadrid = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Madrid Norte" | "Otro";
+export const ZonaMadridEnum = z.enum(["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"]);
+export type ZonaMadrid = z.infer<typeof ZonaMadridEnum>;
+
 export type Confidence = "Alta" | "Media" | "Baja";
 export type Coordenadas = { lat: number; lng: number };
 
@@ -47,7 +49,7 @@ export const LeadSchema = z.object({
   empresa: z.string(),
   web: z.string(),
   sector: z.string(),
-  zona: z.nativeEnum(ZonaMadrid),
+  zona: ZonaMadridEnum,
   direccion: z.string(),
   coordenadas: z.object({ lat: z.number(), lng: z.number() }),
   fechaConstitucion: z.string().optional(),
@@ -61,13 +63,13 @@ export const LeadSchema = z.object({
   
   // Scoring
   score: z.number(), // 0-100
-  etapa: z.nativeEnum(Etapa),
+  etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"]),
   enriquecidoEn: z.string().optional(), // Fecha del último enriquecimiento
 
   // Nuevos campos detallados
   decision: z.object({
     razon: z.string(),
-    confianza: z.nativeEnum(Confidence),
+    confianza: z.enum(["Alta", "Media", "Baja"]),
   }),
 
   resumen: z.object({
@@ -166,9 +168,9 @@ export const LeadSchema = z.object({
 
   // Campos deprecados (se mantienen por retrocompatibilidad pero se eliminarán)
   /** @deprecated */
-  señales: z.array(z.string()),
+  señales: z.array(z.string()).optional(),
   /** @deprecated */
-  analisisIA: z.string(),
+  analisisIA: z.string().optional(),
 });
 
 export type Lead = z.infer<typeof LeadSchema>;
