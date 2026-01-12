@@ -216,7 +216,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
   const [sector, setSector] = useState('');
   const [zona, setZona] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!empresa || !web) {
       toast({
@@ -227,66 +227,50 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
       return;
     }
     
-    startTransition(async () => {
+    startTransition(() => {
       toast({
         title: "Analizando empresa...",
-        description: `La IA está investigando a ${empresa}. Esto puede tardar un momento.`,
+        description: `La IA está investigando a ${empresa}. Te avisaremos cuando termine.`,
       });
 
-      const initialLead: Partial<Lead> = {
-        id: uuidv4(),
-        empresa,
-        web,
-        sector,
-        zona: zona as any,
-        etapa: 'Nuevo',
-        score: 0,
-        decision: { razon: '', confianza: 'Baja' },
-        resumen: { que_hace: '', por_que_encaja: '', riesgos: '' },
-        icpFit: { madrid_operativo: 'unknown', internacional: 'unknown', parcel_fit: 'unknown', volumen_estimado: 'unknown', exclusiones_detectadas: false, gigante_obvio: false },
-        evidencias: { shipping_page: false, returns_page: false, tracking: false, señales_almacen: false, partner_3pl: false },
-        logistica: { volumen_estimado_tier: 'unknown', tipo_cliente: 'B2C', destino_probable: '', producto_probable: '' },
-        callPrep: { contacto_sugerido: '', guion: '' },
-        historial: [],
-        señales: [],
-        analisisIA: '',
-      };
-
-      const result = await enrichLead(initialLead as Lead);
-
-      if (result.error) {
-        toast({
-            variant: 'destructive',
-            title: 'Error en el análisis',
-            description: result.error,
-        });
-      } else if (result.data && firestore) {
-          const newLead: Lead = {
-            ...result.data,
-            id: initialLead.id!,
-            enriquecidoEn: new Date().toISOString(),
-        };
-
-        const leadsCollection = collection(firestore, 'leads');
-        const leadDocRef = doc(leadsCollection, newLead.id);
-        
-        try {
-            await setDoc(leadDocRef, newLead);
+      enrichLead({ empresa, web, sector, zona: zona as any }).then(result => {
+        if (result.error) {
             toast({
-                variant: 'default',
-                title: "¡Lead enriquecido y guardado!",
-                description: `${empresa} ha sido añadido a tus registros con un score de ${newLead.score}.`,
-            });
-            onAddLead(newLead);
-            onOpenChange(false);
-        } catch (error) {
-             toast({
                 variant: 'destructive',
-                title: 'Error al guardar',
-                description: 'No se pudo guardar el lead en la base de datos.',
+                title: 'Error en el análisis',
+                description: result.error,
+            });
+        } else if (result.data && firestore) {
+            const newLead: Lead = {
+                ...result.data,
+                id: uuidv4(),
+                enriquecidoEn: new Date().toISOString(),
+                // Fill in fields that might be missing from AI but required by Lead type
+                etapa: result.data.etapa || 'Nuevo',
+                score: result.data.score || 0,
+                // Add other required fields with default values if necessary
+            };
+
+            const leadsCollection = collection(firestore, 'leads');
+            const leadDocRef = doc(leadsCollection, newLead.id);
+            
+            setDoc(leadDocRef, newLead).then(() => {
+                toast({
+                    variant: 'default',
+                    title: "¡Lead enriquecido y guardado!",
+                    description: `${empresa} ha sido añadido a tus registros con un score de ${newLead.score}.`,
+                });
+                onAddLead(newLead);
+                onOpenChange(false);
+            }).catch(error => {
+                toast({
+                    variant: 'destructive',
+                    title: 'Error al guardar',
+                    description: 'No se pudo guardar el lead en la base de datos.',
+                });
             });
         }
-      }
+      });
     });
   };
 
@@ -512,14 +496,13 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
 
     const handleEnrichLead = () => {
         if (!lead) return;
-        
+
         setIsEnriching(true);
         toast({
             title: "Iniciando análisis...",
             description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando termine.`,
         });
 
-        // Run the server action without awaiting it
         enrichLead(lead).then(result => {
             if (result.data) {
                 const enrichedData = result.data;
@@ -532,7 +515,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
 
                 const processUpdate = () => {
                     onUpdateLead(updatedLead);
-                    setIsEnrichmentDone(true); // Triggers the success dialog
+                    setIsEnrichmentDone(true); 
                     toast({
                         title: "¡Análisis completado!",
                         description: `${lead.empresa} ha sido enriquecido con éxito.`,
