@@ -59,7 +59,7 @@ const TrafficEstimationToolInputSchema = z.object({
 const TrafficEstimationToolOutputSchema = z.object({
     hasEnoughData: z.boolean().describe('True if the website has enough real-world data in the Chrome User Experience Report.'),
     rank: z.string().optional().describe('A relative ranking of the site\'s popularity (e.g., "Top 1M", "Top 100k") if available.'),
-    metrics: z.any().optional().describe('Raw performance metrics from PageSpeed Insights.'),
+    metricsJson: z.string().optional().describe('JSON.stringify(...) del raw metrics'),
 });
 
 
@@ -175,7 +175,7 @@ const estimarTraficoWeb = ai.defineTool({
         const hasCrUXData = !!result.data.loadingExperience?.metrics;
         return {
             hasEnoughData: hasCrUXData,
-            metrics: result.data.loadingExperience,
+            metricsJson: JSON.stringify(result.data.loadingExperience ?? null),
         };
     }
 );
@@ -188,6 +188,14 @@ const EnrichLeadInputSchema = z.object({
   zona: z.string().optional().describe('The geographical area, if known.'),
 });
 
+// Schema for social links (replaces z.record)
+const SocialLinkSchema = z.object({
+  platform: z.enum([
+    'linkedin', 'twitter', 'instagram', 'facebook', 'tiktok', 'youtube', 'other'
+  ]),
+  url: z.string().url(),
+});
+
 // STEP 1: Web Research Prompt
 const WebResearchInputSchema = z.object({
   empresa: z.string(),
@@ -197,7 +205,7 @@ const WebResearchInputSchema = z.object({
 const WebResearchOutputSchema = z.object({
   webSummary: z.string().describe("A summary of the company's business model, products, and online presence based on web research."),
   fullAddress: z.string().describe("The full physical operational headquarters address found in the Community of Madrid."),
-  socialLinks: z.record(z.string().url()).optional().describe('An object containing URLs to social media profiles.'),
+  socialLinks: z.array(SocialLinkSchema).optional().describe('An array of social media profiles found.'),
   websiteLanguages: z.array(z.string()).optional().describe('List of languages found on the website.'),
 });
 
@@ -223,7 +231,7 @@ const webResearchPrompt = ai.definePrompt({
 });
 
 
-// STEP 2: Main Enrichment Schemas (same as before)
+// STEP 2: Main Enrichment Schemas
 const CoordenadasSchema = z.object({
   lat: z.number().describe('Latitude'),
   lng: z.number().describe('Longitude'),
@@ -261,7 +269,7 @@ const EvidenciasSchema = z.object({
   partner_3pl: z.boolean().describe('Is there evidence of partnership with a 3PL provider?'),
   traficoWebEstimado: z.number().optional().describe('Estimated monthly web traffic. Use data from `estimarTraficoWeb` to inform this.'),
   marcasRegistradas: z.array(z.string()).optional().describe('Any registered trademarks found.'),
-  enlacesRedesSociales: z.record(z.string().url()).optional().describe('An object containing URLs to social media profiles (e.g., { linkedin: "...", twitter: "..." }).')
+  enlacesRedesSociales: z.array(SocialLinkSchema).optional().describe('An array of social media profiles found.')
 });
 
 const LogisticaSchema = z.object({
@@ -345,7 +353,7 @@ export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 const ToolEnrichmentInputSchema = EnrichLeadInputSchema.extend({
   webSummary: z.string().describe("Summary of the company from web research."),
   fullAddress: z.string().describe("The address found during web research."),
-  socialLinks: z.record(z.string().url()).optional(),
+  socialLinks: z.array(SocialLinkSchema).optional(),
   websiteLanguages: z.array(z.string()).optional(),
 });
 
