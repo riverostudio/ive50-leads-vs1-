@@ -84,6 +84,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useFirestore } from '@/firebase';
 import { doc, setDoc, collection } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -246,10 +247,8 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
                 ...result.data,
                 id: uuidv4(),
                 enriquecidoEn: new Date().toISOString(),
-                // Fill in fields that might be missing from AI but required by Lead type
                 etapa: result.data.etapa || 'Nuevo',
                 score: result.data.score || 0,
-                // Add other required fields with default values if necessary
             };
 
             const leadsCollection = collection(firestore, 'leads');
@@ -554,6 +553,22 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
       <div className="p-6 border-b border-border bg-card">
         <div className="flex justify-between items-start">
           <div>
+            {lead.enriquecidoEn && (
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className='mb-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full w-fit cursor-default'>
+                                <Bot className='w-3.5 h-3.5'/>
+                                <span>Analizado por IA</span>
+                                <Info className='w-3 h-3 text-emerald-600/70' />
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>Analizado el {format(parseISO(lead.enriquecidoEn), "d MMM yyyy, HH:mm", { locale: es })}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            )}
             <h2 className="text-2xl font-bold text-foreground">
               {lead.empresa}
             </h2>
@@ -565,12 +580,6 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             >
               {lead.web} <Globe className="w-3 h-3" />
             </a>
-            {lead.enriquecidoEn && (
-              <div className='mt-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full w-fit'>
-                  <Bot className='w-3.5 h-3.5'/>
-                  <span>Analizado por IA • {format(parseISO(lead.enriquecidoEn), "d MMM yyyy", { locale: es })}</span>
-              </div>
-            )}
           </div>
           <div className="text-center">
             <p
@@ -927,5 +936,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    

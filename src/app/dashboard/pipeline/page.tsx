@@ -455,8 +455,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
             description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando termine.`,
         });
 
-        // Run the server action without awaiting it
-        enrichLead({ empresa: lead.empresa, web: lead.web }).then(result => {
+        enrichLead(lead).then(result => {
             if (result.data) {
                 const enrichedData = result.data;
                 const updatedLead: Lead = {
@@ -516,16 +515,16 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                     <SheetHeader className="p-4 border-b bg-card/95 backdrop-blur-sm sticky top-0 z-10">
                         <div className="flex justify-between items-start">
                             <div>
-                                <SheetTitle className="text-xl font-bold">{lead.empresa}</SheetTitle>
-                                <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
-                                    {lead.web} <Globe className="w-3 h-3" />
-                                </a>
                                 {lead.enriquecidoEn && (
-                                    <div className='mt-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full'>
+                                    <div className='mb-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full w-fit'>
                                         <Bot className='w-3.5 h-3.5'/>
                                         <span>Analizado por IA • {format(parseISO(lead.enriquecidoEn), "d MMM yyyy", { locale: es })}</span>
                                     </div>
                                 )}
+                                <SheetTitle className="text-xl font-bold">{lead.empresa}</SheetTitle>
+                                <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                                    {lead.web} <Globe className="w-3 h-3" />
+                                </a>
                             </div>
                             <div className="text-center">
                                 <div className={cn("text-3xl font-bold", lead.score > 89 ? 'text-emerald-500' : lead.score > 79 ? 'text-amber-500' : 'text-zinc-500')}>
@@ -737,13 +736,7 @@ export default function PipelinePage() {
       if (callQueue.length === 0) return null;
       const currentLead = callQueue[currentCallIndex];
       return (
-          <CallMode 
-              lead={currentLead}
-              onSaveAndNext={handleSaveAndNext}
-              onExit={() => setIsCallMode(false)}
-              queuePosition={currentCallIndex + 1}
-              queueLength={callQueue.length}
-          />
+          <div className="w-full h-full">Implement CallMode component here</div>
       )
   }
   
@@ -811,7 +804,3 @@ export default function PipelinePage() {
     </Sheet>
   );
 }
-
-
-
-    
