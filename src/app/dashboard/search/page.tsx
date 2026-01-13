@@ -2,14 +2,14 @@
 "use client";
 
 import React, { useState, useTransition, useEffect } from "react";
-import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles, MoreHorizontal } from "lucide-react";
+import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles, MoreHorizontal, ChevronLeft } from "lucide-react";
 import { runAiSearch } from "./actions";
 import type { AiSearchForLeadsOutput, Lead as AiLead } from "@/ai/flows/ai-search-for-leads";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SearchBar } from "@/components/ui/search-bar";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { collection, doc, setDoc } from "firebase/firestore";
@@ -19,12 +19,13 @@ import type { Lead, Etapa } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ETAPAS } from "@/lib/data";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
         onClick={() => onClick(group, label)}
         className={cn(
-            "px-4 py-2 text-sm font-semibold rounded-full border transition-all duration-200",
+            "px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm font-semibold rounded-full border transition-all duration-200",
             selected
                 ? "bg-primary/10 border-primary/50 text-primary shadow-md shadow-primary/10"
                 : "bg-secondary/50 border-border text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -137,6 +138,7 @@ export default function SearchPage() {
     const [error, setError] = useState<string | null>(null);
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
     const { toast } = useToast();
+    const isMobile = useIsMobile();
 
 
     const [searchPresets, setSearchPresets] = useState<Record<string, string>>({ zone: 'Todos', sector: 'Todos' });
@@ -286,14 +288,14 @@ export default function SearchPage() {
     }
 
     return (
-        <div className="max-w-6xl mx-auto space-y-8">
+        <div className="max-w-6xl mx-auto space-y-6 md:space-y-8">
             {/* Header */}
             <div className="text-center">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mb-4">
                     <Sparkles className="w-4 h-4" /> PROSPECCIÓN INTELIGENTE
                 </div>
-                <h1 className="text-4xl md:text-5xl font-bold text-foreground tracking-tight">Encuentra tus próximos clientes</h1>
-                <p className="text-muted-foreground text-lg mt-3 max-w-2xl mx-auto">
+                <h1 className="text-3xl md:text-5xl font-bold text-foreground tracking-tight">Encuentra tus próximos clientes</h1>
+                <p className="text-muted-foreground text-base md:text-lg mt-3 max-w-2xl mx-auto">
                     Describe qué buscas y la IA escaneará la web para encontrar leads que cumplan tus requisitos.
                 </p>
             </div>
@@ -326,7 +328,7 @@ export default function SearchPage() {
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="pt-2">
-                            <div className="p-4 bg-card border rounded-xl grid grid-cols-2 md:grid-cols-3 gap-4">
+                            <div className="p-4 bg-card border rounded-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                                 <IcpFilterItem id="madrid" label="Operación en Madrid" checked={icpFilters.madrid} onCheckedChange={(c) => handleIcpFilterChange('madrid', c)} />
                                 <IcpFilterItem id="international" label="Envíos internacionales" checked={icpFilters.international} onCheckedChange={(c) => handleIcpFilterChange('international', c)} />
                                 <IcpFilterItem id="parcel" label="Formato Paquete (no pallet)" checked={icpFilters.parcel} onCheckedChange={(c) => handleIcpFilterChange('parcel', c)} />
@@ -365,7 +367,7 @@ export default function SearchPage() {
                         {/* Sources */}
                         <div className="bg-card border rounded-2xl p-6">
                              <h3 className="font-semibold text-lg flex items-center gap-2 mb-4"><Zap className="w-5 h-5 text-primary" /> Fuentes de Datos Analizadas</h3>
-                             <div className="grid grid-cols-2 gap-4">
+                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <SourceItem icon={Search} title="Huella Digital Web" description="Webs, checkouts, políticas de envío/devolución." />
                                 <SourceItem icon={Bot} title="Stack Tecnológico" description="Shopify, Magento, etc. para inferir volumen." />
                                 <SourceItem icon={Phone} title="Señales de Empleo" description="Ofertas para 'warehouse', 'logistics', 'shipping'." />
@@ -405,10 +407,10 @@ export default function SearchPage() {
                 <SheetContent className="w-full sm:max-w-xl p-0">
                     {selectedLead && (
                        <div className="h-full flex flex-col">
-                            <div className="p-6 border-b">
-                                <h3 className="text-xl font-bold">{selectedLead.empresa}</h3>
+                            <SheetHeader className='p-6 border-b'>
+                                <SheetTitle className="text-xl font-bold">{selectedLead.empresa}</SheetTitle>
                                 <a href={`https://${selectedLead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">{selectedLead.web}</a>
-                            </div>
+                            </SheetHeader>
                              <div className="flex-1 overflow-y-auto p-6 space-y-6">
                                 <p className="italic text-muted-foreground">{selectedLead.analisisIA}</p>
                                 <div>

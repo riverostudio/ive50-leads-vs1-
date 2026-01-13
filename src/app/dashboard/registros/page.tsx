@@ -46,7 +46,8 @@ import {
   Languages,
   MousePointerClick,
   Filter,
-  X
+  X,
+  ChevronLeft
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -90,6 +91,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Slider } from '@/components/ui/slider';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -441,12 +444,14 @@ const RiskMetricItem = ({ label, value, fuente, children }: { label: string, val
 );
 
 
-const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void }) => {
+const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void }) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
     const [isEnriching, setIsEnriching] = useState(false);
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
     const firestore = useFirestore();
+    const isMobile = useIsMobile();
+
 
     useEffect(() => {
         setIsEnrichmentDone(false);
@@ -454,7 +459,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
 
     if (!lead) {
         return (
-        <div className="w-full h-full flex items-center justify-center text-muted-foreground bg-secondary/20">
+        <div className="w-full h-full hidden md:flex items-center justify-center text-muted-foreground bg-secondary/20">
             <div className="text-center">
             <Database className="w-12 h-12 mx-auto mb-2" />
             <p>Selecciona un lead para ver los detalles</p>
@@ -555,9 +560,15 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
   return (
     <div className="h-full flex flex-col bg-secondary/30">
       {/* Header */}
-      <div className="p-6 border-b border-border bg-card">
+      <div className="p-4 md:p-6 border-b border-border bg-card">
         <div className="flex justify-between items-start">
-          <div>
+          <div className='flex-1'>
+            {isMobile && onClose && (
+                <Button variant="ghost" size="sm" onClick={onClose} className='-ml-2 mb-2'>
+                    <ChevronLeft className='w-4 h-4 mr-1' />
+                    Volver a la lista
+                </Button>
+            )}
             {lead.enriquecidoEn && (
                 <TooltipProvider>
                     <Tooltip>
@@ -574,7 +585,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
                     </Tooltip>
                 </TooltipProvider>
             )}
-            <h2 className="text-2xl font-bold text-foreground">
+            <h2 className="text-xl md:text-2xl font-bold text-foreground">
               {lead.empresa}
             </h2>
             <a
@@ -586,10 +597,10 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
               {lead.web} <Globe className="w-3 h-3" />
             </a>
           </div>
-          <div className="text-center">
+          <div className="text-center ml-4">
             <p
               className={cn(
-                'text-4xl font-bold',
+                'text-3xl md:text-4xl font-bold',
                 `text-${scoreColor}-500`
               )}
             >
@@ -600,12 +611,12 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 mt-4 text-sm">
+        <div className="flex items-center flex-wrap gap-2 mt-4 text-sm">
            <StageSelector lead={lead} onUpdateLead={onUpdateLead} />
-          <span className="px-2 py-1 bg-secondary rounded-md font-semibold">
+          <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
             {lead.sector}
           </span>
-          <span className="px-2 py-1 bg-secondary rounded-md font-semibold">
+          <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
             {lead.zona}
           </span>
           <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm" className="ml-auto">
@@ -616,7 +627,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4 md:space-y-6">
         <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
             <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
             <ul className="space-y-2 text-sm mt-3">
@@ -634,7 +645,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             </div>
         </InfoCard>
 
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
             <InfoCard icon={MousePointerClick} title="Evidencias Digitales">
                 <div className="space-y-2">
                     <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce || 'No detectado'} />
@@ -657,7 +668,7 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
             </InfoCard>
         </div>
         
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
             <InfoCard icon={BarChart} title="Salud Financiera">
                 <MetricItem label="Facturación Anual" value={fin?.facturacionAnual ?? lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency />
                 <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} fuente={findSource('Resultado Ejercicio')} isCurrency />
@@ -924,7 +935,8 @@ function RegistrosPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
-  
+  const isMobile = useIsMobile();
+
   const defaultFilters = {
     enrichmentStatus: 'all',
     scoreRange: [0, 100],
@@ -956,12 +968,12 @@ function RegistrosPage() {
     const leadId = searchParams.get('id');
     if (leadId) {
       setSelectedLeadId(leadId);
-    } else if (leads && leads.length > 0 && !selectedLeadId) {
-      // Automatically select the first lead if none is selected
+    } else if (leads && leads.length > 0 && !selectedLeadId && !isMobile) {
+      // Automatically select the first lead if none is selected on desktop
       const sortedLeads = [...leads].sort((a, b) => b.score - a.score);
       setSelectedLeadId(sortedLeads[0].id);
     }
-  }, [searchParams, leads, selectedLeadId]);
+  }, [searchParams, leads, selectedLeadId, isMobile]);
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
@@ -998,10 +1010,17 @@ function RegistrosPage() {
     return leads.find((lead) => lead.id === selectedLeadId) || null;
   }, [selectedLeadId, leads]);
 
+  const handleSelectLead = (leadId: string) => {
+    setSelectedLeadId(leadId);
+  }
+
   return (
-    <div className="flex h-[calc(100vh-140px)] animate-in fade-in duration-500">
+    <div className={cn("flex h-[calc(100vh-140px)] animate-in fade-in duration-500", isMobile && selectedLeadId ? 'overflow-hidden' : '')}>
       {/* Left Panel: List */}
-      <div className="w-full max-w-sm border-r border-border flex flex-col">
+      <div className={cn(
+        "w-full md:max-w-sm border-r border-border flex-col",
+        isMobile && selectedLeadId ? 'hidden' : 'flex'
+      )}>
         <div className="p-4 border-b border-border space-y-3">
           <div className="flex items-center gap-2">
             <Input
@@ -1049,11 +1068,11 @@ function RegistrosPage() {
                 key={lead.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => setSelectedLeadId(lead.id)}
-                onKeyDown={(e) => e.key === 'Enter' && setSelectedLeadId(lead.id)}
+                onClick={() => handleSelectLead(lead.id)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSelectLead(lead.id)}
                 className={cn(
                   'w-full text-left p-4 border-b border-border transition-colors group relative cursor-pointer',
-                  isActive
+                  isActive && !isMobile
                     ? `bg-${scoreColor}-500/10`
                     : 'hover:bg-secondary/50'
                 )}
@@ -1062,7 +1081,7 @@ function RegistrosPage() {
                   <p
                     className={cn(
                       'font-bold text-foreground',
-                      isActive && `text-${scoreColor}-600`
+                      isActive && !isMobile && `text-${scoreColor}-600`
                     )}
                   >
                     {lead.empresa}
@@ -1091,7 +1110,7 @@ function RegistrosPage() {
       </div>
 
       {/* Right Panel: Detail */}
-      <div className="flex-1">
+      <div className={cn("flex-1", isMobile ? 'absolute inset-0 bg-background' : '', !selectedLeadId && isMobile ? 'hidden' : '')}>
         {isLoading && !selectedLead ? (
              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                 <div className="text-center">
@@ -1100,7 +1119,11 @@ function RegistrosPage() {
                 </div>
             </div>
         ) : (
-            <LeadDetail lead={selectedLead} onUpdateLead={handleUpdateLead} />
+            <LeadDetail 
+                lead={selectedLead} 
+                onUpdateLead={handleUpdateLead} 
+                onClose={() => setSelectedLeadId(null)}
+            />
         )}
       </div>
     </div>

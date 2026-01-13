@@ -798,7 +798,7 @@ export default function PipelinePage() {
               </div>
             </div>
         </div>
-        <SheetContent className="w-full sm:max-w-2xl p-0 bg-card border-l overflow-hidden">
+        <SheetContent className="w-full sm:max-w-xl md:max-w-2xl p-0 bg-card border-l overflow-hidden">
             <LeadDetailPanel lead={selectedLead} onUpdateLead={handleUpdateLead} onSelect={setSelectedLead} />
         </SheetContent>
     </Sheet>
