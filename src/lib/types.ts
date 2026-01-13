@@ -79,10 +79,10 @@ export const LeadSchema = z.object({
   }),
 
   icpFit: z.object({
-    madrid_operativo: z.union([z.boolean(), z.enum(['unknown'])]),
-    internacional: z.union([z.boolean(), z.enum(['unknown'])]),
-    parcel_fit: z.union([z.boolean(), z.enum(['unknown'])]),
-    volumen_estimado: z.union([z.boolean(), z.enum(['unknown'])]),
+    madrid_operativo: z.union([z.boolean(), z.enum(['unknown'])]) as z.ZodType<boolean | 'unknown'>,
+    internacional: z.union([z.boolean(), z.enum(['unknown'])]) as z.ZodType<boolean | 'unknown'>,
+    parcel_fit: z.union([z.boolean(), z.enum(['unknown'])]) as z.ZodType<boolean | 'unknown'>,
+    volumen_estimado: z.union([z.boolean(), z.enum(['unknown'])]) as z.ZodType<boolean | 'unknown'>,
     exclusiones_detectadas: z.boolean(),
     gigante_obvio: z.boolean(),
   }),

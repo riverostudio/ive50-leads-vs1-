@@ -1,5 +1,5 @@
 
-import type { Lead, Etapa } from './types';
+import type { Lead, Etapa, ZonaMadrid } from './types';
 
 function parseCurrency(value: string | null): number {
     if (!value || typeof value !== 'string') return 0;
@@ -9,6 +9,8 @@ function parseCurrency(value: string | null): number {
 }
 
 export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
+export const ZONAS: ZonaMadrid[] = ["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"];
+
 
 export const LEADS: Lead[] = [
   {

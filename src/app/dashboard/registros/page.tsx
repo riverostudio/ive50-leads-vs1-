@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { Lead, Etapa, Fuente } from '@/lib/types';
+import type { Lead, Etapa, ZonaMadrid } from '@/lib/types';
 import {
   Check,
   ChevronRight,
@@ -44,7 +44,9 @@ import {
   Truck,
   Code,
   Languages,
-  MousePointerClick
+  MousePointerClick,
+  Filter,
+  X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -74,8 +76,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ETAPAS } from '@/lib/data';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ETAPAS, ZONAS } from '@/lib/data';
 import { motion } from 'framer-motion';
 import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
@@ -85,6 +87,9 @@ import { useFirestore } from '@/firebase';
 import { doc, setDoc, collection } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Slider } from '@/components/ui/slider';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -768,6 +773,148 @@ const LeadDetail = ({ lead, onUpdateLead }: { lead: Lead | null, onUpdateLead: (
   );
 };
 
+const FilterPanel = ({ filters, setFilters, onClear }: { filters: any, setFilters: (filters: any) => void, onClear: () => void}) => {
+  
+  const handleScoreChange = (value: number[]) => {
+    setFilters({ ...filters, scoreRange: value });
+  };
+  
+  const handleStageChange = (stage: Etapa) => {
+    const newStages = filters.stages.includes(stage)
+      ? filters.stages.filter((s: Etapa) => s !== stage)
+      : [...filters.stages, stage];
+    setFilters({ ...filters, stages: newStages });
+  };
+  
+  const handleZoneChange = (zone: ZonaMadrid) => {
+    const newZones = filters.zones.includes(zone)
+      ? filters.zones.filter((z: ZonaMadrid) => z !== zone)
+      : [...filters.zones, zone];
+    setFilters({ ...filters, zones: newZones });
+  };
+  
+  const activeFilterCount =
+    (filters.enrichmentStatus !== 'all' ? 1 : 0) +
+    (filters.scoreRange[0] !== 0 || filters.scoreRange[1] !== 100 ? 1 : 0) +
+    (filters.stages.length > 0 ? 1 : 0) +
+    (filters.zones.length > 0 ? 1 : 0);
+
+
+  return (
+    <Accordion type="single" collapsible className="w-full bg-card border rounded-xl px-4">
+      <AccordionItem value="filters" className="border-b-0">
+        <AccordionTrigger className="py-3 hover:no-underline">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Filter className="w-4 h-4" />
+            Filtros Avanzados
+            {activeFilterCount > 0 && (
+                <span className="px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full">{activeFilterCount}</span>
+            )}
+          </div>
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            
+            {/* Filtro Estado IA */}
+            <div className='space-y-2'>
+              <Label className='text-sm font-semibold'>Estado IA</Label>
+              <RadioGroup 
+                value={filters.enrichmentStatus} 
+                onValueChange={(value) => setFilters({...filters, enrichmentStatus: value})}
+                className='flex space-x-2'
+              >
+                  <div className='flex items-center space-x-1'>
+                    <RadioGroupItem value="all" id="r-all"/>
+                    <Label htmlFor="r-all" className='text-xs'>Todos</Label>
+                  </div>
+                  <div className='flex items-center space-x-1'>
+                    <RadioGroupItem value="enriched" id="r-enriched"/>
+                    <Label htmlFor="r-enriched" className='text-xs'>Enriquecidos</Label>
+                  </div>
+                  <div className='flex items-center space-x-1'>
+                    <RadioGroupItem value="pending" id="r-pending"/>
+                    <Label htmlFor="r-pending" className='text-xs'>Pendientes</Label>
+                  </div>
+              </RadioGroup>
+            </div>
+            
+            {/* Filtro Rango Score */}
+            <div className='space-y-2 col-span-1 md:col-span-2 lg:col-span-1'>
+               <Label className='text-sm font-semibold'>Score: <span className='font-bold text-primary'>{filters.scoreRange[0]} - {filters.scoreRange[1]}</span></Label>
+               <Slider
+                  value={filters.scoreRange}
+                  onValueChange={handleScoreChange}
+                  min={0}
+                  max={100}
+                  step={5}
+               />
+            </div>
+
+            {/* Filtro Etapas */}
+            <div className='space-y-2'>
+              <Label className='text-sm font-semibold'>Etapa Pipeline</Label>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className='w-full justify-between'>
+                    <span>{filters.stages.length > 0 ? `${filters.stages.length} seleccionadas` : 'Seleccionar Etapas'}</span>
+                    <ChevronRight className='w-4 h-4'/>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className='w-56'>
+                  {ETAPAS.map(stage => (
+                    <DropdownMenuCheckboxItem
+                      key={stage}
+                      checked={filters.stages.includes(stage)}
+                      onSelect={(e) => e.preventDefault()}
+                      onCheckedChange={() => handleStageChange(stage)}
+                    >
+                      {stage}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            
+            {/* Filtro Zonas */}
+             <div className='space-y-2'>
+              <Label className='text-sm font-semibold'>Zona Geográfica</Label>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className='w-full justify-between'>
+                    <span>{filters.zones.length > 0 ? `${filters.zones.length} seleccionadas` : 'Seleccionar Zonas'}</span>
+                    <ChevronRight className='w-4 h-4'/>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className='w-56'>
+                  {ZONAS.map(zone => (
+                    <DropdownMenuCheckboxItem
+                      key={zone}
+                      checked={filters.zones.includes(zone)}
+                      onSelect={(e) => e.preventDefault()}
+                      onCheckedChange={() => handleZoneChange(zone)}
+                    >
+                      {zone}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+          </div>
+          {activeFilterCount > 0 && (
+             <div className='mt-4 flex justify-end'>
+                <Button variant="ghost" size="sm" onClick={onClear} className='text-xs text-muted-foreground'>
+                  <X className='w-3 h-3 mr-1'/> Limpiar filtros
+                </Button>
+             </div>
+          )}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  )
+}
+
+
 function RegistrosPage() {
   const searchParams = useSearchParams();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
@@ -777,6 +924,15 @@ function RegistrosPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  
+  const defaultFilters = {
+    enrichmentStatus: 'all',
+    scoreRange: [0, 100],
+    stages: [] as Etapa[],
+    zones: [] as ZonaMadrid[],
+  };
+  const [filters, setFilters] = useState(defaultFilters);
+
 
   useEffect(() => {
     // Simulate fetching data
@@ -809,14 +965,33 @@ function RegistrosPage() {
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
-    const sorted = [...leads].sort((a, b) => b.score - a.score);
-    if (!searchTerm) return sorted;
-    return sorted.filter(
-      (lead) =>
-        lead.empresa.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        lead.sector.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [searchTerm, leads]);
+    
+    return leads
+      .filter(lead => {
+        // Text search
+        if (searchTerm && !(
+          lead.empresa.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          lead.sector.toLowerCase().includes(searchTerm.toLowerCase())
+        )) return false;
+
+        // Enrichment status
+        if (filters.enrichmentStatus === 'enriched' && !lead.enriquecidoEn) return false;
+        if (filters.enrichmentStatus === 'pending' && lead.enriquecidoEn) return false;
+
+        // Score range
+        if (lead.score < filters.scoreRange[0] || lead.score > filters.scoreRange[1]) return false;
+
+        // Stages
+        if (filters.stages.length > 0 && !filters.stages.includes(lead.etapa)) return false;
+        
+        // Zones
+        if (filters.zones.length > 0 && !filters.zones.includes(lead.zona)) return false;
+
+        return true;
+      })
+      .sort((a, b) => b.score - a.score);
+      
+  }, [searchTerm, leads, filters]);
 
   const selectedLead = useMemo(() => {
     if (!leads) return null;
@@ -827,29 +1002,32 @@ function RegistrosPage() {
     <div className="flex h-[calc(100vh-140px)] animate-in fade-in duration-500">
       {/* Left Panel: List */}
       <div className="w-full max-w-sm border-r border-border flex flex-col">
-        <div className="p-4 border-b border-border flex items-center gap-2">
-          <Input
-            placeholder="Buscar por empresa o sector..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1"
-          />
-          <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-            <DialogTrigger asChild>
-                <Button variant="outline" size="icon" className="shrink-0">
-                    <PlusCircle className="h-4 w-4" />
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[480px]">
-                <DialogHeader>
-                    <DialogTitle>Añadir y Analizar Empresa</DialogTitle>
-                    <DialogDescription>
-                        Introduce la web de la empresa. La IA se encargará de investigar, analizar y rellenar todos los datos.
-                    </DialogDescription>
-                </DialogHeader>
-                <AddLeadForm onOpenChange={setIsFormOpen} onAddLead={handleAddLead}/>
-            </DialogContent>
-          </Dialog>
+        <div className="p-4 border-b border-border space-y-3">
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Buscar por empresa o sector..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="flex-1"
+            />
+            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+              <DialogTrigger asChild>
+                  <Button variant="outline" size="icon" className="shrink-0">
+                      <PlusCircle className="h-4 w-4" />
+                  </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[480px]">
+                  <DialogHeader>
+                      <DialogTitle>Añadir y Analizar Empresa</DialogTitle>
+                      <DialogDescription>
+                          Introduce la web de la empresa. La IA se encargará de investigar, analizar y rellenar todos los datos.
+                      </DialogDescription>
+                  </DialogHeader>
+                  <AddLeadForm onOpenChange={setIsFormOpen} onAddLead={handleAddLead}/>
+              </DialogContent>
+            </Dialog>
+          </div>
+          <FilterPanel filters={filters} setFilters={setFilters} onClear={() => setFilters(defaultFilters)} />
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           {isLoading && (
