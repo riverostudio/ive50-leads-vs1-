@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ETAPAS } from "@/lib/data";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BackgroundPaths } from "@/components/ui/background-paths";
+import { AiLoader } from "@/components/ui/ai-loader";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -132,92 +133,30 @@ const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onS
 
 export default function SearchPage() {
     const [isPending, startTransition] = useTransition();
-    const [logs, setLogs] = useState<string[]>([]);
-    const [progress, setProgress] = useState(0);
-    const [query, setQuery] = useState("");
     const [searchResult, setSearchResult] = useState<AiSearchForLeadsOutput | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
     const { toast } = useToast();
-    const isMobile = useIsMobile();
-
-
-    const [searchPresets, setSearchPresets] = useState<Record<string, string>>({ zone: 'Todos', sector: 'Todos' });
-    const [icpFilters, setIcpFilters] = useState({
-        madrid: true,
-        international: true,
-        parcel: true,
-        under25kg: true,
-        noDgr: true,
-        noGiants: true,
-    });
+    const [query, setQuery] = useState("");
     
     const firestore = useFirestore();
-
-    useEffect(() => {
-        let interval: NodeJS.Timeout;
-        if (isPending) {
-            interval = setInterval(() => {
-                setProgress(prev => {
-                    if (prev >= 95) return 95;
-                    return prev + 1;
-                });
-            }, 150);
-        } else {
-            setProgress(100);
-        }
-        return () => clearInterval(interval);
-    }, [isPending]);
-
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
         if (!query || isPending) return;
 
-        setLogs([]);
-        setProgress(0);
         setSearchResult(null);
         setError(null);
 
-        const steps = [
-            `Detectando empresas en ${searchPresets.zone === 'Todos' ? 'Madrid' : searchPresets.zone} para sector ${searchPresets.sector}...`,
-            "Analizando huella digital (webs, RRSS, directorios)...",
-            "Verificando compatibilidad de paquetería (<25kg, no-DGR)...",
-            "Cruzando datos con ofertas de empleo logístico...",
-            "Asignando score de potencial (0-100)...",
-            "Compilando análisis y guiones de llamada..."
-        ];
-
-        let stepDelay = 0;
-        steps.forEach((step, i) => {
-            stepDelay += 800; // Slower, more "thoughtful" steps
-            setTimeout(() => {
-                setLogs(prev => [...prev, step]);
-            }, stepDelay);
-        });
-
         startTransition(async () => {
             const result = await runAiSearch(query);
-            setTimeout(() => {
-                setProgress(100);
-                if (result.data) {
-                    setSearchResult(result.data);
-                    setLogs(prev => [...prev, `✅ LISTO: ${result.data?.leads.length || 0} oportunidades encontradas.`]);
-                } else if (result.error) {
-                    setError(`Error en el análisis: ${result.error}`);
-                    setLogs(prev => [...prev, `⛔ ERROR: No se pudo completar el escaneo.`]);
-                }
-            }, stepDelay + 500);
+            if (result.data) {
+                setSearchResult(result.data);
+            } else if (result.error) {
+                setError(`Error en el análisis: ${result.error}`);
+            }
         });
     };
-    
-    const handlePresetClick = (group: string, label: string) => {
-        setSearchPresets(prev => ({ ...prev, [group]: label }));
-    }
-
-    const handleIcpFilterChange = (id: string, checked: boolean) => {
-        setIcpFilters(prev => ({ ...prev, [id]: checked }));
-    }
 
     const handleSaveLead = (leadToSave: AiLead) => {
         const leadsCollection = collection(firestore, 'leads');
@@ -289,55 +228,32 @@ export default function SearchPage() {
     }
 
     return (
-        <div className="w-full h-full">
-             <BackgroundPaths
-                title="Busca Clientes Potenciales" 
-                cta={
-                    <SearchBar 
+        <div className="relative w-full h-full">
+            <BackgroundPaths />
+
+            <div className="relative z-10 flex flex-col items-center justify-center w-full h-full p-4">
+
+                <div className="w-full max-w-4xl mx-auto text-center space-y-4">
+                    <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
+                        Explorador Inteligente
+                    </h1>
+                     <SearchBar 
                         value={query}
                         onChange={setQuery}
                         onSubmit={handleSearch}
                         placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
                     />
-                }
-            />
+                </div>
             
-            {/* Results Area */}
-             {(isPending || searchResult || error) && (
-                <div className="max-w-6xl mx-auto space-y-6 md:space-y-8 px-4 py-12 relative z-10">
-                    <div className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {/* Progress */}
-                            <div className="bg-card/80 backdrop-blur-sm border rounded-2xl p-6 space-y-4">
-                                <div className="flex justify-between items-center">
-                                    <h3 className="font-semibold text-lg flex items-center gap-2"><Cpu className="w-5 h-5 text-primary" /> Escaneo en progreso...</h3>
-                                    <span className="text-sm font-bold text-primary">{Math.floor(progress)}%</span>
-                                </div>
-                                <div className="w-full bg-secondary rounded-full h-2.5">
-                                    <div className="bg-primary h-2.5 rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
-                                </div>
-                                <div className="space-y-2 pt-2">
-                                    {logs.map((log, i) => (
-                                        <div key={i} className="text-sm text-muted-foreground flex items-center gap-2 animate-in fade-in duration-500">
-                                            { i === logs.length - 1 && (isPending || log.startsWith('✅')) ? <CheckCircle className="w-4 h-4 text-primary animate-pulse" /> : <ChevronDown className="w-4 h-4" /> }
-                                            <span>{log}</span>
-                                        </div>
-                                    ))}
-                                    {isPending && logs.length === 0 && <p className="text-sm text-muted-foreground">Iniciando motores de búsqueda...</p>}
-                                </div>
-                            </div>
-                            {/* Sources */}
-                            <div className="bg-card/80 backdrop-blur-sm border rounded-2xl p-6">
-                                <h3 className="font-semibold text-lg flex items-center gap-2 mb-4"><Zap className="w-5 h-5 text-primary" /> Fuentes de Datos Analizadas</h3>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <SourceItem icon={Search} title="Huella Digital Web" description="Webs, checkouts, políticas de envío/devolución." />
-                                    <SourceItem icon={Bot} title="Stack Tecnológico" description="Shopify, Magento, etc. para inferir volumen." />
-                                    <SourceItem icon={Phone} title="Señales de Empleo" description="Ofertas para 'warehouse', 'logistics', 'shipping'." />
-                                    <SourceItem icon={ShieldCheck} title="Directorios y 3PLs" description="Bases de datos B2B y partners logísticos." />
-                                </div>
-                            </div>
-                        </div>
-                        
+                {isPending && (
+                    <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-sm flex items-center justify-center">
+                        <AiLoader />
+                    </div>
+                )}
+                
+                {/* Results Area */}
+                 {(!isPending && (searchResult || error)) && (
+                    <div className="max-w-6xl w-full mx-auto space-y-6 md:space-y-8 px-4 py-12">
                         {error && (
                             <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
                                 <h3 className="font-bold">Error en el Escaneo</h3>
@@ -363,8 +279,8 @@ export default function SearchPage() {
                             </div>
                         )}
                     </div>
-                </div>
-            )}
+                )}
+            </div>
             
             <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
                 <SheetContent className="w-full sm:max-w-xl p-0">
@@ -406,4 +322,3 @@ export default function SearchPage() {
     );
 }
 
-    
