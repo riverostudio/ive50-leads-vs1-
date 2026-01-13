@@ -1,17 +1,13 @@
 
 "use client";
 
-import React, { useState, useTransition, useEffect } from "react";
-import { Search, Loader2, Cpu, ArrowRight, PlusCircle, X, Zap, Telescope, ShieldCheck, Phone, Bot, Check, Filter, CheckCircle, ChevronDown, Sparkles, MoreHorizontal, ChevronLeft } from "lucide-react";
-import { runAiSearch } from "./actions";
+import React, { useState, useEffect } from "react";
+import { Search, PlusCircle, X, Telescope, CheckCircle, MoreHorizontal } from "lucide-react";
 import type { AiSearchForLeadsOutput, Lead as AiLead } from "@/ai/flows/ai-search-for-leads";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SearchBar } from "@/components/ui/search-bar";
-import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { collection, doc, setDoc } from "firebase/firestore";
 import { useFirestore } from "@/firebase";
 import { v4 as uuidv4 } from 'uuid';
@@ -19,66 +15,9 @@ import type { Lead, Etapa } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ETAPAS } from "@/lib/data";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { BackgroundPaths } from "@/components/ui/background-paths";
 import { AiLoader } from "@/components/ui/ai-loader";
-
-const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
-    <button
-        onClick={() => onClick(group, label)}
-        className={cn(
-            "px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm font-semibold rounded-full border transition-all duration-200",
-            selected
-                ? "bg-primary/10 border-primary/50 text-primary shadow-md shadow-primary/10"
-                : "bg-secondary/50 border-border text-muted-foreground hover:bg-secondary hover:text-foreground"
-        )}
-    >
-        {label}
-    </button>
-);
-
-const IcpFilterItem = ({ id, label, checked, onCheckedChange }: { id: string, label: string, checked: boolean, onCheckedChange: (checked: boolean) => void }) => (
-    <div className="flex items-center space-x-3 bg-secondary/30 p-3 rounded-lg">
-        <Checkbox id={id} checked={checked} onCheckedChange={onCheckedChange} />
-        <label htmlFor={id} className="text-sm font-medium leading-none text-foreground/80 peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-            {label}
-        </label>
-    </div>
-);
-
-const SourceItem = ({ icon: Icon, title, description }: { icon: React.ElementType, title: string, description: string }) => (
-    <div className="flex items-start gap-3 p-3 bg-secondary/30 rounded-lg">
-        <Icon className="w-5 h-5 text-primary mt-1 shrink-0" />
-        <div>
-            <p className="font-semibold text-foreground/90">{title}</p>
-            <p className="text-xs text-muted-foreground">{description}</p>
-        </div>
-    </div>
-);
-
-
-const StageSelector = ({ lead, onUpdateStage, children }: { lead: Lead, onUpdateStage: (lead: Lead, newStage: Etapa) => void, children?: React.ReactNode }) => {
-    const handleSelectStage = (etapa: Etapa) => {
-        onUpdateStage(lead, etapa);
-    };
-
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                {children}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                {ETAPAS.map((etapa) => (
-                    <DropdownMenuItem key={etapa} onClick={(e) => {e.stopPropagation(); handleSelectStage(etapa);}}>
-                        {etapa}
-                        {lead.etapa === etapa && <Check className="w-4 h-4 ml-auto" />}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-};
-
+import { useSearch } from "@/hooks/use-search-store";
 
 const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onSelect: (lead: Lead) => void, onSave: (lead: Lead) => void, onUpdateStage: (lead: Lead, newStage: Etapa) => void }) => {
     const [isSaved, setIsSaved] = useState(false);
@@ -121,20 +60,27 @@ const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onS
                 </Button>
             </div>
              <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                <StageSelector lead={lead} onUpdateStage={onUpdateStage}>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
-                        <MoreHorizontal className="h-4 h-4" />
-                    </Button>
-                </StageSelector>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
+                            <MoreHorizontal className="h-4 h-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {ETAPAS.map((etapa) => (
+                            <DropdownMenuItem key={etapa} onClick={(e) => {e.stopPropagation(); onUpdateStage(lead, etapa);}}>
+                                {etapa}
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </div>
     )
 }
 
 export default function SearchPage() {
-    const [isPending, startTransition] = useTransition();
-    const [searchResult, setSearchResult] = useState<AiSearchForLeadsOutput | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const { isSearching, searchResult, searchError, startSearch, setSearchResult } = useSearch();
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
     const { toast } = useToast();
     const [query, setQuery] = useState("");
@@ -143,19 +89,8 @@ export default function SearchPage() {
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!query || isPending) return;
-
-        setSearchResult(null);
-        setError(null);
-
-        startTransition(async () => {
-            const result = await runAiSearch(query);
-            if (result.data) {
-                setSearchResult(result.data);
-            } else if (result.error) {
-                setError(`Error en el análisis: ${result.error}`);
-            }
-        });
+        if (!query || isSearching) return;
+        startSearch(query);
     };
 
     const handleSaveLead = (leadToSave: AiLead) => {
@@ -216,10 +151,13 @@ export default function SearchPage() {
     const handleUpdateStage = (updatedLead: Lead, newStage: Etapa) => {
         if (!searchResult) return;
 
-        setSearchResult({
-            ...searchResult,
-            leads: searchResult.leads.map(l => (l as unknown as Lead).id === updatedLead.id ? { ...l, etapa: newStage } : l) as AiLead[]
-        });
+        const updatedLeads = searchResult.leads.map(l => 
+            (l as unknown as Lead).id === updatedLead.id 
+            ? { ...l, etapa: newStage } 
+            : l
+        ) as AiLead[];
+
+        setSearchResult({ leads: updatedLeads });
         
         toast({
             title: "Etapa actualizada",
@@ -227,61 +165,61 @@ export default function SearchPage() {
         });
     }
 
+    const MainContent = () => (
+        <div className="relative z-10 flex flex-col items-center justify-center w-full h-full p-4">
+            <div className="w-full max-w-4xl mx-auto text-center space-y-4">
+                <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
+                    Explorador Inteligente
+                </h1>
+                <SearchBar 
+                    value={query}
+                    onChange={setQuery}
+                    onSubmit={handleSearch}
+                    placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                />
+            </div>
+        
+            {isSearching && (
+                <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-sm flex items-center justify-center">
+                    <AiLoader />
+                </div>
+            )}
+            
+            {(!isSearching && (searchResult || searchError)) && (
+                <div className="max-w-6xl w-full mx-auto space-y-6 md:space-y-8 px-4 py-12">
+                    {searchError && (
+                        <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
+                            <h3 className="font-bold">Error en el Escaneo</h3>
+                            <p className="text-sm">{searchError}</p>
+                        </div>
+                    )}
+
+                    {searchResult && (
+                        <div className="animate-in fade-in duration-500">
+                            <h2 className="text-2xl font-bold mb-4 text-foreground">Resultados del Escaneo</h2>
+                            {searchResult.leads.length > 0 ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {searchResult.leads.map((lead, index) => (
+                                        <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-10 bg-card/80 backdrop-blur-sm border rounded-2xl">
+                                    <p className="font-semibold text-lg">No se encontraron resultados</p>
+                                    <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+
     return (
         <div className="relative w-full h-full">
             <BackgroundPaths />
-
-            <div className="relative z-10 flex flex-col items-center justify-center w-full h-full p-4">
-
-                <div className="w-full max-w-4xl mx-auto text-center space-y-4">
-                    <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
-                        Explorador Inteligente
-                    </h1>
-                     <SearchBar 
-                        value={query}
-                        onChange={setQuery}
-                        onSubmit={handleSearch}
-                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                    />
-                </div>
-            
-                {isPending && (
-                    <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-sm flex items-center justify-center">
-                        <AiLoader />
-                    </div>
-                )}
-                
-                {/* Results Area */}
-                 {(!isPending && (searchResult || error)) && (
-                    <div className="max-w-6xl w-full mx-auto space-y-6 md:space-y-8 px-4 py-12">
-                        {error && (
-                            <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
-                                <h3 className="font-bold">Error en el Escaneo</h3>
-                                <p className="text-sm">{error}</p>
-                            </div>
-                        )}
-
-                        {searchResult && (
-                            <div className="animate-in fade-in duration-500">
-                                <h2 className="text-2xl font-bold mb-4 text-foreground">Resultados del Escaneo</h2>
-                                {searchResult.leads.length > 0 ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        {searchResult.leads.map((lead, index) => (
-                                            <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="text-center py-10 bg-card/80 backdrop-blur-sm border rounded-2xl">
-                                        <p className="font-semibold text-lg">No se encontraron resultados</p>
-                                        <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
-            </div>
-            
+            <MainContent />
             <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
                 <SheetContent className="w-full sm:max-w-xl p-0">
                     {selectedLead && (
@@ -317,8 +255,6 @@ export default function SearchPage() {
                     )}
                 </SheetContent>
             </Sheet>
-
         </div>
     );
 }
-

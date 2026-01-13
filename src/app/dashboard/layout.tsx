@@ -10,6 +10,7 @@ import { FirebaseClientProvider, useUser } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SearchProvider } from "@/hooks/use-search-store";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -41,26 +42,26 @@ export default function DashboardLayout({
   return (
     <FirebaseClientProvider>
       <AuthGuard>
-        <UserLocationProvider>
-          <SidebarProvider defaultOpen={false}>
-            <Sidebar collapsible="icon">
-              <AppSidebar />
-            </Sidebar>
-            <div className={cn(
-              "flex flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
-              "group-data-[state=expanded]/sidebar-wrapper:md:ml-64",
-              "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
-            )}>
-              <Header />
-              <main className="flex-1 w-full relative z-10 h-full">
-                {children}
-              </main>
-            </div>
-          </SidebarProvider>
-        </UserLocationProvider>
+        <SearchProvider>
+          <UserLocationProvider>
+            <SidebarProvider defaultOpen={false}>
+              <Sidebar collapsible="icon">
+                <AppSidebar />
+              </Sidebar>
+              <div className={cn(
+                "flex flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
+                "group-data-[state=expanded]/sidebar-wrapper:md:ml-64",
+                "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
+              )}>
+                <Header />
+                <main className="flex-1 w-full relative z-10 h-full">
+                  {children}
+                </main>
+              </div>
+            </SidebarProvider>
+          </UserLocationProvider>
+        </SearchProvider>
       </AuthGuard>
     </FirebaseClientProvider>
   );
 }
-
-    
