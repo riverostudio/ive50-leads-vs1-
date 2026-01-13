@@ -401,11 +401,13 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
     const { toast } = useToast();
     const [isEnriching, setIsEnriching] = useState(false);
     const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
+    const [enrichmentError, setEnrichmentError] = useState<string | null>(null);
     const firestore = useFirestore();
 
     useEffect(() => {
       // Reset enrichment done state when lead changes
       setIsEnrichmentDone(false);
+      setEnrichmentError(null);
     }, [lead?.id]);
 
 
@@ -484,11 +486,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                     });
                 }
             } else {
-                 toast({
-                    variant: 'destructive',
-                    title: 'Error en el análisis',
-                    description: result.error,
-                });
+                setEnrichmentError(result.error || 'Ocurrió un error desconocido.');
             }
         }).finally(() => {
             setIsEnriching(false);
@@ -659,6 +657,22 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
+
+                    <AlertDialog open={!!enrichmentError} onOpenChange={(open) => !open && setEnrichmentError(null)}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Error en el Análisis</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    <p>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</p>
+                                    <p className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</p>
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel onClick={() => setEnrichmentError(null)}>Cerrar</AlertDialogCancel>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+
                 </motion.div>
              )}
              </AnimatePresence>
