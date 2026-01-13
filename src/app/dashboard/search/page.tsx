@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ETAPAS } from "@/lib/data";
 import { useIsMobile } from "@/hooks/use-mobile";
+import AnimatedShaderHero from "@/components/ui/animated-shader-hero";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -121,7 +122,7 @@ const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onS
              <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
                 <StageSelector lead={lead} onUpdateStage={onUpdateStage}>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
-                        <MoreHorizontal className="h-4 w-4" />
+                        <MoreHorizontal className="h-4 h-4" />
                     </Button>
                 </StageSelector>
             </div>
@@ -288,120 +289,87 @@ export default function SearchPage() {
     }
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6 md:space-y-8">
-            {/* Header */}
-            <div className="text-center">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mb-4">
-                    <Sparkles className="w-4 h-4" /> PROSPECCIÓN INTELIGENTE
+        <div className="w-full">
+            <AnimatedShaderHero
+                headline={{
+                    line1: "Describe a tu cliente ideal.",
+                    line2: "La IA lo encontrará."
+                }}
+                subtitle="Nuestra IA utiliza un modelo de Lenguaje Extenso (LLM) para escanear la web y encontrar empresas que coincidan con tus criterios. Sé específico para obtener los mejores resultados."
+            >
+                <div className="mt-10 px-4 w-full">
+                    <SearchBar 
+                        value={query}
+                        onChange={setQuery}
+                        onSubmit={handleSearch}
+                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                    />
                 </div>
-                <h1 className="text-3xl md:text-5xl font-bold text-foreground tracking-tight">Encuentra tus próximos clientes</h1>
-                <p className="text-muted-foreground text-base md:text-lg mt-3 max-w-2xl mx-auto">
-                    Describe qué buscas y la IA escaneará la web para encontrar leads que cumplan tus requisitos.
-                </p>
-            </div>
+            </AnimatedShaderHero>
 
-            {/* Search Form */}
-            <div className="space-y-4">
-                <SearchBar 
-                    value={query}
-                    onChange={setQuery}
-                    onSubmit={handleSearch}
-                    placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                />
-                
-                <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-muted-foreground">Zonas:</span>
-                        {['Todos', 'Corredor Henares', 'Zona Sur', 'Madrid Norte', 'Centro'].map(z => <SearchPresetChip key={z} label={z} group="zone" selected={searchPresets.zone === z} onClick={handlePresetClick} />)}
-                    </div>
-                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-muted-foreground">Sectores:</span>
-                        {['Todos', 'Moda', 'Cosmética', 'Recambios', 'Electrónica', '3PL'].map(s => <SearchPresetChip key={s} label={s} group="sector" selected={searchPresets.sector === s} onClick={handlePresetClick} />)}
-                    </div>
-                </div>
-
-                <Accordion type="single" collapsible className="w-full">
-                    <AccordionItem value="item-1" className="border-none">
-                        <AccordionTrigger className="text-sm font-semibold text-muted-foreground hover:no-underline hover:text-foreground [&[data-state=open]>svg]:text-primary">
-                            <div className="flex items-center gap-2">
-                                <Filter className="w-4 h-4"/> Filtros Avanzados (ICP)
-                            </div>
-                        </AccordionTrigger>
-                        <AccordionContent className="pt-2">
-                            <div className="p-4 bg-card border rounded-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                                <IcpFilterItem id="madrid" label="Operación en Madrid" checked={icpFilters.madrid} onCheckedChange={(c) => handleIcpFilterChange('madrid', c)} />
-                                <IcpFilterItem id="international" label="Envíos internacionales" checked={icpFilters.international} onCheckedChange={(c) => handleIcpFilterChange('international', c)} />
-                                <IcpFilterItem id="parcel" label="Formato Paquete (no pallet)" checked={icpFilters.parcel} onCheckedChange={(c) => handleIcpFilterChange('parcel', c)} />
-                                <IcpFilterItem id="under25kg" label="Peso <25kg" checked={icpFilters.under25kg} onCheckedChange={(c) => handleIcpFilterChange('under25kg', c)} />
-                                <IcpFilterItem id="noDgr" label="Excluir DGR / Frío / Pesado" checked={icpFilters.noDgr} onCheckedChange={(c) => handleIcpFilterChange('noDgr', c)} />
-                                <IcpFilterItem id="noGiants" label="Excluir 'Gigantes Obvios'" checked={icpFilters.noGiants} onCheckedChange={(c) => handleIcpFilterChange('noGiants', c)} />
-                            </div>
-                        </AccordionContent>
-                    </AccordionItem>
-                </Accordion>
-            </div>
-
-            {/* Scanning/Results Area */}
-            {(isPending || searchResult || error) && (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Progress */}
-                        <div className="bg-card border rounded-2xl p-6 space-y-4">
-                            <div className="flex justify-between items-center">
-                                <h3 className="font-semibold text-lg flex items-center gap-2"><Cpu className="w-5 h-5 text-primary" /> Escaneo en progreso...</h3>
-                                <span className="text-sm font-bold text-primary">{Math.floor(progress)}%</span>
-                            </div>
-                            <div className="w-full bg-secondary rounded-full h-2.5">
-                                <div className="bg-primary h-2.5 rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
-                            </div>
-                            <div className="space-y-2 pt-2">
-                                {logs.map((log, i) => (
-                                    <div key={i} className="text-sm text-muted-foreground flex items-center gap-2 animate-in fade-in duration-500">
-                                        { i === logs.length - 1 && (isPending || log.startsWith('✅')) ? <CheckCircle className="w-4 h-4 text-primary animate-pulse" /> : <ChevronDown className="w-4 h-4" /> }
-                                        <span>{log}</span>
-                                    </div>
-                                ))}
-                                {isPending && logs.length === 0 && <p className="text-sm text-muted-foreground">Iniciando motores de búsqueda...</p>}
-                            </div>
-                        </div>
-                        {/* Sources */}
-                        <div className="bg-card border rounded-2xl p-6">
-                             <h3 className="font-semibold text-lg flex items-center gap-2 mb-4"><Zap className="w-5 h-5 text-primary" /> Fuentes de Datos Analizadas</h3>
-                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <SourceItem icon={Search} title="Huella Digital Web" description="Webs, checkouts, políticas de envío/devolución." />
-                                <SourceItem icon={Bot} title="Stack Tecnológico" description="Shopify, Magento, etc. para inferir volumen." />
-                                <SourceItem icon={Phone} title="Señales de Empleo" description="Ofertas para 'warehouse', 'logistics', 'shipping'." />
-                                <SourceItem icon={ShieldCheck} title="Directorios y 3PLs" description="Bases de datos B2B y partners logísticos." />
-                             </div>
-                        </div>
-                    </div>
-                    
-                    {error && (
-                         <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
-                            <h3 className="font-bold">Error en el Escaneo</h3>
-                            <p className="text-sm">{error}</p>
-                        </div>
-                    )}
-
-                    {searchResult && (
-                        <div className="animate-in fade-in duration-500">
-                            <h2 className="text-2xl font-bold mb-4">Resultados del Escaneo</h2>
-                            {searchResult.leads.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {searchResult.leads.map((lead, index) => (
-                                        <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
+            {/* Results Area */}
+            <div className="max-w-6xl mx-auto space-y-6 md:space-y-8 px-4 py-12">
+                 {(isPending || searchResult || error) && (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {/* Progress */}
+                            <div className="bg-card border rounded-2xl p-6 space-y-4">
+                                <div className="flex justify-between items-center">
+                                    <h3 className="font-semibold text-lg flex items-center gap-2"><Cpu className="w-5 h-5 text-primary" /> Escaneo en progreso...</h3>
+                                    <span className="text-sm font-bold text-primary">{Math.floor(progress)}%</span>
+                                </div>
+                                <div className="w-full bg-secondary rounded-full h-2.5">
+                                    <div className="bg-primary h-2.5 rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
+                                </div>
+                                <div className="space-y-2 pt-2">
+                                    {logs.map((log, i) => (
+                                        <div key={i} className="text-sm text-muted-foreground flex items-center gap-2 animate-in fade-in duration-500">
+                                            { i === logs.length - 1 && (isPending || log.startsWith('✅')) ? <CheckCircle className="w-4 h-4 text-primary animate-pulse" /> : <ChevronDown className="w-4 h-4" /> }
+                                            <span>{log}</span>
+                                        </div>
                                     ))}
+                                    {isPending && logs.length === 0 && <p className="text-sm text-muted-foreground">Iniciando motores de búsqueda...</p>}
                                 </div>
-                            ) : (
-                                <div className="text-center py-10 bg-card border rounded-2xl">
-                                    <p className="font-semibold text-lg">No se encontraron resultados</p>
-                                    <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
+                            </div>
+                            {/* Sources */}
+                            <div className="bg-card border rounded-2xl p-6">
+                                <h3 className="font-semibold text-lg flex items-center gap-2 mb-4"><Zap className="w-5 h-5 text-primary" /> Fuentes de Datos Analizadas</h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <SourceItem icon={Search} title="Huella Digital Web" description="Webs, checkouts, políticas de envío/devolución." />
+                                    <SourceItem icon={Bot} title="Stack Tecnológico" description="Shopify, Magento, etc. para inferir volumen." />
+                                    <SourceItem icon={Phone} title="Señales de Empleo" description="Ofertas para 'warehouse', 'logistics', 'shipping'." />
+                                    <SourceItem icon={ShieldCheck} title="Directorios y 3PLs" description="Bases de datos B2B y partners logísticos." />
                                 </div>
-                            )}
+                            </div>
                         </div>
-                    )}
-                </div>
-            )}
+                        
+                        {error && (
+                            <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
+                                <h3 className="font-bold">Error en el Escaneo</h3>
+                                <p className="text-sm">{error}</p>
+                            </div>
+                        )}
+
+                        {searchResult && (
+                            <div className="animate-in fade-in duration-500">
+                                <h2 className="text-2xl font-bold mb-4">Resultados del Escaneo</h2>
+                                {searchResult.leads.length > 0 ? (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        {searchResult.leads.map((lead, index) => (
+                                            <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="text-center py-10 bg-card border rounded-2xl">
+                                        <p className="font-semibold text-lg">No se encontraron resultados</p>
+                                        <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
             
             <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
                 <SheetContent className="w-full sm:max-w-xl p-0">
