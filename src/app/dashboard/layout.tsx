@@ -9,6 +9,7 @@ import { UserLocationProvider } from "@/hooks/use-user-location";
 import { FirebaseClientProvider, useUser } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -45,12 +46,16 @@ export default function DashboardLayout({
             <Sidebar collapsible="icon">
               <AppSidebar />
             </Sidebar>
-            <SidebarInset className="flex flex-col min-h-svh bg-background text-foreground font-sans">
+            <div className={cn(
+              "flex flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
+              "group-data-[state=expanded]/sidebar-wrapper:md:ml-64",
+              "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
+            )}>
               <Header />
               <main className="flex-1 p-8 max-w-7xl w-full mx-auto relative z-10 h-full">
                 {children}
               </main>
-            </SidebarInset>
+            </div>
           </SidebarProvider>
         </UserLocationProvider>
       </AuthGuard>
