@@ -293,8 +293,7 @@ export default function SearchPage() {
             <BackgroundPaths>
                 <div className="text-center space-y-4 max-w-5xl mx-auto px-4 w-full">
                     <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-foreground">
-                        Describe a tu cliente ideal. <br />
-                        <span className="text-primary">La IA lo encontrará.</span>
+                        Busca Clientes Potenciales
                     </h1>
                     <p className="text-base md:text-lg max-w-3xl mx-auto text-muted-foreground">
                         Nuestra IA utiliza un modelo de Lenguaje Extenso (LLM) para escanear la web y encontrar empresas que coincidan con tus criterios. Sé específico para obtener los mejores resultados.

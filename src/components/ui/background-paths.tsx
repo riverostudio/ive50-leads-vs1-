@@ -13,8 +13,6 @@ function FloatingPaths({ position }: { position: number }) {
         } ${343 - i * 12}C${616 - i * 10 * position} ${470 - i * 12} ${
             684 - i * 10 * position
         } ${875 - i * 12} ${684 - i * 10 * position} ${875 - i * 12}`,
-        color: `rgba(15,23,42,${0.1 + i * 0.03})`,
-        width: 0.5 + i * 0.03,
     }));
 
     return (
@@ -27,8 +25,8 @@ function FloatingPaths({ position }: { position: number }) {
                 <title>Background Paths</title>
                 <defs>
                     <linearGradient id="path-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" style={{stopColor: 'hsl(var(--primary))', stopOpacity: 0.5}} />
-                        <stop offset="100%" style={{stopColor: 'hsl(var(--accent))', stopOpacity: 0.8}} />
+                        <stop offset="0%" style={{stopColor: 'hsl(var(--primary))', stopOpacity: 0.2}} />
+                        <stop offset="100%" style={{stopColor: 'hsl(var(--accent))', stopOpacity: 0.5}} />
                     </linearGradient>
                 </defs>
                 {paths.map((path) => (
@@ -36,7 +34,7 @@ function FloatingPaths({ position }: { position: number }) {
                         key={path.id}
                         d={path.d}
                         stroke="url(#path-gradient)"
-                        strokeWidth={path.width}
+                        strokeWidth={0.5 + path.id * 0.03}
                         strokeOpacity={0.05 + path.id * 0.015}
                         initial={{ pathLength: 0.3, opacity: 0.6 }}
                         animate={{
