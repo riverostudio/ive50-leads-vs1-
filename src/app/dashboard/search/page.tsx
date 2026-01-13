@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -165,61 +164,60 @@ export default function SearchPage() {
         });
     }
 
-    const MainContent = () => (
-        <div className="relative z-10 flex flex-col items-center justify-center w-full h-full p-4">
-            <div className="w-full max-w-4xl mx-auto text-center space-y-4">
-                <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
-                    Explorador Inteligente
-                </h1>
-                <SearchBar 
-                    value={query}
-                    onChange={setQuery}
-                    onSubmit={handleSearch}
-                    placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                />
-            </div>
-        
-            {isSearching && (
-                <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-sm flex items-center justify-center">
-                    <AiLoader />
-                </div>
-            )}
-            
-            {(!isSearching && (searchResult || searchError)) && (
-                <div className="max-w-6xl w-full mx-auto space-y-6 md:space-y-8 px-4 py-12">
-                    {searchError && (
-                        <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
-                            <h3 className="font-bold">Error en el Escaneo</h3>
-                            <p className="text-sm">{searchError}</p>
-                        </div>
-                    )}
-
-                    {searchResult && (
-                        <div className="animate-in fade-in duration-500">
-                            <h2 className="text-2xl font-bold mb-4 text-foreground">Resultados del Escaneo</h2>
-                            {searchResult.leads.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {searchResult.leads.map((lead, index) => (
-                                        <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="text-center py-10 bg-card/80 backdrop-blur-sm border rounded-2xl">
-                                    <p className="font-semibold text-lg">No se encontraron resultados</p>
-                                    <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-            )}
-        </div>
-    );
-
     return (
-        <div className="relative w-full h-full">
+        <div className="relative w-full h-full flex flex-col">
             <BackgroundPaths />
-            <MainContent />
+            <div className="relative z-10 flex flex-col items-center justify-center w-full pt-12 pb-8 px-4">
+                <div className="w-full max-w-4xl mx-auto text-center space-y-4">
+                    <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
+                        Explorador Inteligente
+                    </h1>
+                    <SearchBar 
+                        value={query}
+                        onChange={setQuery}
+                        onSubmit={handleSearch}
+                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                    />
+                </div>
+            </div>
+
+            <div className="flex-1 relative w-full flex items-center justify-center">
+                {isSearching && (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center">
+                        <AiLoader />
+                    </div>
+                )}
+                
+                {(!isSearching && (searchResult || searchError)) && (
+                    <div className="max-w-6xl w-full mx-auto space-y-6 md:space-y-8 px-4 pb-12">
+                        {searchError && (
+                            <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
+                                <h3 className="font-bold">Error en el Escaneo</h3>
+                                <p className="text-sm">{searchError}</p>
+                            </div>
+                        )}
+
+                        {searchResult && (
+                            <div className="animate-in fade-in duration-500">
+                                <h2 className="text-2xl font-bold mb-4 text-foreground">Resultados del Escaneo</h2>
+                                {searchResult.leads.length > 0 ? (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        {searchResult.leads.map((lead, index) => (
+                                            <ResultCard key={index} lead={lead as unknown as Lead} onSelect={setSelectedLead} onSave={handleSaveLead} onUpdateStage={handleUpdateStage} />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="text-center py-10 bg-card/80 backdrop-blur-sm border rounded-2xl">
+                                        <p className="font-semibold text-lg">No se encontraron resultados</p>
+                                        <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+
             <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
                 <SheetContent className="w-full sm:max-w-xl p-0">
                     {selectedLead && (
@@ -258,3 +256,4 @@ export default function SearchPage() {
         </div>
     );
 }
+    
