@@ -330,7 +330,7 @@ const EnrichLeadOutputSchema = z.object({
   evidencias: EvidenciasSchema,
   logistica: LogisticaSchema,
   callPrep: CallPrepSchema,
-  metricasFinancieras: MetricasFinancierasSchema,
+  metricasFinancieras: MetricasFinancierasSchema.optional(),
   metricasRiesgo: MetricasRiesgoSchema.optional(),
   proximaAccion: ProximaAccionSchema.optional(),
   fuentes: z.array(FuenteSchema).optional().describe('An array of sources for the key data points found.'),
@@ -490,3 +490,5 @@ const enrichLeadDataFlow = ai.defineFlow(
     return toolEnrichmentOutput;
   }
 );
+
+    
