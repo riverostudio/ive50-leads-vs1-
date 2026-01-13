@@ -41,8 +41,8 @@ export default function DashboardLayout({
     <FirebaseClientProvider>
       <AuthGuard>
         <UserLocationProvider>
-          <SidebarProvider>
-            <Sidebar>
+          <SidebarProvider defaultOpen={false}>
+            <Sidebar collapsible="icon">
               <AppSidebar />
             </Sidebar>
             <SidebarInset className="flex flex-col min-h-svh bg-background text-foreground font-sans">
