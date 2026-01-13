@@ -289,8 +289,8 @@ export default function SearchPage() {
     }
 
     return (
-        <div className="w-full">
-             <BackgroundPaths 
+        <div className="w-full h-full">
+             <BackgroundPaths
                 title="Busca Clientes Potenciales" 
                 cta={
                     <SearchBar 
@@ -303,12 +303,12 @@ export default function SearchPage() {
             />
             
             {/* Results Area */}
-            <div className="max-w-6xl mx-auto space-y-6 md:space-y-8 px-4 py-12">
-                 {(isPending || searchResult || error) && (
+             {(isPending || searchResult || error) && (
+                <div className="max-w-6xl mx-auto space-y-6 md:space-y-8 px-4 py-12 relative z-10">
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {/* Progress */}
-                            <div className="bg-card border rounded-2xl p-6 space-y-4">
+                            <div className="bg-card/80 backdrop-blur-sm border rounded-2xl p-6 space-y-4">
                                 <div className="flex justify-between items-center">
                                     <h3 className="font-semibold text-lg flex items-center gap-2"><Cpu className="w-5 h-5 text-primary" /> Escaneo en progreso...</h3>
                                     <span className="text-sm font-bold text-primary">{Math.floor(progress)}%</span>
@@ -327,7 +327,7 @@ export default function SearchPage() {
                                 </div>
                             </div>
                             {/* Sources */}
-                            <div className="bg-card border rounded-2xl p-6">
+                            <div className="bg-card/80 backdrop-blur-sm border rounded-2xl p-6">
                                 <h3 className="font-semibold text-lg flex items-center gap-2 mb-4"><Zap className="w-5 h-5 text-primary" /> Fuentes de Datos Analizadas</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <SourceItem icon={Search} title="Huella Digital Web" description="Webs, checkouts, políticas de envío/devolución." />
@@ -347,7 +347,7 @@ export default function SearchPage() {
 
                         {searchResult && (
                             <div className="animate-in fade-in duration-500">
-                                <h2 className="text-2xl font-bold mb-4">Resultados del Escaneo</h2>
+                                <h2 className="text-2xl font-bold mb-4 text-foreground">Resultados del Escaneo</h2>
                                 {searchResult.leads.length > 0 ? (
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         {searchResult.leads.map((lead, index) => (
@@ -355,7 +355,7 @@ export default function SearchPage() {
                                         ))}
                                     </div>
                                 ) : (
-                                    <div className="text-center py-10 bg-card border rounded-2xl">
+                                    <div className="text-center py-10 bg-card/80 backdrop-blur-sm border rounded-2xl">
                                         <p className="font-semibold text-lg">No se encontraron resultados</p>
                                         <p className="text-muted-foreground mt-2">Prueba con una consulta más amplia o ajusta los filtros.</p>
                                     </div>
@@ -363,8 +363,8 @@ export default function SearchPage() {
                             </div>
                         )}
                     </div>
-                )}
-            </div>
+                </div>
+            )}
             
             <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
                 <SheetContent className="w-full sm:max-w-xl p-0">
@@ -405,3 +405,5 @@ export default function SearchPage() {
         </div>
     );
 }
+
+    

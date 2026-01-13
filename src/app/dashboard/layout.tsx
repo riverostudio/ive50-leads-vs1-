@@ -1,7 +1,7 @@
 
 'use client';
 
-import { SidebarProvider, Sidebar, SidebarInset } from "@/components/ui/sidebar";
+import { SidebarProvider, Sidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import React from "react";
@@ -52,7 +52,7 @@ export default function DashboardLayout({
               "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
             )}>
               <Header />
-              <main className="flex-1 p-8 max-w-7xl w-full mx-auto relative z-10 h-full">
+              <main className="flex-1 w-full relative z-10 h-full">
                 {children}
               </main>
             </div>
@@ -62,3 +62,5 @@ export default function DashboardLayout({
     </FirebaseClientProvider>
   );
 }
+
+    
