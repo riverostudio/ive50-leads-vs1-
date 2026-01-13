@@ -290,24 +290,17 @@ export default function SearchPage() {
 
     return (
         <div className="w-full">
-            <BackgroundPaths>
-                <div className="text-center space-y-4 max-w-5xl mx-auto px-4 w-full">
-                    <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-foreground">
-                        Busca Clientes Potenciales
-                    </h1>
-                    <p className="text-base md:text-lg max-w-3xl mx-auto text-muted-foreground">
-                        Nuestra IA utiliza un modelo de Lenguaje Extenso (LLM) para escanear la web y encontrar empresas que coincidan con tus criterios. Sé específico para obtener los mejores resultados.
-                    </p>
-                </div>
-                 <div className="mt-8 px-4 w-full">
+             <BackgroundPaths 
+                title="Busca Clientes Potenciales" 
+                cta={
                     <SearchBar 
                         value={query}
                         onChange={setQuery}
                         onSubmit={handleSearch}
                         placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
                     />
-                </div>
-            </BackgroundPaths>
+                }
+            />
             
             {/* Results Area */}
             <div className="max-w-6xl mx-auto space-y-6 md:space-y-8 px-4 py-12">
