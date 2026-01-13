@@ -20,7 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ETAPAS } from "@/lib/data";
 import { useIsMobile } from "@/hooks/use-mobile";
-import AnimatedShaderHero from "@/components/ui/animated-shader-hero";
+import { BackgroundPaths } from "@/components/ui/background-paths";
 
 const SearchPresetChip = ({ label, group, selected, onClick }: { label: string, group: string, selected: boolean, onClick: (group: string, label: string) => void }) => (
     <button
@@ -290,14 +290,17 @@ export default function SearchPage() {
 
     return (
         <div className="w-full">
-            <AnimatedShaderHero
-                headline={{
-                    line1: "Describe a tu cliente ideal.",
-                    line2: "La IA lo encontrará."
-                }}
-                subtitle="Nuestra IA utiliza un modelo de Lenguaje Extenso (LLM) para escanear la web y encontrar empresas que coincidan con tus criterios. Sé específico para obtener los mejores resultados."
-            >
-                <div className="mt-10 px-4 w-full">
+            <BackgroundPaths>
+                <div className="text-center space-y-4 max-w-5xl mx-auto px-4 w-full">
+                    <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-foreground">
+                        Describe a tu cliente ideal. <br />
+                        <span className="text-primary">La IA lo encontrará.</span>
+                    </h1>
+                    <p className="text-base md:text-lg max-w-3xl mx-auto text-muted-foreground">
+                        Nuestra IA utiliza un modelo de Lenguaje Extenso (LLM) para escanear la web y encontrar empresas que coincidan con tus criterios. Sé específico para obtener los mejores resultados.
+                    </p>
+                </div>
+                 <div className="mt-8 px-4 w-full">
                     <SearchBar 
                         value={query}
                         onChange={setQuery}
@@ -305,8 +308,8 @@ export default function SearchPage() {
                         placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
                     />
                 </div>
-            </AnimatedShaderHero>
-
+            </BackgroundPaths>
+            
             {/* Results Area */}
             <div className="max-w-6xl mx-auto space-y-6 md:space-y-8 px-4 py-12">
                  {(isPending || searchResult || error) && (
