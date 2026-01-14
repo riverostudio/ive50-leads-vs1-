@@ -59,7 +59,7 @@ const GaugeChart = ({ score }: { score: number }) => {
             </ResponsiveContainer>
             <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
                 <span className="text-3xl font-bold" style={{ color: scoreColor }}>{score}</span>
-                <p className="text-xs text-muted-foreground font-semibold -mt-1">SCORE</p>
+                <p className="text-xs text-muted-foreground font-semibold">SCORE</p>
             </div>
         </div>
     );
@@ -261,33 +261,44 @@ function SearchResultsContent() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 animate-in fade-in duration-500">
-      <div className='flex items-center justify-between flex-wrap gap-4'>
-        <div>
-            <h1 className="text-3xl font-bold tracking-tight">Análisis de Potencial</h1>
-            <p className="text-muted-foreground">Resultados para: <span className="font-semibold text-primary">"{searchQuery || 'Cosmética vegana que exporte'}"</span></p>
-        </div>
-        <Button variant="outline" onClick={() => router.push('/dashboard/search')}>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Nueva Búsqueda
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8 items-start">
-        {finalResult.leads.map((lead, index) => (
-          <div key={lead.id} className={cn(
-              "flex flex-col",
-              index === 0 ? "lg:col-span-1" : "lg:col-span-1"
-          )}>
-              <div className={cn(
-                  "text-center mb-2 font-bold uppercase tracking-wider text-sm",
-                  index === 0 ? "text-emerald-500" : "text-amber-500"
-              )}>
-                  {index === 0 ? "🏆 Candidato Principal" : "🥈 Contendiente"}
-              </div>
-              <LeadResultCard lead={lead} />
+    <div className="min-h-screen w-full relative bg-background p-4 sm:p-6 lg:p-8">
+      {/* Soft Yellow Glow */}
+      <div
+        className="absolute inset-0 z-0"
+        style={{
+          backgroundImage: 'radial-gradient(circle at center, #FFF991 0%, transparent 70%)',
+          opacity: 0.15,
+          mixBlendMode: "multiply",
+        }}
+      />
+      <div className="relative z-10 space-y-6 animate-in fade-in duration-500">
+        <div className='flex items-center justify-between flex-wrap gap-4'>
+          <div>
+              <h1 className="text-3xl font-bold tracking-tight">Análisis de Potencial</h1>
+              <p className="text-muted-foreground">Resultados para: <span className="font-semibold text-primary">"{searchQuery || 'Cosmética vegana que exporte'}"</span></p>
           </div>
-        ))}
+          <Button variant="outline" onClick={() => router.push('/dashboard/search')}>
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Nueva Búsqueda
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8 items-start">
+          {finalResult.leads.map((lead, index) => (
+            <div key={lead.id} className={cn(
+                "flex flex-col",
+                index === 0 ? "lg:col-span-1" : "lg:col-span-1"
+            )}>
+                <div className={cn(
+                    "text-center mb-2 font-bold uppercase tracking-wider text-sm",
+                    index === 0 ? "text-emerald-500" : "text-amber-500"
+                )}>
+                    {index === 0 ? "🏆 Candidato Principal" : "🥈 Contendiente"}
+                </div>
+                <LeadResultCard lead={lead} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -300,3 +311,5 @@ export default function SearchResultsPage() {
         </Suspense>
     )
 }
+
+    
