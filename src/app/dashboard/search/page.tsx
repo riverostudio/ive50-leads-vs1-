@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useRouter } from 'next/navigation';
 import { Search, PlusCircle, X, Telescope, CheckCircle, MoreHorizontal } from "lucide-react";
 import type { AiSearchForLeadsOutput, Lead as AiLead } from "@/ai/flows/ai-search-for-leads";
@@ -16,8 +16,9 @@ import type { Lead, Etapa } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ETAPAS } from "@/lib/data";
-import { BackgroundPaths } from "@/components/ui/background-paths";
 import { useSearch } from "@/hooks/use-search-store";
+import { motion } from "framer-motion";
+import { SearchBackground } from "@/components/ui/search-background";
 
 const ResultCard = ({ lead, onSelect, onSave, onUpdateStage }: { lead: Lead, onSelect: (lead: Lead) => void, onSave: (lead: Lead) => void, onUpdateStage: (lead: Lead, newStage: Etapa) => void }) => {
     const [isSaved, setIsSaved] = useState(false);
@@ -167,21 +168,23 @@ export default function SearchPage() {
         });
     }
     
-    // Show results if a search has been completed and there are results or an error.
-    const hasResults = !isSearching && (!!searchResult || !!searchError);
+    const hasOutput = !isSearching && (!!searchResult || !!searchError);
 
-    if (hasResults) {
-        return (
-            <div className="flex-1 overflow-y-auto">
-                 <div className="p-4 sm:p-6 md:p-8">
-                     <SearchBar 
-                        value={query}
-                        onChange={setQuery}
-                        onSubmit={handleSearch}
-                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                    />
-
-                    <div className="mt-8">
+    return (
+        <div className="flex-1 flex flex-col relative isolate overflow-hidden">
+            <SearchBackground />
+            
+            {hasOutput ? (
+                <div className="relative z-10 flex-1 flex flex-col">
+                    <div className="p-4 sm:p-6 md:p-8">
+                        <SearchBar 
+                            value={query}
+                            onChange={setQuery}
+                            onSubmit={handleSearch}
+                            placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                        />
+                    </div>
+                    <div className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-8 pb-8">
                         {searchError && (
                             <div className="bg-red-500/10 border border-red-500/20 text-red-600 rounded-2xl p-6 text-center">
                                 <h3 className="font-bold">Error en el Escaneo</h3>
@@ -208,59 +211,62 @@ export default function SearchPage() {
                         )}
                     </div>
                 </div>
-                 <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
-                    <SheetContent className="w-full sm:max-w-xl p-0">
-                        {selectedLead && (
-                        <div className="h-full flex flex-col">
-                                <SheetHeader className='p-6 border-b'>
-                                    <SheetTitle className="text-xl font-bold">{selectedLead.empresa}</SheetTitle>
-                                    <a href={`https://${selectedLead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">{selectedLead.web}</a>
-                                </SheetHeader>
-                                <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                                    <p className="italic text-muted-foreground">{selectedLead.analisisIA}</p>
-                                    <div>
-                                        <h4 className="font-semibold mb-2">Señales Detectadas</h4>
-                                        <div className="flex flex-wrap gap-2">
-                                        {selectedLead.señales.map((s, i) => (
-                                            <span key={i} className="text-xs px-2 py-1 rounded bg-secondary border border-border text-foreground font-mono">{s}</span>
-                                        ))}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <h4 className="font-semibold mb-2">Guion de Llamada Rápido</h4>
-                                        <p className="text-sm bg-secondary/50 p-3 rounded-lg border">"Hola, veo que [mencionar señal principal, ej: tenéis una fuerte presencia con Shopify]. Nos especializamos en optimizar la logística para empresas como la vuestra. ¿Cómo gestionáis actualmente vuestros envíos internacionales?"</p>
-                                    </div>
-                                    <div>
-                                        <h4 className="font-semibold mb-2">Notas</h4>
-                                        <textarea className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" rows={4} placeholder="Añadir notas..."></textarea>
-                                    </div>
-                                </div>
-                                <div className="p-6 border-t mt-auto bg-card flex gap-2">
-                                    <Button className="flex-1" onClick={() => { if(selectedLead) handleSaveLead(selectedLead); setSelectedLead(null); }}><PlusCircle className="w-4 h-4 mr-2" /> Guardar y Cerrar</Button>
-                                    <Button variant="outline" onClick={() => setSelectedLead(null)}>Cerrar</Button>
-                                </div>
-                        </div>
-                        )}
-                    </SheetContent>
-                </Sheet>
-            </div>
-        );
-    }
-
-    // Initial Search "Hero" Page
-    return (
-        <div className="relative flex-1 flex flex-col items-center justify-center isolate overflow-hidden">
-            <BackgroundPaths />
-            <div className="relative z-10 w-full px-4 text-center">
-                <div className="w-full max-w-4xl mx-auto space-y-4">
-                    <SearchBar 
-                        value={query}
-                        onChange={setQuery}
-                        onSubmit={handleSearch}
-                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                    />
+            ) : (
+                <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-4">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.8, ease: 'easeOut' }}
+                        className="w-full max-w-4xl mx-auto text-center space-y-6"
+                    >
+                        <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
+                            Explorador Inteligente
+                        </h1>
+                        <SearchBar 
+                            value={query}
+                            onChange={setQuery}
+                            onSubmit={handleSearch}
+                            placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                        />
+                    </motion.div>
                 </div>
-            </div>
+            )}
+            
+            <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
+                <SheetContent className="w-full sm:max-w-xl p-0">
+                    {selectedLead && (
+                    <div className="h-full flex flex-col">
+                            <SheetHeader className='p-6 border-b'>
+                                <SheetTitle className="text-xl font-bold">{selectedLead.empresa}</SheetTitle>
+                                <a href={`https://${selectedLead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">{selectedLead.web}</a>
+                            </SheetHeader>
+                            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                                <p className="italic text-muted-foreground">{selectedLead.analisisIA}</p>
+                                <div>
+                                    <h4 className="font-semibold mb-2">Señales Detectadas</h4>
+                                    <div className="flex flex-wrap gap-2">
+                                    {selectedLead.señales.map((s, i) => (
+                                        <span key={i} className="text-xs px-2 py-1 rounded bg-secondary border border-border text-foreground font-mono">{s}</span>
+                                    ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 className="font-semibold mb-2">Guion de Llamada Rápido</h4>
+                                    <p className="text-sm bg-secondary/50 p-3 rounded-lg border">"Hola, veo que [mencionar señal principal, ej: tenéis una fuerte presencia con Shopify]. Nos especializamos en optimizar la logística para empresas como la vuestra. ¿Cómo gestionáis actualmente vuestros envíos internacionales?"</p>
+                                </div>
+                                <div>
+                                    <h4 className="font-semibold mb-2">Notas</h4>
+                                    <textarea className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" rows={4} placeholder="Añadir notas..."></textarea>
+                                </div>
+                            </div>
+                            <div className="p-6 border-t mt-auto bg-card flex gap-2">
+                                <Button className="flex-1" onClick={() => { if(selectedLead) handleSaveLead(selectedLead); setSelectedLead(null); }}><PlusCircle className="w-4 h-4 mr-2" /> Guardar y Cerrar</Button>
+                                <Button variant="outline" onClick={() => setSelectedLead(null)}>Cerrar</Button>
+                            </div>
+                    </div>
+                    )}
+                </SheetContent>
+            </Sheet>
         </div>
     );
 }

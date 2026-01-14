@@ -2,7 +2,6 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
 
 function FloatingPaths({ position }: { position: number }) {
     const paths = Array.from({ length: 36 }, (_, i) => ({
@@ -52,7 +51,7 @@ function FloatingPaths({ position }: { position: number }) {
     );
 }
 
-export function BackgroundPaths() {
+export function SearchBackground() {
     return (
         <div className="pointer-events-none absolute inset-0 z-0 bg-white dark:bg-neutral-950">
             <FloatingPaths position={1} />
