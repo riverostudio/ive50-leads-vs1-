@@ -638,8 +638,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             <div className="space-y-1.5">
                 <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
                 <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
-                <IcpChecklistItem label="Formato Parcel (<25kg)" value={lead.icpFit.parcel_fit} />
-                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
+                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit.parcel_fit} />
+                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
             </div>
         </InfoCard>
 
@@ -784,8 +784,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <AlertDialogHeader>
                     <AlertDialogTitle>Error en el Análisis</AlertDialogTitle>
                     <AlertDialogDescription>
-                        <p>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</p>
-                        <p className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</p>
+                        <div>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</div>
+                        <div className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</div>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
