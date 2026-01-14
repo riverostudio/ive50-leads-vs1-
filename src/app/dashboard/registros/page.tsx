@@ -172,7 +172,7 @@ export const IcpChecklistItem = ({
     <div
       className={cn(
         'flex items-center justify-between p-2 rounded-lg text-sm',
-        statusClasses[String(value)]
+        statusClasses[String(value) as keyof typeof statusClasses]
       )}
     >
       <span className="font-medium">{label}</span>
@@ -530,7 +530,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     ...enrichedData,
                     enriquecidoEn: new Date().toISOString(),
                     etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
-                    reporteIA: undefined, // Clear old report
+                    reporteIA: '', // Clear old report
                 };
 
                 const processUpdate = () => {
