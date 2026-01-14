@@ -836,8 +836,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <AlertDialogHeader>
                     <AlertDialogTitle>Error en el Análisis</AlertDialogTitle>
                     <AlertDialogDescription>
-                        <div>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</div>
-                        <div className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</div>
+                        <p>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</p>
+                        <p className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</p>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -1163,7 +1163,7 @@ function RegistrosPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">{lead.sector}</p>
                 <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                    <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
