@@ -1,8 +1,10 @@
 
+"use client";
+
 import React from "react";
 
 const LoadingLines: React.FC = () => {
-  const letters = "Loading".split("");
+  const letters = "Prospectando...".split("");
 
   return (
     <div className="loading-lines-container">
