@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -55,11 +54,11 @@ import {
   Navigation,
   Truck,
   Car,
-  Map as MapIcon,
   Clock,
   Ban
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
 
 
 // --- TIPOS DE DATOS ---
@@ -104,6 +103,8 @@ type SalesPsychology = {
   suggested_pitch: string;
 };
 
+type Coordenadas = { lat: number; lng: number };
+
 type Lead = {
   id: string;
   rank: 1 | 2;
@@ -115,7 +116,12 @@ type Lead = {
   buying_signals: BuyingSignal[];  
   sales_psychology: SalesPsychology; 
   financials: { revenue_range: string; credit_risk: "Bajo" | "Medio" | "Alto"; trend: "growth" | "stable" | "decline"; growth_yoy: string; };
-  location_data: { address_zone: string; distance_to_hub: string; is_industrial_polygon: boolean; };
+  location_data: { 
+    address_zone: string; 
+    distance_to_hub: string; 
+    is_industrial_polygon: boolean;
+    coordenadas: Coordenadas;
+  };
   social_stats: { linkedin_followers: string; traffic_monthly: string; };
   metrics: { empleados: string; tecnologia: string; };
   radar: RadarData;
@@ -162,7 +168,7 @@ const TOP_LEADS: Lead[] = [
     },
     resumen_ia: "Dominancia clara en el sector bio. Ubicación estratégica en San Fernando y stack Shopify Plus. Crecimiento del 22% anual.",
     financials: { revenue_range: "5M€ - 10M€", credit_risk: "Bajo", trend: "growth", growth_yoy: "+22%" },
-    location_data: { address_zone: "Polígono Ind. San Fernando", distance_to_hub: "5.2 km", is_industrial_polygon: true },
+    location_data: { address_zone: "Polígono Ind. San Fernando", distance_to_hub: "5.2 km", is_industrial_polygon: true, coordenadas: { lat: 40.485, lng: -3.515 } },
     social_stats: { linkedin_followers: "12.5k", traffic_monthly: "45k visitas" },
     metrics: { empleados: "145", tecnologia: "Shopify Plus" },
     radar: { crecimiento: 90, tecnologia: 100, ubicacion: 95, marca: 85, logistica: 90 },
@@ -216,7 +222,7 @@ const TOP_LEADS: Lead[] = [
     },
     resumen_ia: "Opción sólida pero con retos logísticos en última milla. Marca fuerte en redes sociales.",
     financials: { revenue_range: "1M€ - 3M€", credit_risk: "Medio", trend: "stable", growth_yoy: "+5%" },
-    location_data: { address_zone: "Barrio Salamanca", distance_to_hub: "18.5 km", is_industrial_polygon: false },
+    location_data: { address_zone: "Barrio Salamanca", distance_to_hub: "18.5 km", is_industrial_polygon: false, coordenadas: { lat: 40.428, lng: -3.688 } },
     social_stats: { linkedin_followers: "3.2k", traffic_monthly: "12k visitas" },
     metrics: { empleados: "25", tecnologia: "WooCommerce" },
     radar: { crecimiento: 60, tecnologia: 70, ubicacion: 40, marca: 95, logistica: 50 },
@@ -361,121 +367,97 @@ const SalesCoachCard = ({ psychology }: { psychology: SalesPsychology }) => {
 };
 
 // --- NUEVO COMPONENTE: PESTAÑA DEDICADA DE UBICACIÓN ---
-
 const LocationView = ({ location, companyName }: { location: Lead['location_data'], companyName: string }) => {
+  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
+    return (
+      <div className="flex items-center justify-center h-full bg-secondary/50 rounded-lg text-muted-foreground">
+        Google Maps API Key is missing.
+      </div>
+    );
+  }
+
   return (
     <div className="animate-in fade-in slide-in-from-right-4 duration-500 h-full flex flex-col">
-      
-      {/* MAPA TÁCTICO GRANDE */}
-      <div className="bg-secondary rounded-lg border border-border overflow-hidden relative mb-4 h-48 group map-grid-pattern shadow-inner">
-         {/* Rutas SVG Animadas */}
-         <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-60">
-            <defs>
-              <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="hsl(var(--border))" strokeWidth="0.5"/>
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#grid)" />
-            <line x1="50%" y1="50%" x2="80%" y2="20%" stroke="hsl(var(--primary))" strokeWidth="2" strokeDasharray="5,5" className="animate-pulse" />
-            <circle cx="80%" cy="20%" r="4" fill="hsl(var(--primary))" />
-         </svg>
-         
-         {/* Botón Simulado "Ver en Google Maps" */}
-         <a 
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.address_zone + " " + companyName)}`} 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="absolute top-2 right-2 bg-card text-muted-foreground text-[10px] font-bold px-2 py-1.5 rounded shadow hover:text-primary flex items-center gap-1 z-20 hover:shadow-md transition-all"
-         >
-            <ExternalLink className="w-3 h-3" /> Abrir Google Maps
-         </a>
-
-         {/* Marcador Cliente Central */}
-         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10">
-            <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center text-primary-foreground shadow-xl border-4 border-card/50 backdrop-blur-sm animate-bounce">
-               <MapPin className="w-5 h-5" />
-            </div>
-            <div className="bg-foreground/80 backdrop-blur text-background px-2 py-0.5 rounded shadow text-[9px] font-bold mt-1">
-               {companyName}
-            </div>
-         </div>
-
-         {/* Marcador Hub */}
-         <div className="absolute top-[20%] right-[20%] flex flex-col items-center opacity-60 hover:opacity-100 transition-opacity">
-            <div className="w-6 h-6 bg-foreground rounded-full flex items-center justify-center text-background shadow-lg border-2 border-card">
-               <div className="w-2 h-2 bg-emerald-400 rounded-full"></div>
-            </div>
-            <div className="bg-card px-1.5 py-0.5 rounded shadow text-[8px] font-bold mt-1 text-muted-foreground">Hub</div>
-         </div>
+      <div className="bg-secondary rounded-lg border border-border overflow-hidden relative mb-4 h-48 group shadow-inner">
+        <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+          <Map
+            defaultCenter={location.coordenadas}
+            defaultZoom={14}
+            mapId="c833b1282a5c9339"
+            gestureHandling={'greedy'}
+            disableDefaultUI={true}
+            className="w-full h-full"
+          >
+            <AdvancedMarker position={location.coordenadas}>
+              <Pin
+                background={'hsl(var(--primary))'}
+                borderColor={'white'}
+                glyphColor={'white'}
+              />
+            </AdvancedMarker>
+          </Map>
+        </APIProvider>
       </div>
 
-      {/* PUNTOS CLAVE PARA ÁLVARO (GRID INFORMATIVO) */}
       <div className="grid grid-cols-2 gap-3 mb-4">
-         
-         {/* Acceso Logístico */}
-         <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
-            <div className="flex items-center gap-2 mb-1">
-               {location.is_industrial_polygon ? <Truck className="w-4 h-4 text-emerald-600" /> : <Car className="w-4 h-4 text-amber-500" />}
-               <span className="text-[10px] font-bold text-muted-foreground uppercase">Accesibilidad</span>
-            </div>
-            <div className="text-xs font-bold text-foreground">
-               {location.is_industrial_polygon ? 'Apto Tráiler / Contenedor' : 'Restringido: Solo Furgoneta'}
-            </div>
-         </div>
+        <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-1">
+            {location.is_industrial_polygon ? <Truck className="w-4 h-4 text-emerald-600" /> : <Car className="w-4 h-4 text-amber-500" />}
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">Accesibilidad</span>
+          </div>
+          <div className="text-xs font-bold text-foreground">
+            {location.is_industrial_polygon ? 'Apto Tráiler / Contenedor' : 'Restringido: Solo Furgoneta'}
+          </div>
+        </div>
 
-         {/* Zona Bajas Emisiones */}
-         <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
-            <div className="flex items-center gap-2 mb-1">
-               <Ban className="w-4 h-4 text-rose-500" />
-               <span className="text-[10px] font-bold text-muted-foreground uppercase">Zona ZBE</span>
-            </div>
-            <div className="text-xs font-bold text-foreground">
-               {location.is_industrial_polygon ? 'Sin Restricciones' : 'Etiqueta ECO Obligatoria'}
-            </div>
-         </div>
+        <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-1">
+            <Ban className="w-4 h-4 text-rose-500" />
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">Zona ZBE</span>
+          </div>
+          <div className="text-xs font-bold text-foreground">
+            {location.is_industrial_polygon ? 'Sin Restricciones' : 'Etiqueta ECO Obligatoria'}
+          </div>
+        </div>
 
-         {/* Distancia Hub */}
-         <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
-            <div className="flex items-center gap-2 mb-1">
-               <Navigation className="w-4 h-4 text-primary" />
-               <span className="text-[10px] font-bold text-muted-foreground uppercase">Última Milla</span>
-            </div>
-            <div className="text-xs font-bold text-foreground">
-               {location.distance_to_hub} desde base
-            </div>
-         </div>
+        <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-1">
+            <Navigation className="w-4 h-4 text-primary" />
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">Última Milla</span>
+          </div>
+          <div className="text-xs font-bold text-foreground">
+            {location.distance_to_hub} desde base
+          </div>
+        </div>
 
-         {/* Horario Sugerido */}
-         <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
-            <div className="flex items-center gap-2 mb-1">
-               <Clock className="w-4 h-4 text-blue-500" />
-               <span className="text-[10px] font-bold text-muted-foreground uppercase">Recogida Ideal</span>
-            </div>
-            <div className="text-xs font-bold text-foreground">
-               {location.is_industrial_polygon ? 'Flexible (08:00 - 19:00)' : 'Mañanas (08:00 - 13:00)'}
-            </div>
-         </div>
-
+        <div className="bg-secondary/50 p-3 rounded-lg border border-border/50 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-1">
+            <Clock className="w-4 h-4 text-blue-500" />
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">Recogida Ideal</span>
+          </div>
+          <div className="text-xs font-bold text-foreground">
+            {location.is_industrial_polygon ? 'Flexible (08:00 - 19:00)' : 'Mañanas (08:00 - 13:00)'}
+          </div>
+        </div>
       </div>
 
-      {/* ALERTAS INTELIGENTES */}
       <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 mt-auto">
-         <div className="flex gap-2 items-start">
-            <Lightbulb className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
-            <div>
-               <h4 className="text-[10px] font-bold text-primary/90 uppercase mb-0.5">Estrategia de Ubicación</h4>
-               <p className="text-[10px] text-primary/80 leading-snug">
-                  {location.is_industrial_polygon 
-                    ? "Al estar en polígono, usa esto a tu favor: 'Podemos pasar a recoger vuestros pedidos a última hora de la tarde para que salgan el mismo día'." 
-                    : "Zona urbana complicada. Argumento clave: 'Nuestra flota eléctrica accede a tu puerta sin multas ni restricciones horarias'."}
-               </p>
-            </div>
-         </div>
+        <div className="flex gap-2 items-start">
+          <Lightbulb className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+          <div>
+            <h4 className="text-[10px] font-bold text-primary/90 uppercase mb-0.5">Estrategia de Ubicación</h4>
+            <p className="text-[10px] text-primary/80 leading-snug">
+              {location.is_industrial_polygon
+                ? "Al estar en polígono, usa esto a tu favor: 'Podemos pasar a recoger vuestros pedidos a última hora de la tarde para que salgan el mismo día'."
+                : "Zona urbana complicada. Argumento clave: 'Nuestra flota eléctrica accede a tu puerta sin multas ni restricciones horarias'."}
+            </p>
+          </div>
+        </div>
       </div>
-
     </div>
   );
 };
+
 
 // --- DAFO MATRIX (Restaurado) ---
 const DAFOMatrix = ({ dafo }: { dafo: DAFO }) => {
@@ -557,7 +539,7 @@ const InteractiveRadarChart = ({ data }: { data: RadarData }) => {
                     cx={pt.x} 
                     cy={pt.y} 
                     r={isHovered ? 6 : 4} 
-                    fill={isHovered ? "hsl(var(--primary))" : "hsl(var(--primary), 0.8)"} 
+                    fill={isHovered ? "hsl(var(--primary))" : "hsla(var(--primary), 0.8)"} 
                     className="cursor-pointer transition-all duration-200"
                     onMouseEnter={() => setHoveredPoint({label: m.label, value: (data as any)[m.key], x: pt.x, y: pt.y})}
                     onMouseLeave={() => setHoveredPoint(null)}
@@ -1231,6 +1213,66 @@ export default function SearchResultsPage() {
 
   return (
     <>
+      <style>{`
+          .animate-in {
+            animation: animate-in 0.5s ease-out;
+          }
+          @keyframes animate-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          .zoom-in-95 { animation: zoom-in-95 0.3s ease-out; }
+          @keyframes zoom-in-95 {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+          }
+          .slide-in-from-left-8 { animation: slide-in-from-left-8 0.5s ease-out; }
+          @keyframes slide-in-from-left-8 {
+            from { opacity: 0; transform: translateX(-32px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+          .slide-in-from-right-8 { animation: slide-in-from-right-8 0.5s ease-out; }
+          @keyframes slide-in-from-right-8 {
+            from { opacity: 0; transform: translateX(32px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+           .slide-in-from-left-2 { animation: slide-in-from-left-2 0.3s ease-out; }
+          @keyframes slide-in-from-left-2 {
+            from { opacity: 0; transform: translateX(-8px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+           .slide-in-from-right-2 { animation: slide-in-from-right-2 0.3s ease-out; }
+          @keyframes slide-in-from-right-2 {
+            from { opacity: 0; transform: translateX(8px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+           .slide-in-from-bottom-4 { animation: slide-in-from-bottom-4 0.4s ease-out; }
+          @keyframes slide-in-from-bottom-4 {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+           .fade-in { animation: fade-in 0.5s ease-out; }
+          @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+          @keyframes pulse {
+            50% { opacity: .5; }
+          }
+          .animate-bounce { animation: bounce 1s infinite; }
+          @keyframes bounce {
+            0%, 100% {
+              transform: translateY(-25%);
+              animation-timing-function: cubic-bezier(0.8,0,1,1);
+            }
+            50% {
+              transform: none;
+              animation-timing-function: cubic-bezier(0,0,0.2,1);
+            }
+          }
+          ${customStyles}
+      `}</style>
       <div className="min-h-screen bg-background text-foreground pb-12 selection:bg-primary/10">
         
         {/* Navbar Simplificado y Profesional */}
@@ -1269,10 +1311,14 @@ export default function SearchResultsPage() {
           </div>
         </header>
 
-        {/* Contenido Principal */}
         <main className="max-w-5xl mx-auto px-4 py-8">
-          
-          <div className="flex flex-col md:flex-row items-end justify-between mb-8 gap-4">
+          <div
+            className="absolute inset-x-0 top-0 z-0 h-[500px]"
+            style={{
+              backgroundImage: 'radial-gradient(circle at top, hsla(var(--primary), 0.1), transparent 50%)',
+            }}
+          />
+          <div className="flex flex-col md:flex-row items-end justify-between mb-8 gap-4 relative z-10">
             <div>
               <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
                 Resultados del Análisis de Inteligencia
@@ -1293,7 +1339,7 @@ export default function SearchResultsPage() {
           </div>
 
           {/* EL DUELO */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start relative">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start relative z-10">
             
             {/* VS Badge */}
             <div className="hidden md:flex absolute left-1/2 top-12 -translate-x-1/2 z-30 w-10 h-10 bg-card rounded-full items-center justify-center font-black text-muted-foreground/50 border-4 border-background shadow-lg text-xs animate-bounce">
@@ -1311,7 +1357,7 @@ export default function SearchResultsPage() {
 
           </div>
           
-          <div className="mt-12 text-center border-t border-border pt-8">
+          <div className="mt-12 text-center border-t border-border pt-8 relative z-10">
             <p className="text-xs text-muted-foreground mb-2">Datos verificados en tiempo real mediante cruce de fuentes públicas y privadas.</p>
             <button className="text-xs text-primary hover:text-primary/80 font-medium underline flex items-center justify-center gap-1 mx-auto transition-colors">
                <ShieldCheck className="w-3.5 h-3.5"/> Ver registro completo de auditoría y compliance
@@ -1323,4 +1369,5 @@ export default function SearchResultsPage() {
     </>
   );
 }
+```
 
