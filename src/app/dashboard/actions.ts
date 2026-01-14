@@ -12,7 +12,7 @@ export async function getDistanceMatrix(
   origin: Coordenadas,
   destination: Coordenadas
 ): Promise<{data?: DistanceMatrixResult; error?: string}> {
-  if (!process.env.GOOGLE_MAPS_API_KEY) {
+  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
     return {error: 'Google Maps API Key is not configured.'};
   }
   if (!origin) {
@@ -21,7 +21,7 @@ export async function getDistanceMatrix(
 
   const originStr = `${origin.lat},${origin.lng}`;
   const destStr = `${destination.lat},${destination.lng}`;
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
   const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originStr}&destinations=${destStr}&key=${apiKey}&units=metric&language=es`;
 
@@ -55,11 +55,11 @@ export async function getDistanceMatrix(
 export async function geocodeAddress(
   address: string
 ): Promise<{data?: Coordenadas & { placeId?: string }; error?: string}> {
-  if (!process.env.GOOGLE_MAPS_API_KEY) {
+  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
     return {error: 'Google Maps API Key is not configured.'};
   }
 
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
     address
   )}&key=${apiKey}&region=ES`;
@@ -86,28 +86,41 @@ export async function geocodeAddress(
 }
 
 export async function getPlaceDetails(coords: Coordenadas & { placeId?: string }): Promise<{data?: { types: string[] }; error?: string}> {
-    if (!process.env.GOOGLE_MAPS_API_KEY) {
+    if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
         return {error: 'Google Maps API Key is not configured.'};
     }
 
-    if (!coords.placeId) {
-        // Fallback or error if no placeId is available
-        const geocodeResponse = await geocodeAddress(`${coords.lat},${coords.lng}`);
-        if(geocodeResponse.error || !geocodeResponse.data?.placeId) {
-            return { error: 'Place ID is required and could not be determined from coordinates.' };
+    let placeId = coords.placeId;
+
+    if (!placeId) {
+        const reverseGeocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${coords.lat},${coords.lng}&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`;
+        try {
+            const geoResponse = await fetch(reverseGeocodeUrl);
+            const geoData = await geoResponse.json();
+            if (geoData.status === 'OK' && geoData.results[0]) {
+                placeId = geoData.results[0].place_id;
+            } else {
+                 return { error: 'Could not determine Place ID from coordinates.' };
+            }
+        } catch (error) {
+             return { error: 'Failed to reverse geocode to find Place ID.' };
         }
-        coords.placeId = geocodeResponse.data.placeId;
+    }
+    
+    if (!placeId) {
+        return { error: 'Place ID is required and could not be determined.' };
     }
 
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${coords.placeId}&fields=types&key=${apiKey}`;
+
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=types&key=${apiKey}`;
 
     try {
         const response = await fetch(url);
         const data = await response.json();
 
         if (data.status !== 'OK') {
-            throw new Error(data.error_message || `Failed to get details for placeId: ${coords.placeId}`);
+            throw new Error(data.error_message || `Failed to get details for placeId: ${placeId}`);
         }
 
         return { data: { types: data.result.types } };
