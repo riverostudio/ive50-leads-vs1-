@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState } from "react";
@@ -9,7 +8,7 @@ import { SearchBar } from "@/components/ui/search-bar";
 import { SearchBackground } from "@/components/ui/search-background";
 
 export default function SearchPage() {
-    const { isSearching, searchResult, startSearch } = useSearch();
+    const { isSearching, startSearch } = useSearch();
     const [query, setQuery] = useState("");
     const router = useRouter();
     
@@ -19,19 +18,11 @@ export default function SearchPage() {
         startSearch(query);
         router.push('/dashboard/search/loading');
     };
-    
-    // Since results are on another page, we check if a search has been completed
-    // and show results there. This page is now just for starting a search.
-    // If the user navigates back here and there are results, we can show them.
-    // For now, per the new flow, this page is the "entry point".
-    const hasResults = searchResult && searchResult.leads.length > 0;
 
     return (
-        <div className="flex-1 flex flex-col relative isolate overflow-hidden">
+        <div className="h-full flex flex-col relative isolate overflow-hidden">
             <SearchBackground />
-            
-            {/* Main content container that centers everything when there are no results */}
-            <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-4">
+            <div className="flex-grow flex items-center justify-center">
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
