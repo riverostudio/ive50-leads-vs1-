@@ -60,35 +60,35 @@ const enrichLeadPrompt = ai.definePrompt({
 
   **Analysis Structure to Complete:**
 
-  **score (0-100):** Your overall qualification score. High score = strong fit.
+  score (0-100): Your overall qualification score. High score = strong fit.
   
-  **decision:**
-  `razon`: Your single, most compelling reason why this is a good (or bad) lead.
-  `confianza`: Your confidence in this assessment (Alta, Media, Baja).
+  decision:
+  razon: Your single, most compelling reason why this is a good (or bad) lead.
+  confianza: Your confidence in this assessment (Alta, Media, Baja).
   
-  **resumen:**
-  `que_hace`: What the company does, in one sentence.
-  `por_que_encaja`: Why it fits our ideal customer profile.
-  `riesgos`: Key risks or red flags (e.g., product type, low volume signals).
+  resumen:
+  que_hace: What the company does, in one sentence.
+  por_que_encaja: Why it fits our ideal customer profile.
+  riesgos: Key risks or red flags (e.g., product type, low volume signals).
 
-  **icpFit (Ideal Customer Profile Checklist):**
-  `madrid_operativo`: Does it have a physical, operational HQ in Madrid? (true/false/'unknown')
-  `internacional`: Does it ship internationally? (true/false/'unknown')
-  `parcel_fit`: Are its products suitable for parcel shipping? (true/false/'unknown')
-  `volumen_estimado`: Do signals suggest >50 parcels/day? (true/false/'unknown')
+  icpFit (Ideal Customer Profile Checklist):
+  madrid_operativo: Does it have a physical, operational HQ in Madrid? (true/false/'unknown')
+  internacional: Does it ship internationally? (true/false/'unknown')
+  parcel_fit: Are its products suitable for parcel shipping? (true/false/'unknown')
+  volumen_estimado: Do signals suggest >50 parcels/day? (true/false/'unknown')
 
-  **evidencias:**
-  `stack_ecommerce`: E-commerce platform detected (Shopify, WooCommerce, etc.).
+  evidencias:
+  stack_ecommerce: E-commerce platform detected (Shopify, WooCommerce, etc.).
 
-  **logistica:**
-  `volumen_estimado_tier`: Your best estimate of daily shipments ('<50', '50-100', '100-300', '>300', 'unknown').
-  `tipo_cliente`: B2B, B2C, or Mixto.
-  `destino_probable`: Main destination countries/regions.
-  `producto_probable`: Type of product shipped.
+  logistica:
+  volumen_estimado_tier: Your best estimate of daily shipments ('<50', '50-100', '100-300', '>300', 'unknown').
+  tipo_cliente: B2B, B2C, or Mixto.
+  destino_probable: Main destination countries/regions.
+  producto_probable: Type of product shipped.
       
-  **callPrep (Sales Call Preparation):**
-  `contacto_sugerido`: The ideal job title to contact (e.g., 'Head of Logistics', 'E-commerce Manager').
-  `guion`: A one-sentence, smart opening line for a sales call.
+  callPrep (Sales Call Preparation):
+  contacto_sugerido: The ideal job title to contact (e.g., 'Head of Logistics', 'E-commerce Manager').
+  guion: A one-sentence, smart opening line for a sales call.
 
   Return the analysis in a structured JSON format.
   `,
