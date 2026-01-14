@@ -1215,7 +1215,7 @@ export default function SearchResultsPage() {
 
   return (
     <>
-      <style>{customStyles}</style>
+      
       <div className="min-h-screen bg-background text-foreground pb-12 selection:bg-primary/10">
         
         {/* Navbar Simplificado y Profesional */}
