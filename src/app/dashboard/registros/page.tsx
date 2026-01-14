@@ -806,7 +806,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             <Loader2 className="w-8 h-8 animate-spin text-primary" />
                         </div>
                     ) : (
-                        <div dangerouslySetInnerHTML={{ __html: reportContent.replace(/### /g, '<h3>').replace(/\n/g, '<br />') }} />
+                        <div dangerouslySetInnerHTML={{ __html: reportContent.replace(/### /g, '<h3>').replace(/\n/g, '<br />').replace(/\* /g, '<li>') }} />
                     )}
                 </div>
                 <DialogFooter>
