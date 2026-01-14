@@ -255,13 +255,13 @@ const TOP_LEADS: Lead[] = [
 
 // --- SISTEMA DE AYUDA CONTEXTUAL ---
 
-const ContextHelp = ({ title, description, advice }: { title, description, advice }) => {
+const ContextHelp = ({ title, description, advice }: { title: string, description: string, advice: string }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const wrapperRef = useRef(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+    function handleClickOutside(event: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     }
@@ -1210,6 +1210,7 @@ const LeadComparisonCard = ({ lead, isWinner }: { lead: Lead, isWinner?: boolean
 
 export default function SearchResultsPage() {
   const searchQuery = "Marcas de cosmética vegana que vendan en Reino Unido";
+  const router = useRouter();
 
   return (
     <>
@@ -1220,7 +1221,7 @@ export default function SearchResultsPage() {
         <header className="bg-card border-b border-border sticky top-0 z-40 shadow-sm">
           <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors text-xs font-medium bg-secondary/50 hover:bg-primary/10 px-3 py-1.5 rounded-full border border-border hover:border-primary/20">
+              <button onClick={() => router.back()} className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors text-xs font-medium bg-secondary/50 hover:bg-primary/10 px-3 py-1.5 rounded-full border border-border hover:border-primary/20">
                 <ArrowLeft className="w-3.5 h-3.5" /> Volver al Buscador
               </button>
               
@@ -1244,10 +1245,10 @@ export default function SearchResultsPage() {
                  <span className="flex items-center gap-1"><History className="w-3 h-3 text-muted-foreground/70"/> 1.2s</span>
               </div>
               
-              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors cursor-pointer">
+              <button onClick={() => router.push('/dashboard/search')} className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors cursor-pointer">
                 <Sparkles className="w-3.5 h-3.5" />
                 Nuevo Análisis
-              </div>
+              </button>
             </div>
           </div>
         </header>
@@ -1312,4 +1313,3 @@ export default function SearchResultsPage() {
     </>
   );
 }
-```
