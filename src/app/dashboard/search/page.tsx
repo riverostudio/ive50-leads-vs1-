@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -170,16 +171,13 @@ export default function SearchPage() {
         <div className="relative flex-grow flex flex-col">
             <BackgroundPaths />
              <div className={cn(
-                "relative z-10 w-full px-4",
+                "relative z-10 w-full px-4 flex flex-col",
                 hasOutput
                   ? "pt-12 pb-8"
-                  : "flex-1 flex items-center justify-center"
+                  : "flex-1 items-center justify-center"
               )}
             >
               <div className="w-full max-w-4xl mx-auto text-center space-y-4">
-                <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
-                  Explorador Inteligente
-                </h1>
                 <SearchBar 
                     value={query}
                     onChange={setQuery}
@@ -266,3 +264,5 @@ export default function SearchPage() {
         </div>
     );
 }
+
+    
