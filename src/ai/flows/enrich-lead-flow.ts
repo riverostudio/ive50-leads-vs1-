@@ -14,7 +14,7 @@ import { LeadSchema } from '@/lib/types';
 // We only need a subset of the Lead schema for the input.
 const EnrichLeadInputSchema = z.object({
   empresa: z.string().describe('The name of the company to investigate.'),
-  web: z.string().describe('The company\'s website.'),
+  web: z.string().describe("The company's website."),
   sector: z.string().optional().describe('The industry sector of the company.'),
 });
 
@@ -29,8 +29,9 @@ const EnrichLeadOutputSchema = LeadSchema.pick({
     icpFit: true,
     evidencias: true,
     logistica: true,
-    callPrep: true
-});
+    callPrep: true,
+    fuentes: true,
+}).partial();
 
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 
@@ -44,21 +45,21 @@ const enrichLeadPrompt = ai.definePrompt({
   output: { schema: EnrichLeadOutputSchema },
   prompt: `You are an expert B2B sales analyst for a logistics company. Your task is to investigate a company and provide a structured analysis for the sales team.
 
-  **Company to Analyze:**
+  Company to Analyze:
   - Name: {{{empresa}}}
   - Website: {{{web}}}
   - Sector: {{{sector}}}
 
-  **Your Goal:**
-  Fill out the following data structure based on public web data. Be factual and infer when necessary, stating your confidence.
+  Your Goal:
+  Fill out the following data structure based on public web data. Be factual and infer when necessary, stating your confidence. For each piece of data, provide the source URL you used.
 
-  **CRITICAL REQUIREMENTS for a good lead:**
-  1.  **Location:** Must have an operational HQ in Madrid.
-  2.  **Logistics:** Ships physical goods (parcels < 25kg), not just a service company.
-  3.  **Volume:** Strong signals of shipping > 50 parcels/day internationally.
-  4.  **Exclusions:** No dangerous goods, no fresh/cold-chain food.
+  CRITICAL REQUIREMENTS for a good lead:
+  1.  Location: Must have an operational HQ in Madrid.
+  2.  Logistics: Ships physical goods (parcels < 25kg), not just a service company.
+  3.  Volume: Strong signals of shipping > 50 parcels/day internationally.
+  4.  Exclusions: No dangerous goods, no fresh/cold-chain food.
 
-  **Analysis Structure to Complete:**
+  Analysis Structure to Complete:
 
   score (0-100): Your overall qualification score. High score = strong fit.
   
@@ -89,6 +90,8 @@ const enrichLeadPrompt = ai.definePrompt({
   callPrep (Sales Call Preparation):
   contacto_sugerido: The ideal job title to contact (e.g., 'Head of Logistics', 'E-commerce Manager').
   guion: A one-sentence, smart opening line for a sales call.
+  
+  fuentes: An array of sources you used for your analysis, including the data point, the source name, and the URL. For example: [{ "dato": "Stack Ecommerce", "nombre": "BuiltWith", "url": "https://builtwith.com/..."}].
 
   Return the analysis in a structured JSON format.
   `,

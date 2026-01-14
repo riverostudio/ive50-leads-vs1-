@@ -2,7 +2,7 @@
 'use server';
 
 /**
- * @fileOverview A lead data summarization AI agent.
+ * @fileOverview A lead data summarization AI agent for creating detailed reports.
  *
  * - summarizeLeadData - A function that handles the lead data summarization process.
  * - SummarizeLeadDataInput - The input type for the summarizeLeadData function.
@@ -11,20 +11,14 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { LeadSchema } from '@/lib/types';
 
-const SummarizeLeadDataInputSchema = z.object({
-  empresa: z.string().describe('The name of the company.'),
-  web: z.string().describe('The website of the company.'),
-  zona: z.string().describe('The location of the company.'),
-  sector: z.string().describe('The sector of the company.'),
-  score: z.number().describe('The score of the company.'),
-  señales: z.array(z.string()).describe('The signals detected for the company.'),
-  analisisIA: z.string().describe('The AI analysis of the company.'),
-});
+// The input for the summarizer is the entire Lead object
+export const SummarizeLeadDataInputSchema = LeadSchema;
 export type SummarizeLeadDataInput = z.infer<typeof SummarizeLeadDataInputSchema>;
 
 const SummarizeLeadDataOutputSchema = z.object({
-  summary: z.string().describe('A summary of the lead data.'),
+  report: z.string().describe('A detailed report formatted in Markdown.'),
 });
 export type SummarizeLeadDataOutput = z.infer<typeof SummarizeLeadDataOutputSchema>;
 
@@ -36,17 +30,48 @@ const prompt = ai.definePrompt({
   name: 'summarizeLeadDataPrompt',
   input: {schema: SummarizeLeadDataInputSchema},
   output: {schema: SummarizeLeadDataOutputSchema},
-  prompt: `You are an AI assistant helping to summarize lead data.  Create a concise summary of the following lead:
+  prompt: `You are a Senior B2B Sales Analyst. Your task is to create a detailed, well-structured report about a potential lead for a sales executive named Álvaro.
 
-Company: {{{empresa}}}
-Website: {{{web}}}
-Location: {{{zona}}}
-Sector: {{{sector}}}
-Score: {{{score}}}
-Signals: {{#each señales}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
-AI Analysis: {{{analisisIA}}}
+  The report MUST be in Markdown format and have the following four sections:
 
-Summary:`,
+  ### 1. Hallazgos Clave
+  Summarize the most important information that WAS found. Focus on actionable intelligence.
+  - What does the company do?
+  - Why does it fit our profile? (International shipping, parcel-friendly products, etc.)
+  - What is their estimated shipping volume?
+  - Any strong positive signals found (e.g., specific e-commerce tech, logistics job openings).
+
+  ### 2. Lagunas de Información
+  Be transparent about what you COULD NOT find. This is crucial for building trust.
+  - What key data points are missing? (e.g., "No se encontraron datos financieros detallados" or "El volumen exacto de envíos es una estimación, no un dato confirmado").
+  - Are there any ambiguities or areas that require manual verification?
+
+  ### 3. Fuentes Consultadas
+  List the sources used to gather the information. This provides transparency and allows for manual verification.
+  - For each source in the 'fuentes' array, list its name and URL.
+
+  ### 4. Resumen para Decisión (Para Álvaro)
+  Provide a final, concise recommendation.
+  - Start with a clear "Veredicto:" (e.g., "Lead Prometedor", "Investigar Más", "Baja Prioridad").
+  - Give a 2-3 sentence justification for your verdict.
+  - Suggest a clear "Próximo Paso" (e.g., "Contactar con el Director de Logística para validar volumen" or "Descartar por no cumplir con el criterio de paquetería").
+
+  LEAD DATA TO ANALYZE:
+  - Empresa: {{{empresa}}}
+  - Web: {{{web}}}
+  - Score: {{{score}}}
+  - Resumen IA: {{{resumen.por_que_encaja}}}
+  - Checklist ICP:
+    - Madrid Operativo: {{{icpFit.madrid_operativo}}}
+    - Internacional: {{{icpFit.internacional}}}
+    - Parcel Fit: {{{icpFit.parcel_fit}}}
+    - Volumen Estimado >50/día: {{{icpFit.volumen_estimado}}}
+  - Evidencias: {{{JSON.stringify evidencias}}}
+  - Logística: {{{JSON.stringify logistica}}}
+  - Fuentes: {{{JSON.stringify fuentes}}}
+
+  Generate the report in Spanish.
+  `,
 });
 
 const summarizeLeadDataFlow = ai.defineFlow(

@@ -52,7 +52,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { enrichLead } from './actions';
+import { enrichLead, runLeadSummary } from './actions';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LEADS } from '@/lib/data';
@@ -172,12 +172,12 @@ export const IcpChecklistItem = ({
     <div
       className={cn(
         'flex items-center justify-between p-2 rounded-lg text-sm',
-        statusClasses[value.toString()]
+        statusClasses[String(value)]
       )}
     >
       <span className="font-medium">{label}</span>
       <span className="font-bold text-xs px-2 py-1 rounded-full bg-background/50">
-        {statusText[value.toString()]}
+        {statusText[String(value) as keyof typeof statusText]}
       </span>
     </div>
   );
@@ -252,11 +252,15 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
             });
         } else if (result.data && firestore) {
             const newLead: Lead = {
-                ...result.data,
                 id: uuidv4(),
+                empresa,
+                web,
+                sector: sector || result.data.sector || 'Desconocido',
+                zona: zona || result.data.zona || 'Otro',
+                etapa: 'Nuevo',
+                score: 0,
+                ...result.data,
                 enriquecidoEn: new Date().toISOString(),
-                etapa: result.data.etapa || 'Nuevo',
-                score: result.data.score || 0,
             };
 
             const leadsCollection = collection(firestore, 'leads');
@@ -452,6 +456,9 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const [enrichmentError, setEnrichmentError] = useState<string | null>(null);
     const firestore = useFirestore();
     const isMobile = useIsMobile();
+    const [isReportOpen, setIsReportOpen] = useState(false);
+    const [reportContent, setReportContent] = useState('');
+    const [isReportLoading, setIsReportLoading] = useState(false);
 
 
     useEffect(() => {
@@ -547,6 +554,19 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             setIsEnriching(false);
         });
     };
+    
+    const handleViewReport = async () => {
+        if (!lead) return;
+        setIsReportOpen(true);
+        setIsReportLoading(true);
+        const result = await runLeadSummary(lead);
+        if (result.data) {
+            setReportContent(result.data);
+        } else {
+            setReportContent(`Error al generar el informe: ${result.error}`);
+        }
+        setIsReportLoading(false);
+    };
 
     const fin = lead.metricasFinancieras;
     const risk = lead.metricasRiesgo;
@@ -617,29 +637,37 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
           <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
             {lead.zona}
           </span>
-          <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm" className="ml-auto">
-                {isEnriching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                {lead.enriquecidoEn ? 'Volver a enriquecer' : 'Enriquecer con IA'}
-          </Button>
+          <div className="ml-auto flex gap-2">
+            {lead.enriquecidoEn && (
+              <Button variant="outline" onClick={handleViewReport} size="sm">
+                  <FileText className="mr-2 h-4 w-4" />
+                  Ver Informe IA
+              </Button>
+            )}
+            <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm">
+                  {isEnriching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                  {lead.enriquecidoEn ? 'Volver a enriquecer' : 'Enriquecer con IA'}
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4 md:space-y-6">
         <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
-            <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
+            <p className="text-sm text-muted-foreground">{lead.resumen?.que_hace || 'Análisis pendiente'}</p>
             <ul className="space-y-2 text-sm mt-3">
-                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen.por_que_encaja || 'Análisis pendiente'}</li>
-                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen.riesgos || 'Análisis pendiente'}</li>
+                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen?.por_que_encaja || 'Análisis pendiente'}</li>
+                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen?.riesgos || 'Análisis pendiente'}</li>
             </ul>
         </InfoCard>
 
         <InfoCard icon={Target} title="ICP Fit (Checklist)">
             <div className="space-y-1.5">
-                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
-                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
-                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit.parcel_fit} />
-                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
+                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit?.madrid_operativo ?? 'unknown'} />
+                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional ?? 'unknown'} />
+                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit?.parcel_fit ?? 'unknown'} />
+                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit?.volumen_estimado ?? 'unknown'} />
             </div>
         </InfoCard>
 
@@ -708,9 +736,9 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
              <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
                 <div>
                     <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
-                    <p className="font-semibold text-foreground text-base">{lead.callPrep.contacto_sugerido || 'Análisis pendiente'}</p>
+                    <p className="font-semibold text-foreground text-base">{lead.callPrep?.contacto_sugerido || 'Análisis pendiente'}</p>
                 </div>
-                 {lead.callPrep.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
+                 {lead.callPrep?.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
                     <div>
                         <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
                         <div className="flex flex-wrap gap-2 mt-1">
@@ -722,7 +750,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 )}
                 <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
                     <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
-                    <p className='text-sm text-foreground/90'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
+                    <p className='text-sm text-foreground/90'>{lead.callPrep?.guion || 'Guion pendiente de generar por la IA.'}</p>
                 </div>
             </div>
         </InfoCard>
@@ -763,6 +791,30 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             </div>
         </InfoCard>
       </div>
+
+        <Dialog open={isReportOpen} onOpenChange={setIsReportOpen}>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle className="text-2xl">Informe de Inteligencia: {lead.empresa}</DialogTitle>
+                    <DialogDescription>
+                        Este es el análisis generado por la IA basado en la información pública disponible.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="prose prose-sm dark:prose-invert max-w-none max-h-[60vh] overflow-y-auto custom-scrollbar pr-4">
+                    {isReportLoading ? (
+                        <div className="flex items-center justify-center h-40">
+                            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                        </div>
+                    ) : (
+                        <div dangerouslySetInnerHTML={{ __html: reportContent.replace(/### /g, '<h3>').replace(/\n/g, '<br />') }} />
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button onClick={() => setIsReportOpen(false)}>Cerrar</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
 
        <AlertDialog open={isEnrichmentDone} onOpenChange={setIsEnrichmentDone}>
             <AlertDialogContent>
