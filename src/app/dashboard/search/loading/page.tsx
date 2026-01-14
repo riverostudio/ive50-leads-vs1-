@@ -16,6 +16,9 @@ export default function SearchLoadingPage() {
         // If the user lands on this page but no search is active, redirect them.
         if (!isSearching && !searchResult) {
             router.replace('/dashboard/search');
+        } else if (!isSearching && searchResult) {
+            // When search is done, redirect to the new results page
+            router.replace('/dashboard/search/results');
         }
     }, [isSearching, searchResult, router]);
 
@@ -44,13 +47,14 @@ export default function SearchLoadingPage() {
                     <CheckCircle className="w-16 h-16 text-emerald-500" />
                     <h2 className="text-2xl font-bold">¡Búsqueda Completada!</h2>
                     <p className="text-muted-foreground max-w-md">
-                        La IA ha terminado de buscar prospectos para &quot;{searchQuery}&quot;. Puedes ver los resultados ahora.
+                        La IA ha terminado de buscar prospectos para &quot;{searchQuery}&quot;. Los resultados están listos.
                     </p>
-                    <Button onClick={() => router.push('/dashboard/registros')}>
-                        Ver {searchResult?.leads.length || 0} Leads en Registros
+                    <Button onClick={() => router.push('/dashboard/search/results')}>
+                        Ver los 2 Finalistas
                     </Button>
                 </div>
             )}
         </div>
     );
 }
+
