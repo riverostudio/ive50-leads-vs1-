@@ -54,6 +54,7 @@ import {
   Navigation,
   Truck,
   Car,
+  Map as MapIcon,
   Clock,
   Ban
 } from 'lucide-react';
@@ -254,13 +255,13 @@ const TOP_LEADS: Lead[] = [
 
 // --- SISTEMA DE AYUDA CONTEXTUAL ---
 
-const ContextHelp = ({ title, description, advice }: { title: string, description: string, advice: string }) => {
+const ContextHelp = ({ title, description, advice }: { title, description, advice }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef(null);
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+    function handleClickOutside(event) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     }
@@ -1208,78 +1209,18 @@ const LeadComparisonCard = ({ lead, isWinner }: { lead: Lead, isWinner?: boolean
 // --- PAGINA PRINCIPAL DASHBOARD ---
 
 export default function SearchResultsPage() {
-  const router = useRouter();
   const searchQuery = "Marcas de cosmética vegana que vendan en Reino Unido";
 
   return (
     <>
-      <style>{`
-          .animate-in {
-            animation: animate-in 0.5s ease-out;
-          }
-          @keyframes animate-in {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          .zoom-in-95 { animation: zoom-in-95 0.3s ease-out; }
-          @keyframes zoom-in-95 {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-          }
-          .slide-in-from-left-8 { animation: slide-in-from-left-8 0.5s ease-out; }
-          @keyframes slide-in-from-left-8 {
-            from { opacity: 0; transform: translateX(-32px); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-          .slide-in-from-right-8 { animation: slide-in-from-right-8 0.5s ease-out; }
-          @keyframes slide-in-from-right-8 {
-            from { opacity: 0; transform: translateX(32px); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-           .slide-in-from-left-2 { animation: slide-in-from-left-2 0.3s ease-out; }
-          @keyframes slide-in-from-left-2 {
-            from { opacity: 0; transform: translateX(-8px); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-           .slide-in-from-right-2 { animation: slide-in-from-right-2 0.3s ease-out; }
-          @keyframes slide-in-from-right-2 {
-            from { opacity: 0; transform: translateX(8px); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-           .slide-in-from-bottom-4 { animation: slide-in-from-bottom-4 0.4s ease-out; }
-          @keyframes slide-in-from-bottom-4 {
-            from { opacity: 0; transform: translateY(16px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-           .fade-in { animation: fade-in 0.5s ease-out; }
-          @keyframes fade-in {
-            from { opacity: 0; }
-            to { opacity: 1; }
-          }
-          .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-          @keyframes pulse {
-            50% { opacity: .5; }
-          }
-          .animate-bounce { animation: bounce 1s infinite; }
-          @keyframes bounce {
-            0%, 100% {
-              transform: translateY(-25%);
-              animation-timing-function: cubic-bezier(0.8,0,1,1);
-            }
-            50% {
-              transform: none;
-              animation-timing-function: cubic-bezier(0,0,0.2,1);
-            }
-          }
-          ${customStyles}
-      `}</style>
+      <style>{customStyles}</style>
       <div className="min-h-screen bg-background text-foreground pb-12 selection:bg-primary/10">
         
         {/* Navbar Simplificado y Profesional */}
         <header className="bg-card border-b border-border sticky top-0 z-40 shadow-sm">
           <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button onClick={() => router.push('/dashboard/search')} className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors text-xs font-medium bg-secondary/50 hover:bg-primary/10 px-3 py-1.5 rounded-full border border-border hover:border-primary/20">
+              <button className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors text-xs font-medium bg-secondary/50 hover:bg-primary/10 px-3 py-1.5 rounded-full border border-border hover:border-primary/20">
                 <ArrowLeft className="w-3.5 h-3.5" /> Volver al Buscador
               </button>
               
@@ -1303,15 +1244,17 @@ export default function SearchResultsPage() {
                  <span className="flex items-center gap-1"><History className="w-3 h-3 text-muted-foreground/70"/> 1.2s</span>
               </div>
               
-              <button onClick={() => router.push('/dashboard/search')} className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors cursor-pointer">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors cursor-pointer">
                 <Sparkles className="w-3.5 h-3.5" />
                 Nuevo Análisis
-              </button>
+              </div>
             </div>
           </div>
         </header>
 
+        {/* Contenido Principal */}
         <main className="max-w-5xl mx-auto px-4 py-8">
+          
           <div
             className="absolute inset-x-0 top-0 z-0 h-[500px]"
             style={{
@@ -1370,4 +1313,3 @@ export default function SearchResultsPage() {
   );
 }
 ```
-
