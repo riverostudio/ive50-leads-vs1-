@@ -98,6 +98,69 @@
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     @apply bg-muted-foreground/50;
   }
+
+  /* New Loading Lines Animation */
+  .loading-lines-container {
+    @apply relative flex items-center justify-center h-[120px] w-auto m-8 font-sans text-[1.6em] font-semibold select-none scale-[1.5];
+  }
+  .loading-lines-letter {
+    @apply relative inline-block opacity-0 z-[2] text-foreground;
+    animation: letterAnim 4s linear infinite;
+  }
+  .loading-lines-background {
+    @apply absolute top-0 left-0 w-full h-full z-[1] bg-transparent;
+    mask: repeating-linear-gradient(90deg,transparent_0,transparent_6px,black_7px,black_8px);
+  }
+  .loading-lines-gradient-mask {
+    @apply absolute top-0 left-0 w-full h-full;
+    background-image:
+      radial-gradient(circle at 50% 50%, hsl(var(--primary)) 0%, transparent 50%),
+      radial-gradient(circle at 45% 45%, hsl(var(--accent)) 0%, transparent 45%),
+      radial-gradient(circle at 55% 55%, hsl(var(--destructive)) 0%, transparent 45%),
+      radial-gradient(circle at 45% 55%, hsl(var(--secondary-foreground)) 0%, transparent 45%),
+      radial-gradient(circle at 55% 45%, hsl(var(--primary)) 0%, transparent 45%);
+    mask: radial-gradient(circle at 50% 50%,transparent 0%,transparent 10%,black 25%);
+    animation: transformAnim 2s infinite alternate cubic-bezier(0.6,0.8,0.5,1), opacityAnim 4s infinite;
+  }
+
+  @keyframes transformAnim {
+    0% {
+      transform: translate(-55%);
+    }
+    100% {
+      transform: translate(55%);
+    }
+  }
+
+  @keyframes opacityAnim {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    65% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes letterAnim {
+    0% {
+      opacity: 0;
+    }
+    5% {
+      opacity: 1;
+      text-shadow: 0 0 4px hsl(var(--background));
+      transform: scale(1.1) translateY(-2px);
+    }
+    20% {
+      opacity: 0.2;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 }
 
 .loader-wrapper {
@@ -136,36 +199,20 @@
 @keyframes loader-rotate {
   0% {
     transform: rotate(90deg);
-    box-shadow: 0 10px 20px 0 hsl(var(--foreground) / 0.5) inset,
+    box-shadow: 0 10px 20px 0 hsl(var(--background)) inset,
       0 20px 30px 0 hsl(var(--primary)) inset,
       0 60px 60px 0 hsl(var(--accent)) inset;
   }
   50% {
     transform: rotate(270deg);
-    box-shadow: 0 10px 20px 0 hsl(var(--foreground) / 0.5) inset,
+    box-shadow: 0 10px 20px 0 hsl(var(--background)) inset,
       0 20px 10px 0 hsl(var(--destructive)) inset,
       0 40px 60px 0 hsl(var(--secondary)) inset;
   }
   100% {
     transform: rotate(450deg);
-    box-shadow: 0 10px 20px 0 hsl(var(--foreground) / 0.5) inset,
+    box-shadow: 0 10px 20px 0 hsl(var(--background)) inset,
       0 20px 30px 0 hsl(var(--primary)) inset,
       0 60px 60px 0 hsl(var(--accent)) inset;
-  }
-}
-
-@keyframes loader-letter-anim {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: translateY(0);
-  }
-  20% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-  40% {
-    opacity: 0.7;
-    transform: translateY(0);
   }
 }

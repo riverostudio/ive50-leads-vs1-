@@ -1,8 +1,8 @@
 
 "use client";
 
-import { AiLoader } from "@/components/ui/ai-loader";
 import { Button } from "@/components/ui/button";
+import LoadingLines from "@/components/ui/loading-lines";
 import { useSearch } from "@/hooks/use-search-store";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -31,7 +31,7 @@ export default function SearchLoadingPage() {
             
             {isSearching ? (
                 <>
-                    <AiLoader />
+                    <LoadingLines />
                     <p className="text-lg font-semibold mt-8 animate-pulse">
                         Buscando leads para: <span className="text-primary">&quot;{searchQuery}&quot;</span>
                     </p>
