@@ -60,6 +60,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+import { cn } from '@/lib/utils';
 
 
 // --- TIPOS DE DATOS ---
@@ -1313,3 +1314,4 @@ export default function SearchResultsPage() {
     </>
   );
 }
+```
