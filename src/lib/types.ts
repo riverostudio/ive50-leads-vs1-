@@ -24,6 +24,7 @@ export const LeadSchema = z.object({
   score: z.number(),
   etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"]),
   enriquecidoEn: z.string().optional(),
+  reporteIA: z.string().optional(),
   decision: z.object({
     razon: z.string(),
     confianza: z.enum(['Alta', 'Media', 'Baja']),
