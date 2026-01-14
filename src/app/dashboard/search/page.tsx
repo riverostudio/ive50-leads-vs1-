@@ -219,8 +219,8 @@ export default function SearchPage() {
                         transition={{ duration: 0.8, ease: 'easeOut' }}
                         className="w-full max-w-4xl mx-auto text-center space-y-6"
                     >
-                        <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
-                            Explorador Inteligente
+                         <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
+                           Explorador Inteligente
                         </h1>
                         <SearchBar 
                             value={query}
@@ -270,4 +270,6 @@ export default function SearchPage() {
         </div>
     );
 }
+    
+
     
