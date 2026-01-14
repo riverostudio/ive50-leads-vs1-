@@ -20,6 +20,7 @@ import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const GaugeChart = ({ score }: { score: number }) => {
     const scoreColor = score >= 90 ? '#10B981' : score >= 75 ? '#F59E0B' : '#EF4444';
