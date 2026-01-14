@@ -1314,4 +1314,3 @@ export default function SearchResultsPage() {
     </>
   );
 }
-```

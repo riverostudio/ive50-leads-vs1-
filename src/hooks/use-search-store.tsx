@@ -11,6 +11,7 @@ interface SearchState {
     searchResult: AiSearchForLeadsOutput | null;
     searchError: string | null;
     startSearch: (query: string) => void;
+    stopSearch: () => void;
     setSearchResult: (result: AiSearchForLeadsOutput | null) => void;
 }
 
@@ -32,6 +33,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
 
     const result = await runAiSearch(query);
     
+    // If the search was cancelled while fetching, don't update the state
+    if (!isSearching) {
+      return;
+    }
+
     if (result.data) {
         setSearchResult(result.data);
     } else {
@@ -40,6 +46,13 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     
     setIsSearching(false);
   }, [isSearching]);
+
+  const stopSearch = useCallback(() => {
+    setIsSearching(false);
+    setSearchQuery(null);
+    setSearchResult(null);
+    setSearchError(null);
+  }, []);
   
   const value = useMemo(() => ({
     isSearching,
@@ -47,8 +60,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     searchResult,
     searchError,
     startSearch,
+    stopSearch,
     setSearchResult
-  }), [isSearching, searchQuery, searchResult, searchError, startSearch]);
+  }), [isSearching, searchQuery, searchResult, searchError, startSearch, stopSearch]);
 
   return (
     <SearchContext.Provider value={value}>
