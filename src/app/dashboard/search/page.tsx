@@ -167,7 +167,7 @@ export default function SearchPage() {
     const hasOutput = isSearching || !!searchResult || !!searchError;
 
     return (
-        <div className="relative w-full min-h-screen flex flex-col">
+        <div className="relative flex-grow flex flex-col">
             <BackgroundPaths />
              <div className={cn(
                 "relative z-10 w-full px-4",
@@ -266,4 +266,3 @@ export default function SearchPage() {
         </div>
     );
 }
-    
