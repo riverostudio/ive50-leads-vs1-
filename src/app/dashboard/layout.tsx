@@ -49,7 +49,7 @@ export default function DashboardLayout({
                 <AppSidebar />
               </Sidebar>
               <div className={cn(
-                "flex flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
+                "flex flex-1 flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
                 "group-data-[state=expanded]/sidebar-wrapper:md:ml-64",
                 "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
               )}>
