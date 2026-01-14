@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState } from "react";
@@ -8,7 +9,7 @@ import { SearchBar } from "@/components/ui/search-bar";
 import { SearchBackground } from "@/components/ui/search-background";
 
 export default function SearchPage() {
-    const { isSearching, startSearch, searchResult } = useSearch();
+    const { isSearching, startSearch } = useSearch();
     const [query, setQuery] = useState("");
     const router = useRouter();
     
@@ -19,14 +20,10 @@ export default function SearchPage() {
         router.push('/dashboard/search/loading');
     };
 
-    // This page only shows the search bar. The results are handled by redirecting to the search/loading page
-    // and then being available in the search hook. We can assume this page is for initiating searches.
-    const hasOutput = false; 
-
     return (
-        <div className="relative isolate flex flex-col flex-1 h-full">
+        <div className="relative isolate flex flex-col flex-1">
             <SearchBackground />
-            <div className="relative z-10 flex-1 flex flex-col items-center justify-center">
+            <div className="flex-1 flex flex-col items-center justify-center">
                  <div className="w-full max-w-4xl mx-auto text-center space-y-6 px-4">
                     <motion.h1 
                         initial={{ opacity: 0, y: 20 }}
