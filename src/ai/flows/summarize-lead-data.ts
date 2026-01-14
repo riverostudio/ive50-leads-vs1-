@@ -13,8 +13,9 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { LeadSchema } from '@/lib/types';
 
-// The input for the summarizer is the entire Lead object
-export const SummarizeLeadDataInputSchema = LeadSchema;
+// The input for the summarizer is the entire Lead object.
+// This is NOT exported because 'use server' files can only export async functions.
+const SummarizeLeadDataInputSchema = LeadSchema;
 export type SummarizeLeadDataInput = z.infer<typeof SummarizeLeadDataInputSchema>;
 
 const SummarizeLeadDataOutputSchema = z.object({
