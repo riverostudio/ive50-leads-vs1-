@@ -14,7 +14,6 @@ import {z} from 'genkit';
 import { LeadSchema } from '@/lib/types';
 
 // The input for the summarizer is the entire Lead object.
-// This is NOT exported because 'use server' files can only export async functions.
 const SummarizeLeadDataInputSchema = LeadSchema;
 export type SummarizeLeadDataInput = z.infer<typeof SummarizeLeadDataInputSchema>;
 
@@ -67,9 +66,9 @@ const prompt = ai.definePrompt({
     - Internacional: {{{icpFit.internacional}}}
     - Parcel Fit: {{{icpFit.parcel_fit}}}
     - Volumen Estimado >50/día: {{{icpFit.volumen_estimado}}}
-  - Evidencias: {{{JSON.stringify evidencias}}}
-  - Logística: {{{JSON.stringify logistica}}}
-  - Fuentes: {{{JSON.stringify fuentes}}}
+  - Evidencias: {{json evidencias}}
+  - Logística: {{json logistica}}
+  - Fuentes: {{json fuentes}}
 
   Generate the report in Spanish.
   `,
