@@ -54,7 +54,7 @@ export default function DashboardLayout({
                 "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
               )}>
                 <Header />
-                <main className="flex-1 w-full relative z-10 h-full">
+                <main className="flex-1 flex flex-col relative z-10 w-full">
                   {children}
                 </main>
               </div>
