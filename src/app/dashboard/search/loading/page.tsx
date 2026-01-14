@@ -22,7 +22,7 @@ export default function SearchLoadingPage() {
 
     return (
         <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
-            <div className="mb-8">
+            <div className="absolute top-6 left-6">
                 <Button variant="ghost" onClick={() => router.push('/dashboard')}>
                     <ArrowLeft className="w-4 h-4 mr-2" />
                     Volver al Dashboard
@@ -46,13 +46,11 @@ export default function SearchLoadingPage() {
                     <p className="text-muted-foreground max-w-md">
                         La IA ha terminado de buscar prospectos para &quot;{searchQuery}&quot;. Puedes ver los resultados ahora.
                     </p>
-                    <Button onClick={() => router.push('/dashboard/search')}>
-                        Ver {searchResult?.leads.length || 0} Resultados
+                    <Button onClick={() => router.push('/dashboard/registros')}>
+                        Ver {searchResult?.leads.length || 0} Leads en Registros
                     </Button>
                 </div>
             )}
         </div>
     );
 }
-
-    
