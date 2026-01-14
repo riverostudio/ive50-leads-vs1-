@@ -1,24 +1,22 @@
 
 'use server';
 
-import { enrichLeadData, type EnrichLeadOutput } from '@/ai/flows/enrich-lead-data';
 import type { Lead } from '@/lib/types';
 
-export async function enrichLead(lead: Lead): Promise<{ data?: EnrichLeadOutput; error?: string }> {
+// The enrichLeadData flow has been removed, so this function is no longer functional.
+// It's kept for structural integrity but should not be used.
+export async function enrichLead(lead: Lead): Promise<{ data?: any; error?: string }> {
     try {
-        const enrichedData = await enrichLeadData(lead);
-        return { data: enrichedData };
+        // This will fail as enrichLeadData is removed.
+        // const enrichedData = await enrichLeadData(lead);
+        // return { data: enrichedData };
+        throw new Error("The 'enrichLeadData' flow has been removed and is no longer available.");
     } catch (error) {
         console.error('Error enriching lead:', error);
         
         let errorMessage = 'An unknown error occurred during AI analysis.';
         if (error instanceof Error) {
-            // Check if the error message is a Zod validation error
-            if (error.message.includes('invalid_type') || error.message.includes('required')) {
-                 errorMessage = `Zod validation failed: ${error.message}`;
-            } else {
-                 errorMessage = error.message;
-            }
+            errorMessage = error.message;
         }
         
         return { error: errorMessage };

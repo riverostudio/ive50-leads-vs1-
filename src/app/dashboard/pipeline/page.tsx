@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { IcpChecklistItem } from '../registros/page';
 import { LEADS } from '@/lib/data';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
@@ -23,7 +22,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
-import { enrichLead } from '../registros/actions';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -396,6 +394,39 @@ const RiskMetricItem = ({ label, value, fuente, children }: { label: string, val
     </div>
 );
 
+const IcpChecklistItem = ({
+  label,
+  value,
+}: {
+  label: string;
+  value: boolean | 'unknown';
+}) => {
+  const statusClasses = {
+    true: 'bg-emerald-500/10 text-emerald-600',
+    false: 'bg-red-500/10 text-red-600',
+    unknown: 'bg-amber-500/10 text-amber-600',
+  };
+  const statusText = {
+    true: 'Sí',
+    false: 'No',
+    unknown: '?',
+  };
+
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-between p-2 rounded-lg text-sm',
+        statusClasses[value.toString()]
+      )}
+    >
+      <span className="font-medium">{label}</span>
+      <span className="font-bold text-xs px-2 py-1 rounded-full bg-background/50">
+        {statusText[value.toString()]}
+      </span>
+    </div>
+  );
+};
+
 const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onUpdateLead: (updatedLead: Lead) => void, onSelect: (lead: Lead | null) => void}) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
@@ -457,40 +488,12 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
             description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando termine.`,
         });
 
-        enrichLead(lead).then(result => {
-            if (result.data) {
-                const enrichedData = result.data;
-                const updatedLead: Lead = {
-                    ...lead,
-                    ...enrichedData,
-                    enriquecidoEn: new Date().toISOString(),
-                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
-                };
-                
-                if (firestore) {
-                    const leadRef = doc(firestore, 'leads', lead.id);
-                    setDoc(leadRef, updatedLead, { merge: true }).then(() => {
-                        onUpdateLead(updatedLead);
-                        setIsEnrichmentDone(true);
-                         toast({
-                            title: "¡Análisis completado!",
-                            description: `${lead.empresa} ha sido enriquecido con éxito.`,
-                        });
-                    });
-                } else {
-                     onUpdateLead(updatedLead);
-                     setIsEnrichmentDone(true);
-                     toast({
-                        title: "¡Análisis completado!",
-                        description: `${lead.empresa} ha sido enriquecido con éxito.`,
-                    });
-                }
-            } else {
-                setEnrichmentError(result.error || 'Ocurrió un error desconocido.');
-            }
-        }).finally(() => {
+        // The enrichLead server action is no longer available as we deleted the flow
+        // We can simulate an error for now
+        setTimeout(() => {
+            setEnrichmentError('El flujo de enriquecimiento ha sido desactivado.');
             setIsEnriching(false);
-        });
+        }, 1500)
     };
 
 
