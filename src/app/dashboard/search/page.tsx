@@ -168,27 +168,29 @@ export default function SearchPage() {
     const hasOutput = isSearching || !!searchResult || !!searchError;
 
     return (
-        <div className="relative flex-grow flex flex-col">
+        <div className="relative w-full min-h-screen isolate overflow-hidden flex flex-col">
             <BackgroundPaths />
-             <div className={cn(
-                "relative z-10 w-full px-4 flex flex-col",
-                hasOutput
-                  ? "pt-12 pb-8"
-                  : "flex-1 items-center justify-center"
-              )}
-            >
-              <div className="w-full max-w-4xl mx-auto text-center space-y-4">
-                <SearchBar 
-                    value={query}
-                    onChange={setQuery}
-                    onSubmit={handleSearch}
-                    placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                />
-              </div>
+
+            <div
+                className={cn(
+                    "relative z-10 w-full px-4 flex flex-col",
+                    hasOutput
+                    ? "pt-12 pb-8"
+                    : "flex-1 items-center justify-center"
+                )}
+                >
+                <div className="w-full max-w-4xl mx-auto text-center space-y-4">
+                    <SearchBar 
+                        value={query}
+                        onChange={setQuery}
+                        onSubmit={handleSearch}
+                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                    />
+                </div>
             </div>
 
             {hasOutput && (
-                <div className="relative z-10 w-full px-4 pb-12 flex-1">
+                <div className="relative z-10 w-full px-4 pb-12 flex-1 flex flex-col">
                     {isSearching && (
                         <div className="absolute inset-0 z-20 flex items-center justify-center">
                             <AiLoader />
@@ -264,5 +266,3 @@ export default function SearchPage() {
         </div>
     );
 }
-
-    

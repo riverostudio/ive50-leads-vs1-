@@ -1,3 +1,4 @@
+
 "use client";
 
 import { motion } from "framer-motion";
@@ -53,7 +54,7 @@ function FloatingPaths({ position }: { position: number }) {
 
 export function BackgroundPaths() {
     return (
-        <div className="absolute inset-0 -z-10 bg-white dark:bg-neutral-950">
+        <div className="pointer-events-none absolute inset-0 z-0 bg-white dark:bg-neutral-950">
             <FloatingPaths position={1} />
             <FloatingPaths position={-1} />
         </div>
