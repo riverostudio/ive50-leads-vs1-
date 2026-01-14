@@ -168,14 +168,13 @@ export default function SearchPage() {
     const hasOutput = isSearching || !!searchResult || !!searchError;
 
     return (
-        <div className="relative w-full min-h-screen isolate overflow-hidden flex flex-col">
+        <div className="relative flex-1 flex flex-col isolate overflow-hidden">
             <BackgroundPaths />
-
             <div
                 className={cn(
                     "relative z-10 w-full px-4 flex flex-col",
                     hasOutput
-                    ? "pt-12 pb-8"
+                    ? "pt-8"
                     : "flex-1 items-center justify-center"
                 )}
                 >
