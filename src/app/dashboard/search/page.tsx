@@ -20,25 +20,23 @@ export default function SearchPage() {
     };
 
     return (
-        <div className="h-full flex flex-col relative isolate overflow-hidden">
+        <div className="absolute inset-0 flex items-center justify-center isolate">
             <SearchBackground />
-            <div className="flex-grow flex items-center justify-center">
-                <motion.div
+            <div className="relative z-10 w-full max-w-4xl mx-auto text-center space-y-6 px-4">
+                 <motion.h1 
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.8, ease: 'easeOut' }}
-                    className="w-full max-w-4xl mx-auto text-center space-y-6"
+                    className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70"
                 >
-                     <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">
-                       Explorador Inteligente
-                    </h1>
-                    <SearchBar 
-                        value={query}
-                        onChange={setQuery}
-                        onSubmit={handleSearch}
-                        placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
-                    />
-                </motion.div>
+                   Explorador Inteligente
+                </motion.h1>
+                <SearchBar 
+                    value={query}
+                    onChange={setQuery}
+                    onSubmit={handleSearch}
+                    placeholder='Ej: "Marcas de cosmética vegana que vendan en Reino Unido"'
+                />
             </div>
         </div>
     );
