@@ -2,7 +2,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { LeadSchema, type Lead } from '@/lib/types';
+import { LeadSchema, type Lead, LeadAnalysisOutputSchema, type LeadAnalysisOutput } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -43,7 +43,7 @@ const leadAnalysisPrompt = ai.definePrompt({
   },
   output: {
     format: 'json',
-    schema: LeadSchema,
+    schema: LeadAnalysisOutputSchema,
   },
   prompt: `Eres un analista de desarrollo de negocio (Business Development) para una empresa de logística y paquetería llamada Hive50.
 Tu tarea es analizar el contenido de la web de una empresa candidata y determinar si es un buen lead para Hive50, basándote en la petición original del usuario.
@@ -56,13 +56,12 @@ Contenido de su Web:
 """
 
 Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé detallado y preciso.
-- 'id' debe ser un UUID v4 nuevo.
 - 'score' debe ser un número de 0 a 100, donde 100 es un encaje perfecto con la petición del usuario y los criterios de Hive50.
 - 'decision.razon' debe ser una frase corta y directa que justifique el score.
 - 'resumen.por_que_encaja' debe explicar por qué es un buen lead.
 - 'resumen.riesgos' debe señalar posibles problemas.
 - 'icpFit': Rellena el checklist. Si no tienes información, déjalo como 'unknown'.
-- 'etapa' debe ser 'Nuevo'.
+- 'callPrep': Sugiere un contacto y un guion si encuentras información relevante.
 
 Si la web no tiene suficiente información, el score debe ser bajo. Si es un claro "no encaja" (ej. no es una empresa, vende servicios, etc.), el score debe ser inferior a 40.
 Genera una respuesta JSON válida que se ajuste al esquema proporcionado.`,
@@ -88,7 +87,6 @@ const prospectLeadsFlow = ai.defineFlow(
         try {
             const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
 
-            // If website content is minimal or indicates an error, reject it early.
             if (websiteContent.length < 200 || websiteContent.startsWith('Error:')) {
                 rejectedLeads.push({
                     companyName: candidate.name,
@@ -106,16 +104,26 @@ const prospectLeadsFlow = ai.defineFlow(
             });
             
             analyzedCount++;
-            const lead = analysisResult.output();
+            const analysisOutput = analysisResult.output();
 
-            if (lead) {
-              // Ensure required fields are set by the flow, not just the model
+            if (analysisOutput) {
+              // Merge the simplified AI output into the full Lead object
               const finalLead: Lead = {
-                ...lead,
-                id: uuidv4(), // Ensure a unique ID is always generated
-                etapa: 'Nuevo',
-                empresa: candidate.name, // Use the name from the search result
+                id: uuidv4(),
+                empresa: candidate.name,
                 web: candidate.website,
+                etapa: 'Nuevo',
+                score: analysisOutput.score,
+                decision: analysisOutput.decision,
+                resumen: analysisOutput.resumen,
+                icpFit: {
+                  madrid_operativo: { value: analysisOutput.icpFit.madrid_operativo },
+                  internacional: { value: analysisOutput.icpFit.internacional },
+                  parcel_fit: { value: analysisOutput.icpFit.parcel_fit },
+                  volumen_estimado: { value: analysisOutput.icpFit.volumen_estimado },
+                  exclusiones_detectadas: analysisOutput.exclusionesDetectadas,
+                },
+                callPrep: analysisOutput.callPrep,
               };
 
               if (finalLead.score >= 50) {
@@ -125,7 +133,7 @@ const prospectLeadsFlow = ai.defineFlow(
                       companyName: candidate.name,
                       websiteUrl: candidate.website,
                       reason: 'Bajo score de cualificación',
-                      details: lead.decision?.razon || 'El modelo consideró que no era un buen lead.',
+                      details: analysisOutput.decision?.razon || 'El modelo consideró que no era un buen lead.',
                   });
               }
             } else {
