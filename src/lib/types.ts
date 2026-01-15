@@ -1,6 +1,9 @@
 
 import { z } from 'zod';
 
+export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
+export const ZONAS: ZonaMadrid[] = ["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"];
+
 const BoolOrUnknown = z.preprocess((v) => {
   if (v === "true" || v === true) return true;
   if (v === "false" || v === false) return false;

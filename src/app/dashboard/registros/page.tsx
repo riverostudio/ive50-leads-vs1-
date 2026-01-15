@@ -87,7 +87,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ETAPAS, ZONAS } from '@/lib/data';
+import { ETAPAS, ZONAS } from '@/lib/types';
 import { motion } from 'framer-motion';
 import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
