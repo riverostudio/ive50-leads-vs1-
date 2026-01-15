@@ -6,7 +6,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Route, LogOut, User as UserIcon, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
-import { useSearch } from '@/hooks/use-search-store';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
@@ -15,31 +14,11 @@ export function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
-  const { isSearching, searchResult } = useSearch();
-  const [prevIsSearching, setPrevIsSearching] = useState(isSearching);
   const { toast } = useToast();
-
-  useEffect(() => {
-    // Detect when search has finished
-    if (prevIsSearching && !isSearching && searchResult && pathname !== '/dashboard/search') {
-      toast({
-        title: "¡Búsqueda completada! ✨",
-        description: `La IA ha encontrado ${searchResult.leads.length} nuevos prospectos.`,
-        action: (
-          <Button size="sm" onClick={() => router.push('/dashboard/search')}>
-            Ver Resultados
-          </Button>
-        ),
-        duration: 10000,
-      });
-    }
-    setPrevIsSearching(isSearching);
-  }, [isSearching, prevIsSearching, searchResult, pathname, router, toast]);
 
   const getTitle = () => {
     if (pathname === '/dashboard') return "Centro de Mando";
     if (pathname === '/dashboard/registros') return "Registros de Empresas";
-    if (pathname === '/dashboard/search') return "Explorador Inteligente";
     if (pathname === '/dashboard/pipeline') return "Flujo de Ventas";
     if (pathname === '/dashboard/tour') return "Tour de Explicación";
     return "Dashboard";
@@ -64,12 +43,6 @@ export function Header() {
         </div>
       </div>
       <div className="flex items-center gap-4">
-        {isSearching && (
-          <div className="hidden md:flex items-center gap-2 text-sm text-primary font-semibold animate-pulse">
-            <Sparkles className="w-4 h-4" />
-            <span>IA Buscando...</span>
-          </div>
-        )}
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-[2px] transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-primary/30">

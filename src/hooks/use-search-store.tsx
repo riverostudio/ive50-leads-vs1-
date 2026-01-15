@@ -2,8 +2,9 @@
 'use client';
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback } from 'react';
-import type { AiSearchForLeadsOutput } from '@/ai/flows/ai-search-for-leads';
-import { runAiSearch } from '@/app/dashboard/search/actions';
+
+// Define a minimal, empty output type since the original is removed
+type AiSearchForLeadsOutput = { leads: any[] };
 
 interface SearchState {
     isSearching: boolean;
@@ -24,28 +25,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const startSearch = useCallback(async (query: string) => {
-    if (isSearching) return;
-
-    setIsSearching(true);
-    setSearchQuery(query);
-    setSearchResult(null);
-    setSearchError(null);
-
-    const result = await runAiSearch(query);
-    
-    // If the search was cancelled while fetching, don't update the state
-    if (!isSearching) {
-      return;
-    }
-
-    if (result.data) {
-        setSearchResult(result.data);
-    } else {
-        setSearchError(result.error || 'An unknown error occurred.');
-    }
-    
-    setIsSearching(false);
-  }, [isSearching]);
+    // Do nothing, AI is disabled.
+    console.log("AI Search is disabled.");
+  }, []);
 
   const stopSearch = useCallback(() => {
     setIsSearching(false);

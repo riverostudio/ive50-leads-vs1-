@@ -42,25 +42,23 @@ export default function DashboardLayout({
   return (
     <FirebaseClientProvider>
       <AuthGuard>
-        <SearchProvider>
-          <UserLocationProvider>
-            <SidebarProvider defaultOpen={false}>
-              <Sidebar collapsible="icon">
-                <AppSidebar />
-              </Sidebar>
-              <div className={cn(
-                "flex flex-1 flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
-                "group-data-[state=expanded]/sidebar-wrapper:md:ml-64",
-                "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
-              )}>
-                <Header />
-                <main className="flex-1 flex flex-col relative z-10 w-full">
-                  {children}
-                </main>
-              </div>
-            </SidebarProvider>
-          </UserLocationProvider>
-        </SearchProvider>
+        <UserLocationProvider>
+          <SidebarProvider defaultOpen={false}>
+            <Sidebar collapsible="icon">
+              <AppSidebar />
+            </Sidebar>
+            <div className={cn(
+              "flex flex-1 flex-col min-h-svh bg-background text-foreground font-sans transition-all duration-300 ease-in-out",
+              "group-data-[state=expanded]/sidebar-wrapper:md:ml-64",
+              "group-data-[state=collapsed]/sidebar-wrapper:md:ml-12"
+            )}>
+              <Header />
+              <main className="flex-1 flex flex-col relative z-10 w-full">
+                {children}
+              </main>
+            </div>
+          </SidebarProvider>
+        </UserLocationProvider>
       </AuthGuard>
     </FirebaseClientProvider>
   );
