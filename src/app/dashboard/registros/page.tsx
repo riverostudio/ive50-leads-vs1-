@@ -65,7 +65,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LEADS } from '@/lib/data';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -94,7 +93,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, setDoc, collection, updateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -667,7 +666,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 </TooltipTrigger>
                 <TooltipContent className='max-w-xs'>
                   <p className='font-bold mb-1'>Necesita Revisión Manual</p>
-                  <p className='text-xs'>La IA no pudo confirmar un pilar crítico (zona, volumen, internacional...) o detectó una posible exclusión. Revisa los detalles antes de contactar.</p>
+                  <p className='text-xs'>La IA ha detectado una inconsistencia o falta de información en uno de los 5 pilares críticos: zona, internacional, volumen, tipo de producto (parcel) o ha detectado una posible exclusión. Revisa los detalles antes de contactar.</p>
                 </TooltipContent>
               </Tooltip>
           )}
@@ -706,7 +705,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             <InfoCard icon={MousePointerClick} title="Evidencias Digitales">
                 <div className="space-y-1">
                     <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce?.value || 'No detectado'} metric={evid?.stack_ecommerce} sources={sources} tooltip="Mide la plataforma/tecnología (señal de ecom)." />
-                    <DataPoint icon={Languages} label="Idiomas Web" value={evid?.idiomas?.value?.join(', ') || 'N/A'} metric={evid?.idiomas} sources={sources} tooltip="Mide el nivel de internacionalización." />
+                    <DataPoint icon={Languages} label="Idiomas Web" value={(Array.isArray(evid?.idiomas?.value) ? evid.idiomas.value.join(', ') : '') || 'N/A'} metric={evid?.idiomas} sources={sources} tooltip="Mide el nivel de internacionalización." />
                     <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page?.value ? 'Sí' : 'No'} metric={evid?.shipping_page} sources={sources} tooltip="Mide si hay información de shipping." />
                     <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page?.value ? 'Sí' : 'No'} metric={evid?.returns_page} sources={sources} tooltip="Mide si gestionan returns (típico alto volumen)." />
                     <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking?.value ? 'Sí' : 'No'} metric={evid?.tracking} sources={sources} tooltip="Mide si ofrecen seguimiento (madurez logística)." />
@@ -722,7 +721,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     <DataPoint icon={Package} label="Producto Probable" value={logist?.producto_probable?.value || 'N/A'} metric={logist?.producto_probable} sources={sources} tooltip="Mide el tipo de mercancía (inferido)." />
                     <DataPoint icon={AlertTriangle} label="Red Flags Logísticas" value={logist?.red_flags?.value || 'Ninguna'} metric={logist?.red_flags} sources={sources} tooltip="Mide alertas que bajan la calidad del lead." />
                     <DataPoint icon={Anchor} label="Flujo Internacional" value={logist?.flujo_internacional?.value || 'unknown'} metric={logist?.flujo_internacional} sources={sources} tooltip="Mide el tipo de flujo (export/import/both)." />
-                    <DataPoint icon={Car} label="Carriers Detectados" value={logist?.carriers_detectados?.value?.join(', ') || 'N/A'} metric={logist?.carriers_detectados} sources={sources} tooltip="Mide qué transportistas aparecen en web/políticas/checkout." />
+                    <DataPoint icon={Car} label="Carriers Detectados" value={(Array.isArray(logist?.carriers_detectados?.value) ? logist.carriers_detectados.value.join(', ') : '') || 'N/A'} metric={logist?.carriers_detectados} sources={sources} tooltip="Mide qué transportistas aparecen en web/políticas/checkout." />
                 </div>
             </InfoCard>
         </div>
@@ -786,7 +785,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                  <DataPoint icon={Globe} label="Web Activa" value={op?.website_alive?.value ? 'Sí' : 'No'} metric={op?.website_alive} sources={sources} tooltip="La web responde y muestra actividad reciente."/>
                  <DataPoint icon={Sparkles} label="Señales Recientes" value={op?.señales_recientes?.value ? 'Sí' : 'No'} metric={op?.señales_recientes} sources={sources} tooltip="Noticias, posts o actualizaciones recientes."/>
                  <DataPoint icon={Briefcase} label="Contratación Reciente" value={op?.hiring_signals_recientes?.value ? 'Sí' : 'No'} metric={op?.hiring_signals_recientes} sources={sources} tooltip="Ofertas de empleo recientes."/>
-                 <DataPoint icon={AlertTriangle} label="Conflictos de Datos" value={op?.conflict_flags?.value?.join(', ') || 'Ninguno'} metric={op?.conflict_flags} sources={sources} tooltip="Contradicciones entre la base de datos y la web." />
+                 <DataPoint icon={AlertTriangle} label="Conflictos de Datos" value={(Array.isArray(op?.conflict_flags?.value) ? op.conflict_flags.value.join(', ') : '') || 'Ninguno'} metric={op?.conflict_flags} sources={sources} tooltip="Contradicciones entre la base de datos y la web." />
             </InfoCard>
         </div>
 
@@ -991,8 +990,15 @@ function RegistrosPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const firestore = useFirestore();
+  const leadsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'leads');
+  }, [firestore]);
+  const { data: leads, isLoading } = useCollection<Lead>(leadsCollection);
+
+  const [localLeads, setLocalLeads] = useState<Lead[]>([]);
+  
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
@@ -1005,20 +1011,20 @@ function RegistrosPage() {
 
 
   useEffect(() => {
-    // Simulate fetching data
-    setLeads(LEADS);
-    setIsLoading(false);
-  }, []);
+    if (leads) {
+      setLocalLeads(leads);
+    }
+  }, [leads]);
 
   const handleUpdateLead = (updatedLead: Lead) => {
-    setLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
+    setLocalLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
     if (selectedLeadId === updatedLead.id) {
         setSelectedLeadId(updatedLead.id); // Forces re-render of detail view
     }
   };
 
   const handleAddLead = (newLead: Lead) => {
-    setLeads(prevLeads => [newLead, ...prevLeads]);
+    setLocalLeads(prevLeads => [newLead, ...prevLeads]);
     setSelectedLeadId(newLead.id);
   }
 
@@ -1026,17 +1032,17 @@ function RegistrosPage() {
     const leadId = searchParams.get('id');
     if (leadId) {
       setSelectedLeadId(leadId);
-    } else if (leads && leads.length > 0 && !selectedLeadId && !isMobile) {
+    } else if (localLeads && localLeads.length > 0 && !selectedLeadId && !isMobile) {
       // Automatically select the first lead if none is selected on desktop
-      const sortedLeads = [...leads].sort((a, b) => b.score - a.score);
+      const sortedLeads = [...localLeads].sort((a, b) => b.score - a.score);
       setSelectedLeadId(sortedLeads[0].id);
     }
-  }, [searchParams, leads, selectedLeadId, isMobile]);
+  }, [searchParams, localLeads, selectedLeadId, isMobile]);
 
   const filteredLeads = useMemo(() => {
-    if (!leads) return [];
+    if (!localLeads) return [];
     
-    return leads
+    return localLeads
       .filter(lead => {
         // Text search
         if (searchTerm && !(
@@ -1057,12 +1063,12 @@ function RegistrosPage() {
       })
       .sort((a, b) => b.score - a.score);
       
-  }, [searchTerm, leads, filters]);
+  }, [searchTerm, localLeads, filters]);
 
   const selectedLead = useMemo(() => {
-    if (!leads) return null;
-    return leads.find((lead) => lead.id === selectedLeadId) || null;
-  }, [selectedLeadId, leads]);
+    if (!localLeads) return null;
+    return localLeads.find((lead) => lead.id === selectedLeadId) || null;
+  }, [selectedLeadId, localLeads]);
 
   const handleSelectLead = (leadId: string) => {
     setSelectedLeadId(leadId);

@@ -57,11 +57,7 @@ service cloud.firestore {
      * @principle   Grants full data access to all authenticated users, treating the collection as a shared, collaborative space.
      */
     match /leads/{leadId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isAuthenticatedAndDocExists();
-      allow delete: if isAuthenticatedAndDocExists();
+      allow read, write: if isSignedIn();
     }
   }
 }

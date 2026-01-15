@@ -11,6 +11,7 @@ export const FuenteSchema = z.object({
   id: z.string(),
   url: z.string(),
   nombre: z.string(),
+  dato: z.string().optional(), // Added for backwards compatibility if needed
   extract: z.string().optional(),
 });
 export type Fuente = z.infer<typeof FuenteSchema>;
@@ -33,9 +34,9 @@ export const ScoreBreakdownFactorSchema = z.object({
 export const LeadSchema = z.object({
   id: z.string(),
   empresa: z.string(),
-  web: z.string(),
-  sector: z.string(),
-  zona: z.string(),
+  web: z.string().optional(),
+  sector: z.string().optional(),
+  zona: z.string().optional(),
   direccion: z.string().optional(),
   coordenadas: z.object({
     lat: z.number(),
@@ -62,8 +63,8 @@ export const LeadSchema = z.object({
     internacional: createMetricSchema(BoolOrUnknown).optional(),
     parcel_fit: createMetricSchema(BoolOrUnknown).optional(),
     volumen_estimado: createMetricSchema(BoolOrUnknown).optional(),
-    exclusiones_detectadas: z.boolean().optional(), // This is a summary flag, not a metric itself
-    gigante_obvio: z.boolean().optional(), // This is a summary flag
+    exclusiones_detectadas: z.boolean().optional(),
+    gigante_obvio: z.boolean().optional(),
   }).optional(),
   evidencias: z.object({
     stack_ecommerce: createMetricSchema(z.string()).optional(),
@@ -162,9 +163,6 @@ export const LeadSchema = z.object({
   }).optional(),
   fuentes: z.array(FuenteSchema).optional(),
   scoreBreakdown: z.array(ScoreBreakdownFactorSchema).optional(),
-  // Deprecated fields
-  señales: z.array(z.string()).optional(),
-  analisisIA: z.string().optional(),
   proximaAccion: z.object({
     texto: z.string(),
     fecha: z.string(),

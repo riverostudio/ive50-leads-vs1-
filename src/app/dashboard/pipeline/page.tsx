@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { LEADS } from '@/lib/data';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, isPast, isToday } from 'date-fns';
@@ -32,8 +31,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useFirestore } from '@/firebase';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, setDoc, updateDoc, collection } from 'firebase/firestore';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string; icon: React.ElementType }> = {
@@ -258,7 +257,7 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
             </div>
         </div>
         <div className="border-t mt-3 pt-2 flex justify-end items-center gap-1" onClick={e => e.stopPropagation()}>
-            <ContactPopover lead={lead} icon={Phone} type="tel" value={lead.datosOriginales?.telefono} />
+            <ContactPopover lead={lead} icon={Phone} type="tel" value={"911234567"} />
             <ContactPopover lead={lead} icon={Mail} type="mailto" value={"contacto@placeholder.com"} />
             <ContactPopover lead={lead} icon={Globe} type="web" value={lead.web} />
             <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep?.linkedin_empresa} />
@@ -350,10 +349,6 @@ const SourcePopover = ({ fuente }: { fuente: Fuente }) => (
                 </div>
                 <div className="grid gap-2">
                     <div className="grid grid-cols-3 items-center gap-4">
-                        <span className="col-span-1 font-semibold text-xs">Dato</span>
-                        <span className="col-span-2 text-xs">{fuente.dato}</span>
-                    </div>
-                    <div className="grid grid-cols-3 items-center gap-4">
                         <span className="col-span-1 font-semibold text-xs">Fuente</span>
                         <span className="col-span-2 text-xs">{fuente.nombre}</span>
                     </div>
@@ -370,11 +365,10 @@ const SourcePopover = ({ fuente }: { fuente: Fuente }) => (
 );
 
 
-const MetricItem = ({ label, value, fuente, isCurrency = false }: { label: string, value: number | string | undefined | null, fuente?: Fuente, isCurrency?: boolean }) => (
+const MetricItem = ({ label, value, isCurrency = false }: { label: string, value: number | string | undefined | null, isCurrency?: boolean }) => (
     <div className="flex justify-between items-center text-sm py-1.5">
         <p className="text-muted-foreground flex items-center">
             {label}
-            {fuente && <SourcePopover fuente={fuente} />}
         </p>
         <div className="font-semibold text-foreground text-right">
             {typeof value === 'number' ? <AnimatedCounter to={value} isCurrency={isCurrency} /> : (value || <span className="text-muted-foreground/70">Desconocido</span>)}
@@ -382,11 +376,10 @@ const MetricItem = ({ label, value, fuente, isCurrency = false }: { label: strin
     </div>
 );
 
-const RiskMetricItem = ({ label, value, fuente, children }: { label: string, value?: React.ReactNode, fuente?: Fuente, children?: React.ReactNode }) => (
+const RiskMetricItem = ({ label, value, children }: { label: string, value?: React.ReactNode, children?: React.ReactNode }) => (
     <div className="flex justify-between items-center text-sm py-1.5">
         <p className="text-muted-foreground flex items-center">
             {label}
-            {fuente && <SourcePopover fuente={fuente} />}
         </p>
         <div className="font-semibold text-foreground text-right">
             {children || value || <span className="text-muted-foreground/70">Desconocido</span>}
@@ -416,12 +409,12 @@ const IcpChecklistItem = ({
     <div
       className={cn(
         'flex items-center justify-between p-2 rounded-lg text-sm',
-        statusClasses[value.toString()]
+        statusClasses[String(value) as keyof typeof statusClasses]
       )}
     >
       <span className="font-medium">{label}</span>
       <span className="font-bold text-xs px-2 py-1 rounded-full bg-background/50">
-        {statusText[value.toString()]}
+        {statusText[String(value) as keyof typeof statusText]}
       </span>
     </div>
   );
@@ -471,7 +464,6 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
 
     const fin = lead.metricasFinancieras;
     const risk = lead.metricasRiesgo;
-    const findSource = (dato: string) => lead.fuentes?.find(f => f.dato.toLowerCase() === dato.toLowerCase());
     
     return (
         <div className="h-full flex flex-col bg-secondary/30">
@@ -512,37 +504,37 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
 
                         <InfoCard icon={Target} title="ICP Fit (Checklist)">
                             <div className="space-y-1.5">
-                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit?.madrid_operativo ?? 'unknown'} />
-                                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional ?? 'unknown'} />
-                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit?.parcel_fit ?? 'unknown'} />
-                                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit?.volumen_estimado ?? 'unknown'} />
+                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit?.madrid_operativo?.value ?? 'unknown'} />
+                                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional?.value ?? 'unknown'} />
+                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit?.parcel_fit?.value ?? 'unknown'} />
+                                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit?.volumen_estimado?.value ?? 'unknown'} />
                             </div>
                         </InfoCard>
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <InfoCard icon={BarChart} title="Salud Financiera">
-                                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual || lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency />
-                                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} fuente={findSource('Resultado Ejercicio')} isCurrency />
-                                <MetricItem label="Activo Total" value={fin?.activoTotal} fuente={findSource('Activo Total')} isCurrency />
-                                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} fuente={findSource('Patrimonio Neto')} isCurrency />
-                                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} fuente={findSource('Deuda Financiera')} isCurrency />
+                                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual?.value || lead.facturacionAnual} isCurrency />
+                                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio?.value} isCurrency />
+                                <MetricItem label="Activo Total" value={fin?.activoTotal?.value} isCurrency />
+                                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto?.value} isCurrency />
+                                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera?.value} isCurrency />
                                 <div className="flex justify-between items-center text-sm py-1.5">
                                     <p className="text-muted-foreground">Crec. Ventas</p>
-                                    <TrendIndicator value={fin?.crecimientoVentas} />
+                                    <TrendIndicator value={fin?.crecimientoVentas?.value} />
                                 </div>
                             </InfoCard>
                             <InfoCard icon={Shield} title="Indicadores de Riesgo">
                                 <div className="mb-2">
-                                     <RiskGauge score={risk?.ratingPredictivo} />
+                                     <RiskGauge score={risk?.ratingPredictivo?.value} />
                                 </div>
-                                <RiskMetricItem label="Límite Crédito Rec." fuente={findSource('Limite Credito Recomendado')}>
-                                    <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
+                                <RiskMetricItem label="Límite Crédito Rec.">
+                                    <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
                                 </RiskMetricItem>
-                                <RiskMetricItem label="Retraso Pago (Paydex)" fuente={findSource('Paydex')}>
-                                    <span>{risk?.paydex || 'N/A'} días</span>
+                                <RiskMetricItem label="Retraso Pago (Paydex)">
+                                    <span>{risk?.paydex?.value || 'N/A'} días</span>
                                 </RiskMetricItem>
-                                <RiskMetricItem label="Impagos Registrados" fuente={findSource('Impagos Registrados')}>
-                                    {(risk?.impagosRegistrados?.existe === undefined) ? <span className='text-muted-foreground/70'>Desconocido</span> : risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
+                                <RiskMetricItem label="Impagos Registrados">
+                                    {(risk?.impagosRegistrados?.value?.existe === undefined) ? <span className='text-muted-foreground/70'>Desconocido</span> : risk?.impagosRegistrados?.value?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
                                 </RiskMetricItem>
                             </InfoCard>
                         </div>
@@ -619,28 +611,34 @@ export default function PipelinePage() {
   const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const firestore = useFirestore();
+  const leadsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'leads');
+  }, [firestore]);
+  const { data: leads, isLoading, error: leadsError } = useCollection<Lead>(leadsCollection);
+
+  const [localLeads, setLocalLeads] = useState<Lead[]>([]);
 
   const [isCallMode, setIsCallMode] = useState(false);
   const [callQueue, setCallQueue] = useState<Lead[]>([]);
   const [currentCallIndex, setCurrentCallIndex] = useState(0);
 
   useEffect(() => {
-    // Simulate fetching data
-    setLeads(LEADS);
-    setIsLoading(false);
-  }, []);
+    if (leads) {
+      setLocalLeads(leads);
+    }
+  }, [leads]);
 
   const handleUpdateLead = (updatedLead: Lead) => {
-    setLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
+    setLocalLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
     if (selectedLead && selectedLead.id === updatedLead.id) {
         setSelectedLead(updatedLead); // Keep the panel open with updated info
     }
   };
 
   const startCallMode = () => {
+    if (!leads) return;
     const leadsToCall = leads
         .filter(lead => lead.etapa !== 'Descartado' && lead.etapa !== 'Oportunidad' && lead.proximaAccion?.fecha)
         .sort((a, b) => new Date(a.proximaAccion!.fecha).getTime() - new Date(b.proximaAccion!.fecha).getTime());
@@ -706,7 +704,7 @@ export default function PipelinePage() {
                     </div>
                 ) : (
                 pipelineStages.map((etapa) => {
-                  const stageLeads = (leads || []).filter(l => l.etapa === etapa);
+                  const stageLeads = (localLeads || []).filter(l => l.etapa === etapa);
                   const config = stageConfig[etapa] || stageConfig['Descartado'];
                   const colors = stageColors[config.color];
                   

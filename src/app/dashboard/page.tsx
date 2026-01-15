@@ -47,10 +47,11 @@ import type {Lead} from '@/lib/types';
 import {getDistanceMatrix, geocodeAddress} from './actions';
 import {useUserLocation} from '@/hooks/use-user-location';
 import {useToast} from '@/hooks/use-toast';
-import { LEADS } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { isToday, isPast, parseISO } from 'date-fns';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 const AnimatedCounter = ({to}: {to: number}) => {
   const [count, setCount] = useState(0);
@@ -411,16 +412,16 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
                   <ul className="space-y-1.5 text-xs">
                      <li className="flex items-start gap-2">
                        <span className="text-emerald-500 mt-0.5">✔</span>
-                       <span className="flex-1"><span className="font-semibold">Encaja:</span> {selectedLead.resumen.por_que_encaja}</span>
+                       <span className="flex-1"><span className="font-semibold">Encaja:</span> {selectedLead.resumen?.por_que_encaja}</span>
                      </li>
                       <li className="flex items-start gap-2">
                        <span className="text-red-500 mt-0.5">!</span>
-                       <span className="flex-1"><span className="font-semibold">Riesgo:</span> {selectedLead.resumen.riesgos}</span>
+                       <span className="flex-1"><span className="font-semibold">Riesgo:</span> {selectedLead.resumen?.riesgos}</span>
                      </li>
                       <li className="flex items-start gap-2">
                        <Info className="w-3 h-3 text-blue-500 mt-0.5 shrink-0" />
                        <span className="flex-1">
-                          <span className="font-semibold">Cliente:</span> {selectedLead.logistica.tipo_cliente} ({selectedLead.logistica.volumen_estimado_tier} env/día)
+                          <span className="font-semibold">Cliente:</span> {selectedLead.logistica?.tipo_cliente?.value} ({selectedLead.logistica?.volumen_estimado_tier?.value} env/día)
                        </span>
                      </li>
                   </ul>
@@ -566,15 +567,12 @@ const ScoreExplanationCard = () => (
 );
 
 export default function DashboardPage() {
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    // Simulate fetching data
-    setLeads(LEADS);
-    setIsLoading(false);
-  }, []);
-
+  const firestore = useFirestore();
+  const leadsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'leads');
+  }, [firestore]);
+  const { data: leads, isLoading } = useCollection<Lead>(leadsCollection);
 
   const kpis = useMemo(() => {
     if (!leads) return { total: 0, potenciales: 0, pendientes: 0 };
@@ -688,7 +686,7 @@ export default function DashboardPage() {
                             title="Internacional"
                         >
                             <Globe className="w-3 h-3 text-sky-500" />
-                            <span>{lead.icpFit.internacional ? 'Sí' : 'No'}</span>
+                            <span>{lead.icpFit?.internacional?.value ? 'Sí' : 'No'}</span>
                         </div>
                         </div>
                         <div className="flex justify-end mt-2">

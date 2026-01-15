@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Lead": {
@@ -7,52 +6,162 @@
       "type": "object",
       "description": "Represents a potential customer or sales opportunity, enriched with AI analysis.",
       "properties": {
-        "id": { "type": "string", "description": "Unique identifier for the lead.", "format": "uuid" },
+        "id": { "type": "string", "description": "Unique identifier for the lead." },
         "empresa": { "type": "string", "description": "The name of the company." },
         "web": { "type": "string", "description": "The company's website address.", "format": "uri" },
         "sector": { "type": "string", "description": "The industry sector the company belongs to." },
-        "zona": { "type": "string", "description": "The geographical zone in Madrid.", "enum": ["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"] },
+        "zona": { "type": "string", "description": "The geographical zone in Madrid." },
         "direccion": { "type": "string", "description": "Full physical address of the company." },
-        "coordenadas": { "type": "object", "description": "Geographical coordinates.", "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } } },
-        "fechaConstitucion": { "type": "string", "format": "date", "description": "The date the company was founded." },
-        "nombreGrupo": { "type": "string", "description": "Name of the corporate group if it belongs to one." },
+        "coordenadas": { "type": "object", "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } } },
         "cif": { "type": "string", "description": "The company's fiscal identification number." },
-        "subIndustria": { "type": "string", "description": "A more specific sub-industry category." },
         "facturacionAnual": { "type": "number", "description": "The company's annual revenue." },
         "rangoEmpleados": { "type": "string", "description": "The company's employee count range." },
         "score": { "type": "number", "description": "A score representing the lead's potential, from 0 to 100." },
         "etapa": { "type": "string", "description": "The current stage of the lead in the sales pipeline.", "enum": ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"] },
-        "decision": { "type": "object", "properties": { "razon": { "type": "string", "description": "The key reason why this is a good lead." }, "confianza": { "type": "string", "enum": ["Alta", "Media", "Baja"], "description": "AI's confidence in the analysis." } } },
-        "resumen": { "type": "object", "properties": { "que_hace": { "type": "string", "description": "What the company does." }, "por_que_encaja": { "type": "string", "description": "Why the company fits the ideal customer profile." }, "riesgos": { "type": "string", "description": "Potential risks or red flags." } } },
-        "icpFit": { "type": "object", "properties": { "madrid_operativo": { "type": ["boolean", "string"], "description": "Has operational HQ in Madrid." }, "internacional": { "type": ["boolean", "string"], "description": "Ships internationally." }, "parcel_fit": { "type": ["boolean", "string"], "description": "Products are suitable for parcel shipping." }, "volumen_estimado": { "type": ["boolean", "string"], "description": "Estimated volume is over 50 parcels/day." }, "exclusiones_detectadas": { "type": "boolean" }, "gigante_obvio": { "type": "boolean" } } },
-        "evidencias": { "type": "object", "properties": { "stack_ecommerce": { "type": "string" }, "idiomas": { "type": "array", "items": { "type": "string" } }, "shipping_page": { "type": "boolean" }, "returns_page": { "type": "boolean" }, "tracking": { "type": "boolean" }, "señales_almacen": { "type": "boolean" }, "partner_3pl": { "type": "boolean" }, "traficoWebEstimado": { "type": "number" }, "marcasRegistradas": { "type": "array", "items": { "type": "string" } }, "enlacesRedesSociales": { "type": "object", "additionalProperties": { "type": "string" } } } },
-        "logistica": { "type": "object", "properties": { "volumen_estimado_tier": { "type": "string" }, "tipo_cliente": { "type": "string", "enum": ["B2C", "B2B", "Mixto"] }, "destino_probable": { "type": "string" }, "producto_probable": { "type": "string" }, "red_flags": { "type": "string" }, "paisesImport": { "type": "array", "items": { "type": "string" } }, "paisesExport": { "type": "array", "items": { "type": "string" } }, "partidasArancelarias": { "type": "array", "items": { "type": "string" } } } },
-        "callPrep": { "type": "object", "properties": { "linkedin_empresa": { "type": "string", "format": "uri" }, "contacto_sugerido": { "type": "string" }, "linkedinDirectivos": { "type": "array", "items": { "type": "string", "format": "uri" } }, "guion": { "type": "string" } } },
-        "datosOriginales": { "type": "object", "description": "Container for original Excel data that doesn't map directly to main fields.", "properties": { "telefono": { "type": "string" }, "codigoPostal": { "type": "string" }, "exportImport": { "type": "string" }, "competidor": { "type": "string" }, "upsCustomer": { "type": "string" }, "enterpriseCategory": { "type": "string" } } },
-        "historial": { "type": "array", "description": "A log of interactions and notes for the lead.", "items": { "type": "object", "properties": { "fecha": { "type": "string", "format": "date-time" }, "usuario": { "type": "string" }, "nota": { "type": "string" } }, "required": ["fecha", "usuario", "nota"] } },
-        "metricasFinancieras": { "type": "object", "properties": { "ebitda": { "type": "number" }, "resultadoEjercicio": { "type": "number" }, "activoTotal": { "type": "number" }, "patrimonioNeto": { "type": "number" }, "deudaFinanciera": { "type": "number" }, "fondoManiobra": { "type": "number" }, "crecimientoVentas": { "type": "number" }, "crecimientoBeneficios": { "type": "number" } } },
-        "metricasRiesgo": { "type": "object", "properties": { "ratingPredictivo": { "type": "number" }, "limiteCreditoRecomendado": { "type": "number" }, "paydex": { "type": "number" }, "impagosRegistrados": { "type": "object", "properties": { "existe": { "type": "boolean" }, "importeTotal": { "type": "number" } } }, "reclamacionesAdministrativas": { "type": "boolean" } } },
-        "señales": { "type": "array", "description": "DEPRECATED: An array of signals or indicators associated with the lead.", "items": { "type": "string" } },
-        "analisisIA": { "type": "string", "description": "DEPRECATED: AI-generated analysis of the lead." }
+        "enriquecidoEn": { "type": "string", "format": "date-time" },
+        "decision": { "type": "object", "properties": { "razon": { "type": "string" }, "confianza": { "type": "string", "enum": ["Alta", "Media", "Baja"] } } },
+        "resumen": { "type": "object", "properties": { "que_hace": { "type": "string" }, "por_que_encaja": { "type": "string" }, "riesgos": { "type": "string" } } },
+        "icpFit": { "type": "object", "properties": {
+            "madrid_operativo": { "$ref": "#/entities/Metric" },
+            "internacional": { "$ref": "#/entities/Metric" },
+            "parcel_fit": { "$ref": "#/entities/Metric" },
+            "volumen_estimado": { "$ref": "#/entities/Metric" },
+            "exclusiones_detectadas": { "type": "boolean" },
+            "gigante_obvio": { "type": "boolean" }
+        }},
+        "evidencias": { "type": "object", "properties": {
+            "stack_ecommerce": { "$ref": "#/entities/Metric" },
+            "idiomas": { "$ref": "#/entities/Metric" },
+            "shipping_page": { "$ref": "#/entities/Metric" },
+            "returns_page": { "$ref": "#/entities/Metric" },
+            "tracking": { "$ref": "#/entities/Metric" },
+            "señales_almacen": { "$ref": "#/entities/Metric" },
+            "partner_3pl": { "$ref": "#/entities/Metric" },
+            "mencion_envios_diarios": { "$ref": "#/entities/Metric" },
+            "ops_team_size_tier": { "$ref": "#/entities/Metric" },
+            "alta_frecuencia_devoluciones": { "$ref": "#/entities/Metric" }
+        }},
+        "logistica": { "type": "object", "properties": {
+            "volumen_estimado_tier": { "$ref": "#/entities/Metric" },
+            "tipo_cliente": { "$ref": "#/entities/Metric" },
+            "destino_probable": { "$ref": "#/entities/Metric" },
+            "producto_probable": { "$ref": "#/entities/Metric" },
+            "red_flags": { "$ref": "#/entities/Metric" },
+            "flujo_internacional": { "$ref": "#/entities/Metric" },
+            "checkout_multi_moneda": { "$ref": "#/entities/Metric" },
+            "checkout_multi_idioma": { "$ref": "#/entities/Metric" },
+            "carriers_detectados": { "$ref": "#/entities/Metric" },
+            "tipo_servicio": { "$ref": "#/entities/Metric" },
+            "multi_carrier_detectado": { "$ref": "#/entities/Metric" },
+            "aggregator_plataforma_envios": { "$ref": "#/entities/Metric" }
+        }},
+        "exclusiones": { "type": "object", "properties": {
+            "dgr_mercancia_peligrosa": { "$ref": "#/entities/Metric" },
+            "cadena_frio": { "$ref": "#/entities/Metric" },
+            "alimentacion_fresca": { "$ref": "#/entities/Metric" },
+            "carga_industrial_pesada": { "$ref": "#/entities/Metric" },
+            "paletizacion_sistematica": { "$ref": "#/entities/Metric" },
+            "señales_freight": { "$ref": "#/entities/Metric" }
+        }},
+        "pesoVolumetrico": { "type": "object", "properties": {
+            "peso_real_max_tier": { "$ref": "#/entities/Metric" },
+            "parcel_weight_fit": { "$ref": "#/entities/Metric" },
+            "volumetrico_divisor": { "$ref": "#/entities/Metric" }
+        }},
+        "saturacion": { "type": "object", "properties": {
+            "gigante_obvio_saturado": { "$ref": "#/entities/Metric" },
+            "marketplace_puro": { "$ref": "#/entities/Metric" }
+        }},
+        "estadoOperativo": { "type": "object", "properties": {
+            "status": { "$ref": "#/entities/Metric" },
+            "website_alive": { "$ref": "#/entities/Metric" },
+            "señales_recientes": { "$ref": "#/entities/Metric" },
+            "hiring_signals_recientes": { "$ref": "#/entities/Metric" },
+            "conflict_flags": { "$ref": "#/entities/Metric" }
+        }},
+        "contactabilidad": { "type": "object", "properties": {
+            "canales": { "type": "object", "properties": {
+                "telefono_publico": { "$ref": "#/entities/Metric" },
+                "email_publico": { "$ref": "#/entities/Metric" },
+                "formulario_contacto": { "$ref": "#/entities/Metric" },
+                "linkedin": { "$ref": "#/entities/Metric" }
+            }},
+            "call_readiness": { "$ref": "#/entities/Metric" }
+        }},
+        "callPrep": { "type": "object", "properties": { "linkedin_empresa": { "type": "string" }, "contacto_sugerido": { "type": "string" }, "linkedinDirectivos": { "type": "array", "items": { "type": "string" } }, "guion": { "type": "string" } } },
+        "historial": { "type": "array", "items": { "$ref": "#/entities/HistorialItem" } },
+        "metricasFinancieras": { "type": "object", "properties": {
+            "facturacionAnual": { "$ref": "#/entities/Metric" },
+            "ebitda": { "$ref": "#/entities/Metric" },
+            "resultadoEjercicio": { "$ref": "#/entities/Metric" },
+            "activoTotal": { "$ref": "#/entities/Metric" },
+            "patrimonioNeto": { "$ref": "#/entities/Metric" },
+            "deudaFinanciera": { "$ref": "#/entities/Metric" },
+            "fondoManiobra": { "$ref": "#/entities/Metric" },
+            "crecimientoVentas": { "$ref": "#/entities/Metric" },
+            "crecimientoBeneficios": { "$ref": "#/entities/Metric" }
+        }},
+        "metricasRiesgo": { "type": "object", "properties": {
+            "ratingPredictivo": { "$ref": "#/entities/Metric" },
+            "limiteCreditoRecomendado": { "$ref": "#/entities/Metric" },
+            "paydex": { "$ref": "#/entities/Metric" },
+            "impagosRegistrados": { "$ref": "#/entities/Metric" },
+            "reclamacionesAdministrativas": { "$ref": "#/entities/Metric" }
+        }},
+        "fuentes": { "type": "array", "items": { "$ref": "#/entities/Fuente" } },
+        "scoreBreakdown": { "type": "array", "items": { "$ref": "#/entities/ScoreBreakdownFactor" } },
+        "proximaAccion": { "type": "object", "properties": { "texto": { "type": "string" }, "fecha": { "type": "string", "format": "date-time" } } }
       },
-      "required": ["id", "empresa", "web", "score", "etapa"]
+      "required": ["id", "empresa", "score", "etapa"]
+    },
+    "Metric": {
+      "title": "Metric",
+      "type": "object",
+      "properties": {
+        "value": { "type": ["string", "number", "boolean", "array", "object"] },
+        "evidenceIds": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "HistorialItem": {
+      "title": "Historial Item",
+      "type": "object",
+      "properties": {
+        "fecha": { "type": "string", "format": "date-time" },
+        "usuario": { "type": "string" },
+        "nota": { "type": "string" }
+      },
+      "required": ["fecha", "usuario", "nota"]
+    },
+    "Fuente": {
+      "title": "Fuente",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "nombre": { "type": "string" },
+        "extract": { "type": "string" }
+      },
+      "required": ["id", "url", "nombre"]
+    },
+    "ScoreBreakdownFactor": {
+        "title": "Score Breakdown Factor",
+        "type": "object",
+        "properties": {
+            "label": { "type": "string" },
+            "impact": { "type": "number" },
+            "evidenceIds": { "type": "array", "items": { "type": "string" } },
+            "tooltip": { "type": "string" }
+        },
+        "required": ["label", "impact", "tooltip"]
     }
   },
   "auth": { "providers": ["password", "anonymous"] },
   "firestore": {
-    "structure": [
-      {
-        "path": "/leads/{leadId}",
-        "definition": {
-          "entityName": "Lead",
-          "schema": { "$ref": "#/backend/entities/Lead" },
-          "description": "Collection to store lead data. All documents have the same security requirements.",
-          "params": [
-            { "name": "leadId", "description": "The unique identifier for each lead document." }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The Firestore structure is designed to manage lead data and AI-driven lead generation for the Hive50 Leads application. It emphasizes authorization independence through denormalization and structural segregation for clarity and security.\n\n*   **Authorization Independence:** Since the application primarily focuses on lead data accessible to all authenticated users (no specific roles or ownership), there's no strict requirement for denormalizing authorization data into subcollections. Access control is primarily managed at the collection level.\n*   **QAPs (Query Access Patterns):** The design uses structural segregation, placing all lead data in a single collection (`/leads`), which simplifies querying and listing operations. Since no private data is stored alongside public data in this collection, security rules can efficiently control access to the entire collection without complex filtering.\n*   **Invariants:** Timestamps can be added to the Lead schema and secured via rules to ensure data integrity.\n\nThis structure balances simplicity, scalability, and security, optimizing for the given application requirements."
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Stores individual lead documents, enriched with AI analysis and metrics."
+    }
   }
 }
