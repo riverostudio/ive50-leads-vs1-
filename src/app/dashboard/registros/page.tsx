@@ -846,8 +846,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <AlertDialogHeader>
                     <AlertDialogTitle>Error en el Análisis</AlertDialogTitle>
                     <AlertDialogDescription>
-                        <p>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</p>
-                        <p className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</p>
+                        <div>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</div>
+                        <div className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</div>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
