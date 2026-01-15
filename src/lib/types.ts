@@ -2,17 +2,23 @@
 import { z } from 'zod';
 
 const BoolOrUnknown = z.preprocess((v) => {
-  if (v === "true") return true;
-  if (v === "false") return false;
-  if (v === "") return "unknown";
-  return v;
-}, z.union([z.boolean(), z.string()]));
+  if (v === "true" || v === true) return true;
+  if (v === "false" || v === false) return false;
+  return "unknown";
+}, z.union([z.boolean(), z.literal("unknown")]));
 
 
 export const FuenteSchema = z.object({
   dato: z.string(),
   url: z.string(),
   nombre: z.string(),
+});
+
+export const ScoreBreakdownFactorSchema = z.object({
+    label: z.string(),
+    impact: z.number(),
+    evidenceIds: z.array(z.string()).optional(),
+    tooltip: z.string(),
 });
 
 export const LeadSchema = z.object({
@@ -61,16 +67,59 @@ export const LeadSchema = z.object({
     traficoWebEstimado: z.number().optional(),
     marcasRegistradas: z.array(z.string()).optional(),
     enlacesRedesSociales: z.array(z.object({ platform: z.string(), url: z.string() })).optional(),
+    mencion_envios_diarios: BoolOrUnknown.optional(),
+    ops_team_size_tier: z.string().optional(), // <5, 5-10, 10-20, 20+
+    alta_frecuencia_devoluciones: BoolOrUnknown.optional(),
   }).optional(),
   logistica: z.object({
     volumen_estimado_tier: z.string().optional(),
-    tipo_cliente: z.string().optional(),
+    tipo_cliente: z.string().optional(), // B2C, B2B, Mixto
     destino_probable: z.string().optional(),
     producto_probable: z.string().optional(),
     red_flags: z.string().optional(),
     paisesImport: z.array(z.string()).optional(),
     paisesExport: z.array(z.string()).optional(),
     partidasArancelarias: z.array(z.string()).optional(),
+    flujo_internacional: z.enum(["export", "import", "both", "unknown"]).optional(),
+    checkout_multi_moneda: BoolOrUnknown.optional(),
+    checkout_multi_idioma: BoolOrUnknown.optional(),
+    carriers_detectados: z.array(z.string()).optional(),
+    tipo_servicio: z.enum(["express", "economy", "both", "unknown"]).optional(),
+    multi_carrier_detectado: BoolOrUnknown.optional(),
+    aggregator_plataforma_envios: BoolOrUnknown.optional(),
+  }).optional(),
+  exclusiones: z.object({
+      dgr_mercancia_peligrosa: BoolOrUnknown.optional(),
+      cadena_frio: BoolOrUnknown.optional(),
+      alimentacion_fresca: BoolOrUnknown.optional(),
+      carga_industrial_pesada: BoolOrUnknown.optional(),
+      paletizacion_sistematica: BoolOrUnknown.optional(),
+      señales_freight: BoolOrUnknown.optional(),
+  }).optional(),
+  pesoVolumetrico: z.object({
+      peso_real_max_tier: z.string().optional(), // <5, 5-10, 10-25, >25
+      parcel_weight_fit: BoolOrUnknown.optional(),
+      volumetrico_divisor: z.number().optional(),
+  }).optional(),
+  saturacion: z.object({
+      gigante_obvio_saturado: BoolOrUnknown.optional(),
+      marketplace_puro: BoolOrUnknown.optional(),
+  }).optional(),
+  estadoOperativo: z.object({
+      status: z.enum(["active", "probably_active", "unclear", "probably_inactive"]).optional(),
+      website_alive: BoolOrUnknown.optional(),
+      señales_recientes: BoolOrUnknown.optional(),
+      hiring_signals_recientes: BoolOrUnknown.optional(),
+      conflict_flags: z.array(z.string()).optional(),
+  }).optional(),
+  contactabilidad: z.object({
+      canales: z.object({
+          telefono_publico: BoolOrUnknown.optional(),
+          email_publico: BoolOrUnknown.optional(),
+          formulario_contacto: BoolOrUnknown.optional(),
+          linkedin: BoolOrUnknown.optional(),
+      }).optional(),
+      call_readiness: z.number().optional(), // 0-100
   }).optional(),
   callPrep: z.object({
     linkedin_empresa: z.string().optional(),
@@ -93,10 +142,12 @@ export const LeadSchema = z.object({
     fecha: z.string(),
   }).optional(),
   fuentes: z.array(FuenteSchema).optional(),
+  scoreBreakdown: z.array(ScoreBreakdownFactorSchema).optional(),
 });
 
 export type Lead = z.infer<typeof LeadSchema>;
 export type Fuente = z.infer<typeof FuenteSchema>;
+export type ScoreBreakdownFactor = z.infer<typeof ScoreBreakdownFactorSchema>;
 
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
 export type ZonaMadrid = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Madrid Norte" | "Otro";

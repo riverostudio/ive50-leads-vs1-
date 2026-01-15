@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { Lead, Etapa, ZonaMadrid, Fuente } from '@/lib/types';
+import type { Lead, Etapa, ZonaMadrid, Fuente, ScoreBreakdownFactor } from '@/lib/types';
 import {
   Check,
   ChevronRight,
@@ -47,12 +47,19 @@ import {
   MousePointerClick,
   Filter,
   X,
-  ChevronLeft
+  ChevronLeft,
+  Anchor,
+  BoxSelect,
+  ShieldOff,
+  Activity,
+  PhoneForwarded,
+  Scale,
+  Plus,
+  Minus
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { runLeadSummary } from './actions';
 import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LEADS } from '@/lib/data';
@@ -85,7 +92,7 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFirestore } from '@/firebase';
-import { doc, setDoc, collection } from 'firebase/firestore';
+import { doc, setDoc, collection, updateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -121,7 +128,6 @@ const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateL
     const handleSelectStage = (etapa: Etapa) => {
         const updatedLead = { ...lead, etapa };
         onUpdateLead(updatedLead);
-        // Save change to Firestore non-blockingly
         if (firestore) {
             const leadRef = doc(firestore, 'leads', lead.id);
             setDoc(leadRef, { etapa }, { merge: true });
@@ -153,9 +159,11 @@ const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateL
 export const IcpChecklistItem = ({
   label,
   value,
+  tooltip
 }: {
   label: string;
   value: boolean | 'unknown';
+  tooltip?: string;
 }) => {
   const statusClasses = {
     true: 'bg-emerald-500/10 text-emerald-600',
@@ -168,7 +176,7 @@ export const IcpChecklistItem = ({
     unknown: '?',
   };
 
-  return (
+  const itemContent = (
     <div
       className={cn(
         'flex items-center justify-between p-2 rounded-lg text-sm',
@@ -181,6 +189,19 @@ export const IcpChecklistItem = ({
       </span>
     </div>
   );
+
+  if (tooltip) {
+    return (
+      <Tooltip>
+        <TooltipTrigger className="w-full text-left">{itemContent}</TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          <p>{tooltip}</p>
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return itemContent;
 };
 
 
@@ -400,64 +421,108 @@ const SourcePopover = ({ fuente }: { fuente: Fuente }) => (
     </Popover>
 );
 
-const DataPoint = ({ label, value, icon: Icon, fuente }: { label: string; value: string | React.ReactNode; icon: React.ElementType, fuente?: Fuente }) => {
-  if (!value && typeof value !== 'number') return null;
-  return (
-    <div className="flex items-start gap-3 text-sm">
-      <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
-      <div className="flex-1">
-        <span className="text-muted-foreground">{label}:</span>{' '}
-        <span className="font-semibold text-foreground">{value}</span>
-        {fuente && <SourcePopover fuente={fuente} />}
+const DataPoint = ({ label, value, icon: Icon, tooltip, fuente }: { label: string; value: string | React.ReactNode; icon?: React.ElementType; tooltip?: string, fuente?: Fuente }) => {
+  if (!value && typeof value !== 'number' && typeof value !== 'boolean') return null;
+
+  const content = (
+    <div className="flex items-start gap-3 text-sm py-1.5 border-b border-border/50">
+      {Icon && <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />}
+      <div className="flex-1 flex justify-between items-center">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-semibold text-foreground text-right">{value}</span>
       </div>
+      {fuente && <SourcePopover fuente={fuente} />}
     </div>
   );
+  
+  if (tooltip) {
+    return (
+      <Tooltip>
+        <TooltipTrigger className="w-full text-left">{content}</TooltipTrigger>
+        <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return content;
 };
 
 
-const MetricItem = ({ label, value, fuente, isCurrency = false }: { label: string, value: number | string | undefined | null, fuente?: Fuente, isCurrency?: boolean }) => (
-    <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-        <p className="text-muted-foreground flex items-center">
-            {label}
-            {fuente && <SourcePopover fuente={fuente} />}
-        </p>
-        <div className="font-semibold text-foreground text-right">
-            {typeof value === 'number' ? <AnimatedCounter to={value} isCurrency={isCurrency} /> : (value || <span className="text-muted-foreground/70">N/A</span>)}
+const MetricItem = ({ label, value, fuente, isCurrency = false, tooltip }: { label: string, value: number | string | undefined | null, fuente?: Fuente, isCurrency?: boolean, tooltip?: string }) => {
+    const content = (
+        <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+            <p className="text-muted-foreground flex items-center">
+                {label}
+            </p>
+            <div className="font-semibold text-foreground text-right flex items-center gap-1">
+                {typeof value === 'number' ? <AnimatedCounter to={value} isCurrency={isCurrency} /> : (value || <span className="text-muted-foreground/70">N/A</span>)}
+                {fuente && <SourcePopover fuente={fuente} />}
+            </div>
         </div>
-    </div>
-);
+    );
+    
+    if (tooltip) {
+        return (
+            <Tooltip>
+                <TooltipTrigger className="w-full text-left">{content}</TooltipTrigger>
+                <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
+            </Tooltip>
+        );
+    }
+    return content;
+};
 
-const RiskMetricItem = ({ label, value, fuente, children }: { label: string, value?: React.ReactNode, fuente?: Fuente, children?: React.ReactNode }) => (
-    <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-        <p className="text-muted-foreground flex items-center">
-            {label}
-            {fuente && <SourcePopover fuente={fuente} />}
-        </p>
-        <div className="font-semibold text-foreground text-right">
-            {children || value || <span className="text-muted-foreground/70">N/A</span>}
+const RiskMetricItem = ({ label, value, fuente, children, tooltip }: { label: string, value?: React.ReactNode, fuente?: Fuente, children?: React.ReactNode, tooltip?: string }) => {
+    const content = (
+        <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+            <p className="text-muted-foreground flex items-center">
+                {label}
+            </p>
+            <div className="font-semibold text-foreground text-right flex items-center gap-1">
+                {children || value || <span className="text-muted-foreground/70">N/A</span>}
+                {fuente && <SourcePopover fuente={fuente} />}
+            </div>
         </div>
-    </div>
-);
+    );
 
+    if (tooltip) {
+        return (
+            <Tooltip>
+                <TooltipTrigger className="w-full text-left">{content}</TooltipTrigger>
+                <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
+            </Tooltip>
+        );
+    }
+    return content;
+};
+
+const ScoreBreakdownItem = ({ factor }: { factor: ScoreBreakdownFactor }) => {
+  const isPositive = factor.impact > 0;
+  return (
+    <Tooltip>
+      <TooltipTrigger className="w-full">
+        <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+          <p className="text-muted-foreground text-left">{factor.label}</p>
+          <div className={cn("font-semibold flex items-center gap-1", isPositive ? "text-emerald-500" : "text-red-500")}>
+            {isPositive ? <Plus className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+            {Math.abs(factor.impact)}
+          </div>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        <p className="font-semibold mb-1">{factor.label}</p>
+        <p className="text-xs">{factor.tooltip}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+};
 
 const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void }) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
-    const [isEnriching, setIsEnriching] = useState(false);
-    const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
-    const [enrichmentError, setEnrichmentError] = useState<string | null>(null);
     const firestore = useFirestore();
     const isMobile = useIsMobile();
-    const [isReportOpen, setIsReportOpen] = useState(false);
-    const [reportContent, setReportContent] = useState('');
-    const [isReportLoading, setIsReportLoading] = useState(false);
-
-
-    useEffect(() => {
-        setIsEnrichmentDone(false);
-        setEnrichmentError(null);
-    }, [lead?.id]);
-
+    
     if (!lead) {
         return (
         <div className="w-full h-full hidden md:flex items-center justify-center text-muted-foreground bg-secondary/20">
@@ -509,8 +574,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const risk = lead.metricasRiesgo;
     const evid = lead.evidencias;
     const logist = lead.logistica;
+    const exclus = lead.exclusiones;
+    const peso = lead.pesoVolumetrico;
+    const contact = lead.contactabilidad;
+    const op = lead.estadoOperativo;
 
     const findSource = (dato: string) => lead.fuentes?.find(f => f.dato.toLowerCase() === dato.toLowerCase());
+
+    const needsReview = !lead.icpFit?.madrid_operativo || !lead.icpFit.internacional || !lead.icpFit.volumen_estimado || !lead.icpFit.parcel_fit || lead.icpFit.exclusiones_detectadas;
 
   return (
     <div className="h-full flex flex-col bg-secondary/30">
@@ -538,14 +609,22 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             </a>
           </div>
           <div className="text-center ml-4">
-            <p
-              className={cn(
-                'text-3xl md:text-4xl font-bold',
-                `text-${scoreColor}-500`
-              )}
-            >
-              {lead.score}
-            </p>
+             <Tooltip>
+                <TooltipTrigger>
+                    <p
+                    className={cn(
+                        'text-3xl md:text-4xl font-bold cursor-pointer',
+                        `text-${scoreColor}-500`
+                    )}
+                    >
+                    {lead.score}
+                    </p>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p className="font-semibold">Desglose del Score</p>
+                </TooltipContent>
+            </Tooltip>
+
             <p className="text-xs text-muted-foreground font-semibold">
               SCORE
             </p>
@@ -559,11 +638,25 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
           <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
             {lead.zona}
           </span>
+          {needsReview && (
+              <span className="px-2 py-1 bg-amber-500/20 text-amber-600 rounded-md font-semibold text-xs md:text-sm">
+                  NEEDS REVIEW
+              </span>
+          )}
         </div>
       </div>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4 md:space-y-6">
+        
+        {lead.scoreBreakdown && lead.scoreBreakdown.length > 0 && (
+            <InfoCard icon={GitBranch} title="Desglose del Score">
+                 {lead.scoreBreakdown.map(factor => (
+                    <ScoreBreakdownItem key={factor.label} factor={factor} />
+                 ))}
+            </InfoCard>
+        )}
+        
         <InfoCard icon={FileText} title="Resumen Ejecutivo">
             <p className="text-sm text-muted-foreground">{lead.resumen?.que_hace || 'No hay datos de resumen.'}</p>
             <ul className="space-y-2 text-sm mt-3">
@@ -574,73 +667,101 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
 
         <InfoCard icon={Target} title="ICP Fit (Checklist)">
             <div className="space-y-1.5">
-                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit?.madrid_operativo ?? 'unknown'} />
-                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional ?? 'unknown'} />
-                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit?.parcel_fit ?? 'unknown'} />
-                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit?.volumen_estimado ?? 'unknown'} />
+                <IcpChecklistItem label="Operativa en Madrid" value={lead.icpFit?.madrid_operativo ?? 'unknown'} tooltip="Mide si hay sede/almacén/centro expedición en la zona seleccionada."/>
+                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional ?? 'unknown'} tooltip="Mide señales de envíos fuera de España (export/import)." />
+                <IcpChecklistItem label="Formato Parcel" value={lead.icpFit?.parcel_fit ?? 'unknown'} tooltip="Mide la compatibilidad general con paquetería parcel (no freight)." />
+                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit?.volumen_estimado ?? 'unknown'} tooltip="Mide si la operativa parece intensiva (el filtro crítico)." />
             </div>
         </InfoCard>
 
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
             <InfoCard icon={MousePointerClick} title="Evidencias Digitales">
-                <div className="space-y-2">
-                    <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce || 'No detectado'} />
-                    <DataPoint icon={Languages} label="Idiomas Web" value={evid?.idiomas?.join(', ') || 'N/A'} />
-                    <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page ? 'Sí' : 'No'} />
-                    <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page ? 'Sí' : 'No'} />
-                    <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking ? 'Sí' : 'No'} />
-                    <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" value={evid?.señales_almacen ? 'Sí' : 'No'} />
-                    <DataPoint icon={Handshake} label="Partner 3PL Detectado" value={evid?.partner_3pl ? 'Sí' : 'No'} />
+                <div className="space-y-1">
+                    <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce || 'No detectado'} tooltip="Mide la plataforma/tecnología (señal de ecom)." />
+                    <DataPoint icon={Languages} label="Idiomas Web" value={evid?.idiomas?.join(', ') || 'N/A'} tooltip="Mide el nivel de internacionalización." />
+                    <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page ? 'Sí' : 'No'} tooltip="Mide si hay información de shipping." />
+                    <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page ? 'Sí' : 'No'} tooltip="Mide si gestionan returns (típico alto volumen)." />
+                    <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking ? 'Sí' : 'No'} tooltip="Mide si ofrecen seguimiento (madurez logística)." />
+                    <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" value={evid?.señales_almacen ? 'Sí' : 'No'} tooltip="Mide ofertas de logística/warehouse (proxy de actividad)." />
+                    <DataPoint icon={Handshake} label="Partner 3PL Detectado" value={evid?.partner_3pl ? 'Sí' : 'No'} tooltip="Mide si usan fulfillment/operador logístico." />
                 </div>
             </InfoCard>
             <InfoCard icon={GitBranch} title="Análisis Logístico">
-                 <div className="space-y-2">
-                    <DataPoint icon={TrendingUp} label="Volumen Estimado" value={logist?.volumen_estimado_tier || 'unknown'} />
-                    <DataPoint icon={Users} label="Tipo de Cliente" value={logist?.tipo_cliente || 'N/A'} />
-                    <DataPoint icon={MapPin} label="Destino Probable" value={logist?.destino_probable || 'N/A'} />
-                    <DataPoint icon={Package} label="Producto Probable" value={logist?.producto_probable || 'N/A'} />
-                    <DataPoint icon={AlertTriangle} label="Red Flags Logísticas" value={logist?.red_flags || 'Ninguna'} />
+                 <div className="space-y-1">
+                    <DataPoint icon={TrendingUp} label="Tier de Volumen" value={logist?.volumen_estimado_tier || 'unknown'} tooltip="Mide el rango de paquetes/día." />
+                    <DataPoint icon={Users} label="Tipo de Cliente" value={logist?.tipo_cliente || 'N/A'} tooltip="Mide el modelo operativo (B2B/B2C/Mixto)." />
+                    <DataPoint icon={MapPin} label="Destino Probable" value={logist?.destino_probable || 'N/A'} tooltip="Mide los países/zonas objetivo (inferido)." />
+                    <DataPoint icon={Package} label="Producto Probable" value={logist?.producto_probable || 'N/A'} tooltip="Mide el tipo de mercancía (inferido)." />
+                    <DataPoint icon={AlertTriangle} label="Red Flags Logísticas" value={logist?.red_flags || 'Ninguna'} tooltip="Mide alertas que bajan la calidad del lead." />
+                    <DataPoint icon={Anchor} label="Flujo Internacional" value={logist?.flujo_internacional || 'unknown'} tooltip="Mide el tipo de flujo (export/import/both)." />
+                    <DataPoint icon={Car} label="Carriers Detectados" value={logist?.carriers_detectados?.join(', ') || 'N/A'} tooltip="Mide qué transportistas aparecen en web/políticas/checkout." />
                 </div>
             </InfoCard>
         </div>
         
+        <InfoCard icon={ShieldOff} title="Exclusiones y Carga">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                <IcpChecklistItem label="Mercancía Peligrosa (DGR)" value={exclus?.dgr_mercancia_peligrosa ?? 'unknown'} tooltip="Excluir si se detectan señales de mercancía peligrosa." />
+                <IcpChecklistItem label="Cadena de Frío" value={exclus?.cadena_frio ?? 'unknown'} tooltip="Excluir si requiere temperatura controlada." />
+                <IcpChecklistItem label="Alimentación Fresca" value={exclus?.alimentacion_fresca ?? 'unknown'} tooltip="Excluir si es producto fresco." />
+                <IcpChecklistItem label="Carga Industrial Pesada" value={exclus?.carga_industrial_pesada ?? 'unknown'} tooltip="Normalmente no es paquetería." />
+                <IcpChecklistItem label="Paletización Sistemática" value={exclus?.paletizacion_sistematica ?? 'unknown'} tooltip="Excluir si operan con palets como norma." />
+                <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={exclus?.señales_freight ?? 'unknown'} tooltip="Excluir si aparece carga/FTL/LTL." />
+            </div>
+        </InfoCard>
+        
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
             <InfoCard icon={BarChart} title="Salud Financiera">
-                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual ?? lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency />
-                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} fuente={findSource('Resultado Ejercicio')} isCurrency />
-                <MetricItem label="EBITDA" value={fin?.ebitda} fuente={findSource('EBITDA')} isCurrency />
-                <MetricItem label="Activo Total" value={fin?.activoTotal} fuente={findSource('Activo Total')} isCurrency />
-                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} fuente={findSource('Patrimonio Neto')} isCurrency />
-                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} fuente={findSource('Deuda Financiera')} isCurrency />
-                <MetricItem label="Fondo de Maniobra" value={fin?.fondoManiobra} fuente={findSource('Fondo Maniobra')} isCurrency />
-
-                <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-                    <p className="text-muted-foreground flex items-center">Crec. Ventas {findSource('Crecimiento Ventas') && <SourcePopover fuente={findSource('Crecimiento Ventas')!} />}</p>
+                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual ?? lead.facturacionAnual} fuente={findSource('Facturacion Anual')} isCurrency tooltip="Tamaño y capacidad de pago."/>
+                <MetricItem label="Beneficio Neto" value={fin?.resultadoEjercicio} fuente={findSource('Resultado Ejercicio')} isCurrency tooltip="Mide la rentabilidad real."/>
+                <MetricItem label="EBITDA" value={fin?.ebitda} fuente={findSource('EBITDA')} isCurrency tooltip="Beneficio antes de intereses, impuestos, etc."/>
+                <MetricItem label="Activo Total" value={fin?.activoTotal} fuente={findSource('Activo Total')} isCurrency tooltip="Valor total de los bienes de la empresa."/>
+                <MetricItem label="Patrimonio Neto" value={fin?.patrimonioNeto} fuente={findSource('Patrimonio Neto')} isCurrency tooltip="Capital propio de la empresa."/>
+                <MetricItem label="Deuda Financiera" value={fin?.deudaFinanciera} fuente={findSource('Deuda Financiera')} isCurrency tooltip="Nivel de endeudamiento."/>
+                <MetricItem label="Fondo de Maniobra" value={fin?.fondoManiobra} fuente={findSource('Fondo Maniobra')} isCurrency tooltip="Liquidez a corto plazo."/>
+                <RiskMetricItem label="Crec. Ventas" tooltip="Crecimiento de la facturación respecto al año anterior.">
                     <TrendIndicator value={fin?.crecimientoVentas} />
-                </div>
-                 <div className="flex justify-between items-center text-sm py-1.5">
-                    <p className="text-muted-foreground flex items-center">Crec. Beneficios {findSource('Crecimiento Beneficios') && <SourcePopover fuente={findSource('Crecimiento Beneficios')!} />}</p>
+                </RiskMetricItem>
+                 <RiskMetricItem label="Crec. Beneficios" tooltip="Crecimiento del beneficio neto.">
                     <TrendIndicator value={fin?.crecimientoBeneficios} />
-                </div>
+                </RiskMetricItem>
             </InfoCard>
             <InfoCard icon={Shield} title="Indicadores de Riesgo">
                 <div className="mb-2">
                      <RiskGauge score={risk?.ratingPredictivo} />
                 </div>
-                <RiskMetricItem label="Límite Crédito Rec." fuente={findSource('Limite Credito Recomendado')}>
+                <RiskMetricItem label="Límite Crédito Rec." fuente={findSource('Limite Credito Recomendado')} tooltip="Cantidad máxima recomendada para darle crédito a la empresa.">
                     <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado || 0} isCurrency/></span>
                 </RiskMetricItem>
-                <RiskMetricItem label="Retraso Pago (Paydex)" fuente={findSource('Paydex')}>
+                <RiskMetricItem label="Retraso Pago (Paydex)" fuente={findSource('Paydex')} tooltip="Media de días que tarda la empresa en pagar sus facturas.">
                     <span>{risk?.paydex || 'N/A'} días</span>
                 </RiskMetricItem>
-                <RiskMetricItem label="Impagos Registrados" fuente={findSource('Impagos Registrados')}>
+                <RiskMetricItem label="Impagos Registrados" fuente={findSource('Impagos Registrados')} tooltip="Indica si existen deudas impagadas registradas oficialmente.">
                     {(risk?.impagosRegistrados?.existe === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.impagosRegistrados?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
                 </RiskMetricItem>
-                 <RiskMetricItem label="Reclamaciones Adm." fuente={findSource('Reclamaciones Administrativas')}>
+                 <RiskMetricItem label="Reclamaciones Adm." fuente={findSource('Reclamaciones Administrativas')} tooltip="Indica si la empresa tiene reclamaciones de organismos públicos.">
                     {(risk?.reclamacionesAdministrativas === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.reclamacionesAdministrativas ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
                 </RiskMetricItem>
             </InfoCard>
         </div>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+            <InfoCard icon={PhoneForwarded} title="Contactabilidad">
+                <DataPoint icon={CheckCircle} label="Nivel de Preparación" value={contact?.call_readiness ? `${contact.call_readiness}/100` : 'N/A'} tooltip="Puntuación que mide si el lead está listo para ser contactado." />
+                <DataPoint icon={Phone} label="Teléfono Público" value={contact?.canales?.telefono_publico ? 'Sí' : 'No'} tooltip="Indica si se ha encontrado un teléfono de contacto público." />
+                <DataPoint icon={Mail} label="Email Público" value={contact?.canales?.email_publico ? 'Sí' : 'No'} tooltip="Indica si se ha encontrado un email de contacto público." />
+                <DataPoint icon={NotebookText} label="Formulario de Contacto" value={contact?.canales?.formulario_contacto ? 'Sí' : 'No'} tooltip="Indica si la web tiene un formulario de contacto." />
+                <DataPoint icon={Linkedin} label="LinkedIn" value={contact?.canales?.linkedin ? 'Sí' : 'No'} tooltip="Indica si la empresa tiene perfil en LinkedIn."/>
+            </InfoCard>
+            <InfoCard icon={Activity} title="Estado Operativo">
+                 <DataPoint icon={Activity} label="Estado" value={op?.status || 'unclear'} tooltip="Estado real de la empresa cruzando múltiples señales."/>
+                 <DataPoint icon={Globe} label="Web Activa" value={op?.website_alive ? 'Sí' : 'No'} tooltip="La web responde y muestra actividad reciente."/>
+                 <DataPoint icon={Sparkles} label="Señales Recientes" value={op?.señales_recientes ? 'Sí' : 'No'} tooltip="Noticias, posts o actualizaciones recientes."/>
+                 <DataPoint icon={Briefcase} label="Contratación Reciente" value={op?.hiring_signals_recientes ? 'Sí' : 'No'} tooltip="Ofertas de empleo recientes."/>
+                 <DataPoint icon={AlertTriangle} label="Conflictos de Datos" value={op?.conflict_flags?.join(', ') || 'Ninguno'} tooltip="Contradicciones entre la base de datos y la web." />
+            </InfoCard>
+        </div>
+
 
         <InfoCard icon={Handshake} title="Inteligencia de Contacto">
              <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
@@ -907,118 +1028,120 @@ function RegistrosPage() {
   }
 
   return (
-    <div className={cn("flex h-[calc(100vh-140px)] animate-in fade-in duration-500", isMobile && selectedLeadId ? 'overflow-hidden' : '')}>
-      {/* Left Panel: List */}
-      <div className={cn(
-        "w-full md:max-w-sm border-r border-border flex-col",
-        isMobile && selectedLeadId ? 'hidden' : 'flex'
-      )}>
-        <div className="p-4 border-b border-border space-y-3">
-          <div className="flex items-center gap-2">
-            <Input
-              placeholder="Buscar por empresa o sector..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="flex-1"
-            />
-            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-              <DialogTrigger asChild>
-                  <Button variant="outline" size="icon" className="shrink-0">
-                      <PlusCircle className="h-4 w-4" />
-                  </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[480px]">
-                  <DialogHeader>
-                      <DialogTitle>Añadir Lead Manualmente</DialogTitle>
-                      <DialogDescription>
-                          Introduce la información básica de la empresa.
-                      </DialogDescription>
-                  </DialogHeader>
-                  <AddLeadForm onOpenChange={setIsFormOpen} onAddLead={handleAddLead}/>
-              </DialogContent>
-            </Dialog>
+    <TooltipProvider>
+      <div className={cn("flex h-[calc(100vh-140px)] animate-in fade-in duration-500", isMobile && selectedLeadId ? 'overflow-hidden' : '')}>
+        {/* Left Panel: List */}
+        <div className={cn(
+          "w-full md:max-w-sm border-r border-border flex-col",
+          isMobile && selectedLeadId ? 'hidden' : 'flex'
+        )}>
+          <div className="p-4 border-b border-border space-y-3">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Buscar por empresa o sector..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="flex-1"
+              />
+              <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+                <DialogTrigger asChild>
+                    <Button variant="outline" size="icon" className="shrink-0">
+                        <PlusCircle className="h-4 w-4" />
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[480px]">
+                    <DialogHeader>
+                        <DialogTitle>Añadir Lead Manualmente</DialogTitle>
+                        <DialogDescription>
+                            Introduce la información básica de la empresa.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <AddLeadForm onOpenChange={setIsFormOpen} onAddLead={handleAddLead}/>
+                </DialogContent>
+              </Dialog>
+            </div>
+            <FilterPanel filters={filters} setFilters={setFilters} onClear={() => setFilters(defaultFilters)} />
           </div>
-          <FilterPanel filters={filters} setFilters={setFilters} onClear={() => setFilters(defaultFilters)} />
-        </div>
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
-          {isLoading && (
-            <div className='p-4 space-y-3'>
-              {Array.from({length: 10}).map((_, i) => <Skeleton key={i} className='h-16 w-full rounded-lg' />)}
-            </div>
-          )}
-          {filteredLeads.map((lead) => {
-            const scoreColor =
-              lead.score >= 90
-                ? 'emerald'
-                : lead.score >= 80
-                ? 'amber'
-                : 'zinc';
-            const isActive = lead.id === selectedLeadId;
-
-            return (
-              <div
-                key={lead.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => handleSelectLead(lead.id)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSelectLead(lead.id)}
-                className={cn(
-                  'w-full text-left p-4 border-b border-border transition-colors group relative cursor-pointer',
-                  isActive && !isMobile
-                    ? `bg-${scoreColor}-500/10`
-                    : 'hover:bg-secondary/50'
-                )}
-              >
-                <div className="flex justify-between items-start">
-                  <p
-                    className={cn(
-                      'font-bold text-foreground',
-                      isActive && !isMobile && `text-${scoreColor}-600`
-                    )}
-                  >
-                    {lead.empresa}
-                  </p>
-                  <span
-                    className={cn(
-                      'font-bold text-lg',
-                      `text-${scoreColor}-500`
-                    )}
-                  >
-                    {lead.score}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">{lead.sector}</p>
-                <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
-                            <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                    </StageSelector>
-                </div>
+          <div className="flex-1 overflow-y-auto custom-scrollbar">
+            {isLoading && (
+              <div className='p-4 space-y-3'>
+                {Array.from({length: 10}).map((_, i) => <Skeleton key={i} className='h-16 w-full rounded-lg' />)}
               </div>
-            );
-          })}
+            )}
+            {filteredLeads.map((lead) => {
+              const scoreColor =
+                lead.score >= 90
+                  ? 'emerald'
+                  : lead.score >= 80
+                  ? 'amber'
+                  : 'zinc';
+              const isActive = lead.id === selectedLeadId;
+
+              return (
+                <div
+                  key={lead.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleSelectLead(lead.id)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSelectLead(lead.id)}
+                  className={cn(
+                    'w-full text-left p-4 border-b border-border transition-colors group relative cursor-pointer',
+                    isActive && !isMobile
+                      ? `bg-${scoreColor}-500/10`
+                      : 'hover:bg-secondary/50'
+                  )}
+                >
+                  <div className="flex justify-between items-start">
+                    <p
+                      className={cn(
+                        'font-bold text-foreground',
+                        isActive && !isMobile && `text-${scoreColor}-600`
+                      )}
+                    >
+                      {lead.empresa}
+                    </p>
+                    <span
+                      className={cn(
+                        'font-bold text-lg',
+                        `text-${scoreColor}-500`
+                      )}
+                    >
+                      {lead.score}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{lead.sector}</p>
+                  <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
+                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
+                              <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                      </StageSelector>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Panel: Detail */}
+        <div className={cn("flex-1", isMobile ? 'absolute inset-0 bg-background' : '', !selectedLeadId && isMobile ? 'hidden' : '')}>
+          {isLoading && !selectedLead ? (
+              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                  <div className="text-center">
+                      <Loader2 className="w-12 h-12 mx-auto mb-2 animate-spin" />
+                      <p>Cargando datos...</p>
+                  </div>
+              </div>
+          ) : (
+              <LeadDetail 
+                  lead={selectedLead} 
+                  onUpdateLead={handleUpdateLead} 
+                  onClose={() => setSelectedLeadId(null)}
+              />
+          )}
         </div>
       </div>
-
-      {/* Right Panel: Detail */}
-      <div className={cn("flex-1", isMobile ? 'absolute inset-0 bg-background' : '', !selectedLeadId && isMobile ? 'hidden' : '')}>
-        {isLoading && !selectedLead ? (
-             <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                <div className="text-center">
-                    <Loader2 className="w-12 h-12 mx-auto mb-2 animate-spin" />
-                    <p>Cargando datos...</p>
-                </div>
-            </div>
-        ) : (
-            <LeadDetail 
-                lead={selectedLead} 
-                onUpdateLead={handleUpdateLead} 
-                onClose={() => setSelectedLeadId(null)}
-            />
-        )}
-      </div>
-    </div>
+    </TooltipProvider>
   );
 }
 
