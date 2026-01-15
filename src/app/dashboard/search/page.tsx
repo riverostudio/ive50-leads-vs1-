@@ -111,17 +111,15 @@ export default function SearchPage() {
             queryText: query,
             comunidadAutonoma: comunidad,
         });
-
-        if (!response || response.length === 0) {
-            setError('El agente no encontró ningún lead que cumpla los criterios. Prueba con una búsqueda diferente.');
-            setResults([]);
-        } else {
-            setResults(response);
-        }
+        
+        // The response can be null or an array.
+        // We set the results to an empty array if it's null or has no length.
+        setResults(response || []);
 
     } catch (err) {
         console.error("Error prospecting leads:", err);
         setError("Ha ocurrido un error inesperado durante la prospección. Por favor, inténtalo de nuevo.");
+        setResults(null); // Ensure no results are shown on error
     } finally {
         setIsSearching(false);
     }
@@ -162,7 +160,7 @@ export default function SearchPage() {
       <SearchBackground />
       <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
         <div className="w-full max-w-3xl">
-          {!results && !isSearching && (
+          {!results && !isSearching && !error && (
              <motion.div
               key="search-input"
               initial={{ opacity: 0, scale: 0.95 }}
@@ -231,7 +229,7 @@ export default function SearchPage() {
                     </div>
                 )}
                  <div className='text-center mt-8'>
-                    <Button variant="outline" onClick={() => { setResults(null); setQuery(''); }}>
+                    <Button variant="outline" onClick={() => { setResults(null); setQuery(''); setError(null); }}>
                         Nueva Búsqueda
                     </Button>
                 </div>
