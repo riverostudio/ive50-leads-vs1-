@@ -31,7 +31,7 @@ const EnrichLeadOutputSchema = LeadSchema.pick({
     logistica: true,
     callPrep: true,
     fuentes: true,
-}).partial();
+}).deepPartial();
 
 export type EnrichLeadOutput = z.infer<typeof EnrichLeadOutputSchema>;
 

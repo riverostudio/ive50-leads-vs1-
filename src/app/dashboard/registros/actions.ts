@@ -11,7 +11,9 @@ import { doc, updateDoc } from 'firebase/firestore';
 export async function enrichLead(lead: Lead): Promise<{ data?: any; error?: string }> {
     try {
         const enrichedData = await enrichLeadData(lead);
-        return { data: enrichedData };
+        // Clean the data to remove any 'undefined' values before saving to Firestore.
+        const cleanedData = JSON.parse(JSON.stringify(enrichedData));
+        return { data: cleanedData };
     } catch (error) {
         console.error('Error enriching lead:', error);
         
