@@ -5,11 +5,13 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import { SearchCompaniesInputSchema, SearchCompaniesOutputSchema, GetWebsiteContentInputSchema, GetWebsiteContentOutputSchema } from '@/ai/types';
+import { initializeFirebase } from '@/firebase';
+import { collection, getDocs } from 'firebase/firestore';
 
 
 /**
  * Herramienta para simular una búsqueda web de empresas.
- * Devuelve una lista de candidatos potenciales basados en una consulta.
+ * Devuelve una lista de candidatos potenciales basados en una consulta, filtrando los duplicados.
  */
 export const searchCompaniesTool = ai.defineTool(
     {
@@ -25,6 +27,20 @@ export const searchCompaniesTool = ai.defineTool(
     async (input) => {
         console.log(`[searchCompaniesTool] Buscando: "${input.queryText}" en ${input.comunidadAutonoma}`);
         
+        // Obtenemos los leads existentes para evitar duplicados
+        const { firestore } = initializeFirebase();
+        const leadsRef = collection(firestore, 'leads');
+        const existingLeadsSnapshot = await getDocs(leadsRef);
+        const existingDomains = existingLeadsSnapshot.docs.map(doc => {
+            try {
+                const web = doc.data().web;
+                return web ? new URL(web).hostname.replace('www.', '') : null;
+            } catch {
+                return null;
+            }
+        }).filter((d): d is string => d !== null);
+
+
         // ** SIMULACIÓN DE BÚSQUEDA WEB **
         // En una aplicación real, aquí se llamaría a una API de búsqueda como Google Search.
         // Por ahora, usamos datos de ejemplo para simular los resultados.
@@ -40,7 +56,7 @@ export const searchCompaniesTool = ai.defineTool(
         const newResults = mockResults.filter(result => {
              try {
                 const domain = new URL(result.websiteUrl).hostname.replace('www.', '');
-                return !input.existingDomains.includes(domain);
+                return !existingDomains.includes(domain);
             } catch {
                 return false;
             }

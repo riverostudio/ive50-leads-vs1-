@@ -9,8 +9,6 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { searchCompaniesTool, getWebsiteContentTool } from '../tools/prospecting-tools';
 import { LeadSchema, type Lead } from '@/lib/types';
-import { collection, getDocs, query, where } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase';
 import { ProspectInputSchema, LeadAnalysisSchema, type ProspectInput } from '@/ai/types';
 
 
@@ -60,20 +58,8 @@ const prospectLeadsFlow = ai.defineFlow(
     const finalLimit = 4;
     const minFit = 0.65; // Umbral de calidad
     
-    // Obtenemos los leads existentes para evitar duplicados
-    const { firestore } = initializeFirebase();
-    const leadsRef = collection(firestore, 'leads');
-    const existingLeadsSnapshot = await getDocs(leadsRef);
-    const existingDomains = existingLeadsSnapshot.docs.map(doc => {
-        try {
-            return new URL(doc.data().web).hostname.replace('www.', '');
-        } catch {
-            return null;
-        }
-    }).filter(Boolean);
-
-    // 1. DESCUBRIR: Usar la herramienta para encontrar candidatos iniciales
-    const candidates = await searchCompaniesTool({ ...input, limit: candidateLimit, existingDomains });
+    // 1. DESCUBRIR: Usar la herramienta para encontrar candidatos iniciales (ya filtra duplicados)
+    const candidates = await searchCompaniesTool({ ...input, limit: candidateLimit, existingDomains: [] });
 
     if (!candidates || candidates.length === 0) {
         return [];

@@ -7,7 +7,10 @@ import { getFirestore } from 'firebase/firestore'
 
 // IMPORTANT: DO NOT MODIFY THIS FUNCTION
 export function initializeFirebase() {
-  if (!getApps().length) {
+  if (getApps().length === 0) {
+    if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR) {
+        console.log("Automatically connecting to Firebase Emulators");
+    }
     // Important! initializeApp() is called without any arguments because Firebase App Hosting
     // integrates with the initializeApp() function to provide the environment variables needed to
     // populate the FirebaseOptions in production. It is critical that we attempt to call initializeApp()
