@@ -1,5 +1,4 @@
-import 'server-only';
-import 'dotenv/config'; // Make sure .env is loaded
+import 'dotenv/config';
 import { genkit } from 'genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 
@@ -9,8 +8,6 @@ export const ai = genkit({
       apiKey: process.env.GEMINI_API_KEY,
     }),
   ],
-  // Use the full model name as validated by the user's curl command.
-  model: 'models/gemini-2.5-pro',
   logLevel: 'debug',
   enableTracingAndMetrics: true,
 });

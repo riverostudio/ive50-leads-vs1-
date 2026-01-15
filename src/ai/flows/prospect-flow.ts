@@ -1,4 +1,3 @@
-
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -34,7 +33,7 @@ export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 const leadAnalysisPrompt = ai.definePrompt({
   name: 'leadAnalysisPrompt',
   model: 'models/gemini-2.5-pro',
-  tools: [findCompaniesTool, getCompanyWebsiteContentTool],
+  tools: [],
   input: {
     schema: z.object({
         userQuery: z.string(),
@@ -70,7 +69,7 @@ Genera una respuesta JSON válida que se ajuste al esquema proporcionado.`,
 });
 
 
-export const prospectLeads = ai.defineFlow(
+const prospectLeadsFlow = ai.defineFlow(
   {
     name: 'prospectLeadsFlow',
     inputSchema: ProspectInputSchema,
@@ -156,3 +155,8 @@ export const prospectLeads = ai.defineFlow(
     };
   }
 );
+
+// Wrapper function to be exported
+export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput> {
+    return await prospectLeadsFlow(input);
+}

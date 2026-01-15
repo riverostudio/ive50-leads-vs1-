@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback } from 'react';
-import type { Lead } from '@/lib/types';
 import { prospectLeads, type ProspectInput, type ProspectOutput } from '@/ai/flows/prospect-flow';
 
 interface SearchState {
