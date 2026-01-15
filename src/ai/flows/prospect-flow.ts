@@ -65,7 +65,7 @@ const prospectLeadsFlow = ai.defineFlow(
     // SMOKE TEST: Verificar que el modelo de IA es accesible antes de empezar
     try {
         await ai.generate({
-            model: 'gemini-2.5-pro', // Se asegura que el test use el modelo correcto
+            model: 'gemini-1.5-flash', // Se asegura que el test use el modelo correcto
             prompt: 'Test prompt',
             config: { temperature: 0 },
         });
