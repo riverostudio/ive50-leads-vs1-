@@ -852,8 +852,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         {sources.length > 0 && (
           <InfoCard icon={FileBadge} title="Fuentes Usadas en este Análisis">
             <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-              {sources.map(source => (
-                <div key={source.id} className="text-xs p-2 border rounded-md bg-secondary/30">
+              {sources.map((source, index) => (
+                <div key={`${source.id}-${index}`} className="text-xs p-2 border rounded-md bg-secondary/30">
                   <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline truncate block">{source.nombre}</a>
                   <p className="text-muted-foreground truncate">{source.url}</p>
                 </div>
