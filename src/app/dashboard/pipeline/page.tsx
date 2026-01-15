@@ -195,7 +195,7 @@ const ContactPopover = ({ lead, icon: Icon, type, value }: { lead: Lead; icon: R
             </PopoverTrigger>
             <PopoverContent side="top" align="center" className="w-auto p-3">
                 <div className="text-center space-y-1">
-                    <p className="text-sm font-semibold">{lead.callPrep.contacto_sugerido || lead.empresa}</p>
+                    <p className="text-sm font-semibold">{lead.callPrep?.contacto_sugerido || lead.empresa}</p>
                     <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline font-mono">
                         {value}
                     </a>
@@ -235,7 +235,7 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
             </div>
             
             <p className="text-xs text-muted-foreground italic mt-2 border-l-2 pl-2">
-                "{lead.decision.razon}"
+                "{lead.decision?.razon}"
             </p>
             
             <div className="mt-4 space-y-2">
@@ -261,7 +261,7 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
             <ContactPopover lead={lead} icon={Phone} type="tel" value={lead.datosOriginales?.telefono} />
             <ContactPopover lead={lead} icon={Mail} type="mailto" value={"contacto@placeholder.com"} />
             <ContactPopover lead={lead} icon={Globe} type="web" value={lead.web} />
-            <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep.linkedin_empresa} />
+            <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep?.linkedin_empresa} />
         </div>
     </motion.div>
   );
@@ -430,17 +430,7 @@ const IcpChecklistItem = ({
 const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onUpdateLead: (updatedLead: Lead) => void, onSelect: (lead: Lead | null) => void}) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
-    const [isEnriching, setIsEnriching] = useState(false);
-    const [isEnrichmentDone, setIsEnrichmentDone] = useState(false);
-    const [enrichmentError, setEnrichmentError] = useState<string | null>(null);
     const firestore = useFirestore();
-
-    useEffect(() => {
-      // Reset enrichment done state when lead changes
-      setIsEnrichmentDone(false);
-      setEnrichmentError(null);
-    }, [lead?.id]);
-
 
     if (!lead) return null;
 
@@ -479,24 +469,6 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
         });
     };
 
-    const handleEnrichLead = () => {
-        if (!lead) return;
-
-        setIsEnriching(true);
-        toast({
-            title: "Iniciando análisis...",
-            description: `La IA está investigando a ${lead.empresa}. Te avisaremos cuando termine.`,
-        });
-
-        // The enrichLead server action is no longer available as we deleted the flow
-        // We can simulate an error for now
-        setTimeout(() => {
-            setEnrichmentError('El flujo de enriquecimiento ha sido desactivado.');
-            setIsEnriching(false);
-        }, 1500)
-    };
-
-
     const fin = lead.metricasFinancieras;
     const risk = lead.metricasRiesgo;
     const findSource = (dato: string) => lead.fuentes?.find(f => f.dato.toLowerCase() === dato.toLowerCase());
@@ -516,12 +488,6 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                     <SheetHeader className="p-4 border-b bg-card/95 backdrop-blur-sm sticky top-0 z-10">
                         <div className="flex justify-between items-start">
                             <div>
-                                {lead.enriquecidoEn && (
-                                    <div className='mb-2 text-xs flex items-center gap-2 text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-1 rounded-full w-fit'>
-                                        <Bot className='w-3.5 h-3.5'/>
-                                        <span>Analizado por IA • {format(parseISO(lead.enriquecidoEn), "d MMM yyyy", { locale: es })}</span>
-                                    </div>
-                                )}
                                 <SheetTitle className="text-xl font-bold">{lead.empresa}</SheetTitle>
                                 <a href={lead.web && lead.web.startsWith('http') ? lead.web : `https://${lead.web}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
                                     {lead.web} <Globe className="w-3 h-3" />
@@ -534,28 +500,22 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                                 <div className="text-xs font-semibold text-muted-foreground">SCORE</div>
                             </div>
                         </div>
-                         <div className="flex items-center gap-2 pt-2">
-                             <Button onClick={handleEnrichLead} disabled={isEnriching} size="sm">
-                                {isEnriching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                                {lead.enriquecidoEn ? 'Volver a enriquecer' : 'Enriquecer con IA'}
-                            </Button>
-                         </div>
                     </SheetHeader>
                     <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
-                        <InfoCard icon={FileText} title="Resumen Ejecutivo IA">
-                            <p className="text-sm text-muted-foreground">{lead.resumen.que_hace || 'Análisis pendiente'}</p>
+                        <InfoCard icon={FileText} title="Resumen Ejecutivo">
+                            <p className="text-sm text-muted-foreground">{lead.resumen?.que_hace || 'No disponible'}</p>
                             <ul className="space-y-2 text-sm mt-3">
-                                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen.por_que_encaja || 'Análisis pendiente'}</li>
-                                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen.riesgos || 'Análisis pendiente'}</li>
+                                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen?.por_que_encaja || 'No disponible'}</li>
+                                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen?.riesgos || 'No disponible'}</li>
                             </ul>
                         </InfoCard>
 
                         <InfoCard icon={Target} title="ICP Fit (Checklist)">
                             <div className="space-y-1.5">
-                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit.madrid_operativo} />
-                                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit.internacional} />
-                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit.parcel_fit} />
-                                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit.volumen_estimado} />
+                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit?.madrid_operativo ?? 'unknown'} />
+                                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional ?? 'unknown'} />
+                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit?.parcel_fit ?? 'unknown'} />
+                                <IcpChecklistItem label="Volumen &gt;50/día (Estimado)" value={lead.icpFit?.volumen_estimado ?? 'unknown'} />
                             </div>
                         </InfoCard>
                         
@@ -591,9 +551,9 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                              <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
                                 <div>
                                     <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
-                                    <p className="font-semibold text-foreground text-base">{lead.callPrep.contacto_sugerido || 'Análisis pendiente'}</p>
+                                    <p className="font-semibold text-foreground text-base">{lead.callPrep?.contacto_sugerido || 'No disponible'}</p>
                                 </div>
-                                 {lead.callPrep.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
+                                 {lead.callPrep?.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
                                     <div>
                                         <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
                                         <div className="flex flex-wrap gap-2 mt-1">
@@ -605,7 +565,7 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                                 )}
                                 <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
                                     <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
-                                    <p className='text-sm text-foreground/90'>{lead.callPrep.guion || 'Guion pendiente de generar por la IA.'}</p>
+                                    <p className='text-sm text-foreground/90'>{lead.callPrep?.guion || 'No disponible'}</p>
                                 </div>
                             </div>
                         </InfoCard>
@@ -646,35 +606,6 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                             </div>
                         </InfoCard>
                     </div>
-                     <AlertDialog open={isEnrichmentDone} onOpenChange={setIsEnrichmentDone}>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>¡Análisis Completado!</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    El perfil de <span className='font-bold text-foreground'>{lead.empresa}</span> ha sido enriquecido con éxito por la IA.
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogAction onClick={() => setIsEnrichmentDone(false)}>Ver Lead Actualizado</AlertDialogAction>
-                                <AlertDialogCancel>Cerrar</AlertDialogCancel>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-
-                    <AlertDialog open={!!enrichmentError} onOpenChange={(open) => !open && setEnrichmentError(null)}>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>Error en el Análisis</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    <p>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</p>
-                                    <p className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</p>
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel onClick={() => setEnrichmentError(null)}>Cerrar</AlertDialogCancel>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
 
                 </motion.div>
              )}

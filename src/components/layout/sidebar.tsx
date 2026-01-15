@@ -31,7 +31,6 @@ export function AppSidebar() {
         <SidebarGroup>
             <NavButton href="/dashboard" icon={LayoutGrid} label="Centro de Mando" />
             <NavButton href="/dashboard/registros" icon={Database} label="Registros" />
-            <NavButton href="/dashboard/search" icon={Bot} label="Buscador IA" badge="Nuevo" />
             <NavButton href="/dashboard/pipeline" icon={KanbanSquare} label="Pipeline" />
         </SidebarGroup>
       </SidebarContent>
