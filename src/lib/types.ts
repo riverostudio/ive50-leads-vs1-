@@ -6,7 +6,7 @@ const BoolOrUnknown = z.preprocess((v) => {
   if (v === "false") return false;
   if (v === "") return "unknown";
   return v;
-}, z.union([z.boolean(), z.literal("unknown")]));
+}, z.union([z.boolean(), z.enum(["unknown"])]));
 
 
 export const FuenteSchema = z.object({
