@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
-import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, SearchIcon } from 'lucide-react';
+import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, SearchIcon, Info } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Lead, ProspectOutput } from '@/lib/types';
@@ -18,6 +18,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const COMUNIDADES_AUTONOMAS = [
   "Toda España", "Andalucía", "Aragón", "Asturias", "Baleares", "Canarias", 
@@ -124,7 +125,21 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
                                 {report.rejectedLeads.map((item, index) => (
                                     <TableRow key={index}>
                                         <TableCell className="font-medium">{item.companyName}</TableCell>
-                                        <TableCell>{item.reason}</TableCell>
+                                        <TableCell>
+                                            <div className='flex items-center gap-1'>
+                                                <span>{item.reason}</span>
+                                                {item.details && (
+                                                    <Tooltip>
+                                                        <TooltipTrigger>
+                                                            <Info className="w-3.5 h-3.5 text-muted-foreground cursor-pointer" />
+                                                        </TooltipTrigger>
+                                                        <TooltipContent className='max-w-xs'>
+                                                            <p className='font-mono text-xs'>{item.details}</p>
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                )}
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -165,15 +180,21 @@ export default function SearchPage() {
             comunidadAutonoma: comunidad,
         });
         
-        if (response) {
-            setSearchOutput(response);
-        } else {
-            throw new Error("La respuesta del agente está vacía.");
+        if (!response) {
+            throw new Error("El agente no devolvió ninguna respuesta.");
+        }
+        
+        // Ahora response es ProspectOutput, así que podemos establecerlo directamente
+        setSearchOutput(response);
+
+        if (response.leads.length === 0 && response.report.candidateCount === 0) {
+            // Caso especial: no se encontraron candidatos iniciales. No es un error.
         }
 
     } catch (err) {
         console.error("Error prospecting leads:", err);
-        setError("Ha ocurrido un error inesperado durante la prospección. Por favor, inténtalo de nuevo.");
+        const errorMessage = err instanceof Error ? err.message : "Error desconocido";
+        setError(`Ha ocurrido un error inesperado durante la prospección: ${errorMessage}`);
         setSearchOutput(null);
     } finally {
         setIsSearching(false);
@@ -213,99 +234,107 @@ export default function SearchPage() {
   const results = searchOutput?.leads;
   const report = searchOutput?.report;
 
+  const showResults = !isSearching && results !== undefined;
+  const showNoResultsMessage = showResults && results.length === 0;
+
   return (
-    <div className="relative flex flex-col items-center justify-start min-h-[calc(100vh-140px)] w-full overflow-hidden p-4 md:p-8 pt-16">
-      <SearchBackground />
-      <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
-        <div className="w-full max-w-3xl">
-          {!results && !isSearching && !error && (
-             <motion.div
-              key="search-input"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.4 }}
-              className="space-y-8"
-            >
-                <Header />
-                <div className='space-y-4'>
-                    <SearchBar
-                        value={query}
-                        onChange={setQuery}
-                        onSubmit={handleSubmit}
-                        placeholder="Ej: Empresas de cosmética vegana que exportan a Francia..."
-                    />
-                     <div className="max-w-sm mx-auto">
-                        <Select value={comunidad} onValueChange={setComunidad}>
-                            <SelectTrigger className="w-full bg-card/50 backdrop-blur-sm">
-                                <SelectValue placeholder="Filtrar por Comunidad Autónoma" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {COMUNIDADES_AUTONOMAS.map(c => (
-                                <SelectItem key={c} value={c}>{c}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+    <TooltipProvider>
+        <div className="relative flex flex-col items-center justify-start min-h-[calc(100vh-140px)] w-full overflow-hidden p-4 md:p-8 pt-16">
+        <SearchBackground />
+        <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
+            <div className="w-full max-w-3xl">
+            {!showResults && !isSearching && !error && (
+                <motion.div
+                key="search-input"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.4 }}
+                className="space-y-8"
+                >
+                    <Header />
+                    <div className='space-y-4'>
+                        <SearchBar
+                            value={query}
+                            onChange={setQuery}
+                            onSubmit={handleSubmit}
+                            placeholder="Ej: Empresas de cosmética vegana que exportan a Francia..."
+                        />
+                        <div className="max-w-sm mx-auto">
+                            <Select value={comunidad} onValueChange={setComunidad}>
+                                <SelectTrigger className="w-full bg-card/50 backdrop-blur-sm">
+                                    <SelectValue placeholder="Filtrar por Comunidad Autónoma" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {COMUNIDADES_AUTONOMAS.map(c => (
+                                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
-                </div>
-            </motion.div>
-          )}
+                </motion.div>
+            )}
 
-           {isSearching && (
-            <div className="flex flex-col items-center justify-center h-64">
-              <LoadingLines />
-            </div>
-           )}
-
-           {!isSearching && results && (
-             <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-                className="w-full"
-             >
-                <div className='text-center mb-8'>
-                    <h2 className='text-2xl font-bold'>Resultados de la Prospección</h2>
-                    <p className='text-muted-foreground'>"{query}" en {comunidad}</p>
-                </div>
-                {results.length > 0 ? (
-                    <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
-                        {results.map(lead => (
-                             <SearchResultCard 
-                                key={lead.id} 
-                                lead={lead} 
-                                onSave={() => handleSaveLead(lead)} 
-                                isSaving={savedLeads.includes(lead.id)}
-                                isSaved={savedLeads.includes(lead.id)}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                     <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-card/50 border rounded-lg p-8">
-                        <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron resultados</p>
-                        <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que cumpla los criterios. Prueba con una búsqueda diferente o más amplia.</p>
-                    </div>
-                )}
-                <DiagnosticsPanel report={report || null} />
-                 <div className='text-center mt-8'>
-                    <Button variant="outline" onClick={() => { setSearchOutput(null); setQuery(''); setError(null); }}>
-                        Nueva Búsqueda
-                    </Button>
-                </div>
-             </motion.div>
-           )}
-
-            {error && !isSearching && (
-                 <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-destructive/10 border border-destructive/20 rounded-lg p-8">
-                    <p className="font-semibold text-lg text-destructive">Error en la Búsqueda</p>
-                    <p className="text-destructive/80 mt-1">{error}</p>
-                     <Button variant="outline" onClick={() => { setError(null); setSearchOutput(null); }} className='mt-4'>
-                        Volver a Intentar
-                    </Button>
+            {isSearching && (
+                <div className="flex flex-col items-center justify-center h-64">
+                <LoadingLines />
                 </div>
             )}
+
+            {showResults && (
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5 }}
+                    className="w-full"
+                >
+                    <div className='text-center mb-8'>
+                        <h2 className='text-2xl font-bold'>Resultados de la Prospección</h2>
+                        <p className='text-muted-foreground'>"{query}" en {comunidad}</p>
+                    </div>
+                    
+                    {showNoResultsMessage ? (
+                         <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-card/50 border rounded-lg p-8">
+                            <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron resultados cualificados</p>
+                            <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que pasara todos los filtros. Revisa el panel de diagnóstico para más detalles.</p>
+                        </div>
+                    ) : (
+                        <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
+                            {results.map(lead => (
+                                <SearchResultCard 
+                                    key={lead.id} 
+                                    lead={lead} 
+                                    onSave={() => handleSaveLead(lead)} 
+                                    isSaving={savedLeads.includes(lead.id)}
+                                    isSaved={savedLeads.includes(lead.id)}
+                                />
+                            ))}
+                        </div>
+                    )}
+                    
+                    <DiagnosticsPanel report={report || null} />
+                    
+                    <div className='text-center mt-8'>
+                        <Button variant="outline" onClick={() => { setSearchOutput(null); setQuery(''); setError(null); }}>
+                            Nueva Búsqueda
+                        </Button>
+                    </div>
+                </motion.div>
+            )}
+
+                {error && !isSearching && (
+                    <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-destructive/10 border border-destructive/20 rounded-lg p-8">
+                        <p className="font-semibold text-lg text-destructive">Error en la Búsqueda</p>
+                        <p className="text-destructive/80 mt-1">{error}</p>
+                        <Button variant="outline" onClick={() => { setError(null); setSearchOutput(null); }} className='mt-4'>
+                            Volver a Intentar
+                        </Button>
+                    </div>
+                )}
+            </div>
         </div>
-      </div>
-    </div>
+        </div>
+    </TooltipProvider>
   );
 }

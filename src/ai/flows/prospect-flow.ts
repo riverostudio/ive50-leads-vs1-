@@ -38,7 +38,7 @@ const leadAnalysisPrompt = ai.definePrompt({
     5.  **Resumen y Guion:** Rellena los campos 'resumen' y 'callPrep' con un análisis conciso y un guion de llamada rápido.
     
     Analiza la empresa y devuelve el objeto Lead rellenado.`,
-    model: 'gemini-1.5-pro',
+    model: 'googleai/gemini-1.5-pro',
     config: {
         temperature: 0.1,
     }
@@ -59,7 +59,7 @@ const prospectLeadsFlow = ai.defineFlow(
     const minFit = 0.65; // Umbral de calidad
 
     // Contadores para el reporte de diagnóstico
-    let rejectedLeads: { companyName: string, websiteUrl: string, reason: string }[] = [];
+    let rejectedLeads: { companyName: string; websiteUrl: string; reason: string; details?: string }[] = [];
     
     // 1. DESCUBRIR: Encontrar candidatos iniciales
     const candidates = await searchCompaniesTool({ ...input, limit: candidateLimit, existingDomains: [] });
@@ -92,7 +92,7 @@ const prospectLeadsFlow = ai.defineFlow(
                 sources
             });
             if (!output) {
-                rejectedLeads.push({ ...candidate, reason: 'El análisis de la IA no devolvió un resultado válido.' });
+                rejectedLeads.push({ ...candidate, reason: 'Análisis de IA sin resultado válido.' });
                 return null;
             }
             
@@ -111,16 +111,19 @@ const prospectLeadsFlow = ai.defineFlow(
             const fitScore = evaluatedMetrics.length > 0 ? positiveMetrics.length / evaluatedMetrics.length : 0;
 
             if (fitScore < minFit) {
-                rejectedLeads.push({ ...candidate, reason: `Fit Score por debajo del umbral (${(fitScore * 100).toFixed(0)}% < ${(minFit * 100)}%)` });
+                rejectedLeads.push({ ...candidate, reason: `Fit Score bajo umbral`, details: `${(fitScore * 100).toFixed(0)}% < ${(minFit * 100)}%` });
                 return null; // Descartar si no cumple el umbral
             }
 
             return finalLead;
 
         } catch (error) {
-            console.error(`Error processing candidate ${candidate.companyName}:`, error);
             const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
-            rejectedLeads.push({ ...candidate, reason: `Error en el análisis: ${errorMessage}` });
+            rejectedLeads.push({ 
+                ...candidate, 
+                reason: 'Fallo al invocar modelo IA', 
+                details: errorMessage 
+            });
             return null;
         }
     });

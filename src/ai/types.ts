@@ -11,7 +11,7 @@ export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
 
 // Esquema para el análisis de un lead individual por parte de la IA
-export const LeadAnalysisSchema = LeadSchema.omit({ enriquecidoEn: true, etapa: true, historial: true, proximaAccion: true });
+export const LeadAnalysisSchema = LeadSchema.omit({ enriquecidoEn: true, etapa: true, historial: true, proximaAccion: true, fuentes: true });
 
 
 // Esquema para el reporte de diagnóstico
@@ -21,7 +21,8 @@ const ReportSchema = z.object({
   rejectedLeads: z.array(z.object({
     companyName: z.string(),
     websiteUrl: z.string(),
-    reason: z.string().describe("Motivo por el que el lead fue descartado."),
+    reason: z.string().describe("Motivo legible por humanos para el descarte."),
+    details: z.string().optional().describe("Detalles técnicos o adicionales sobre el descarte."),
   })).describe("Lista de leads que fueron descartados durante el proceso."),
 });
 
