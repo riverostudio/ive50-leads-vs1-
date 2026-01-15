@@ -1,15 +1,14 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
-import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, SearchIcon, Info } from 'lucide-react';
+import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Lead, ProspectOutput } from '@/lib/types';
-// import { prospectLeads } from '@/ai/flows/prospect-flow';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -163,10 +162,9 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [comunidad, setComunidad] = useState('Toda España');
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchOutput, setSearchOutput] = useState<ProspectOutput | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [savedLeads, setSavedLeads] = useState<string[]>([]);
+
+  const { isSearching, searchQuery, searchResult, searchError, startSearch, clearSearch } = useSearch();
 
   const { toast } = useToast();
   const firestore = useFirestore();
@@ -174,20 +172,16 @@ export default function SearchPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!query) {
-        setError('Por favor, introduce un criterio de búsqueda.');
+        toast({
+            variant: 'destructive',
+            title: 'Campo vacío',
+            description: 'Por favor, describe el perfil de cliente que buscas.',
+        });
         return;
     }
     
-    setIsSearching(true);
-    setSearchOutput(null);
-    setError(null);
     setSavedLeads([]);
-
-    // Simulate a delay and show error
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    setError("La función de búsqueda con IA está temporalmente deshabilitada. Por favor, inténtalo más tarde.");
-    setIsSearching(false);
+    startSearch({ query, region: comunidad });
   };
 
   const handleSaveLead = async (lead: Lead) => {
@@ -204,7 +198,7 @@ export default function SearchPage() {
 
     try {
       const leadRef = doc(firestore, 'leads', lead.id);
-      await setDoc(leadRef, lead);
+      await setDoc(leadRef, lead, { merge: true });
       toast({
         title: '¡Lead Guardado!',
         description: `${lead.empresa} ha sido añadido a tus registros.`,
@@ -220,8 +214,8 @@ export default function SearchPage() {
     }
   };
   
-  const results = searchOutput?.leads;
-  const report = searchOutput?.report;
+  const results = searchResult?.leads;
+  const report = searchResult?.report;
 
   const showResults = !isSearching && results !== undefined;
   const showNoResultsMessage = showResults && results.length === 0;
@@ -232,7 +226,7 @@ export default function SearchPage() {
         <SearchBackground />
         <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
             <div className="w-full max-w-3xl">
-            {!showResults && !isSearching && !error && (
+            {!showResults && !isSearching && !searchError && (
                 <motion.div
                 key="search-input"
                 initial={{ opacity: 0, scale: 0.95 }}
@@ -280,7 +274,7 @@ export default function SearchPage() {
                 >
                     <div className='text-center mb-8'>
                         <h2 className='text-2xl font-bold'>Resultados de la Prospección</h2>
-                        <p className='text-muted-foreground'>"{query}" en {comunidad}</p>
+                        <p className='text-muted-foreground'>"{searchQuery?.query}" en {searchQuery?.region}</p>
                     </div>
                     
                     {showNoResultsMessage ? (
@@ -289,7 +283,7 @@ export default function SearchPage() {
                             <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que pasara todos los filtros. Revisa el panel de diagnóstico para más detalles.</p>
                         </div>
                     ) : (
-                        <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
+                        results && <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
                             {results.map(lead => (
                                 <SearchResultCard 
                                     key={lead.id} 
@@ -305,18 +299,18 @@ export default function SearchPage() {
                     <DiagnosticsPanel report={report || null} />
                     
                     <div className='text-center mt-8'>
-                        <Button variant="outline" onClick={() => { setSearchOutput(null); setQuery(''); setError(null); }}>
+                        <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); }}>
                             Nueva Búsqueda
                         </Button>
                     </div>
                 </motion.div>
             )}
 
-                {error && !isSearching && (
+                {searchError && !isSearching && (
                     <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-destructive/10 border border-destructive/20 rounded-lg p-8">
                         <p className="font-semibold text-lg text-destructive">Error en la Búsqueda</p>
-                        <p className="text-destructive/80 mt-1">{error}</p>
-                        <Button variant="outline" onClick={() => { setError(null); setSearchOutput(null); }} className='mt-4'>
+                        <p className="text-destructive/80 mt-1">{searchError}</p>
+                        <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); }} className='mt-4'>
                             Volver a Intentar
                         </Button>
                     </div>

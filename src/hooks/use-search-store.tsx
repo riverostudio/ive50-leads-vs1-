@@ -2,28 +2,7 @@
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback } from 'react';
 import type { Lead } from '@/lib/types';
-
-// The AI flow was removed, so we stub out the input/output types.
-type ProspectInput = {
-    query: string;
-    region: string;
-};
-
-// Based on the structure required by the search page UI
-type ProspectOutput = {
-  leads: Lead[];
-  report: {
-    candidateCount: number;
-    analyzedCount: number;
-    rejectedLeads: {
-      companyName: string;
-      websiteUrl?: string;
-      reason: string;
-      details?: string;
-    }[];
-  };
-};
-
+import { prospectLeads, type ProspectInput, type ProspectOutput } from '@/ai/flows/prospect-flow';
 
 interface SearchState {
     isSearching: boolean;
@@ -48,26 +27,15 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSearchResult(null);
     setSearchError(null);
     
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    const res: ProspectOutput = {
-      leads: [],
-      report: {
-        candidateCount: 0,
-        analyzedCount: 0,
-        rejectedLeads: [
-          {
-            companyName: 'N/A',
-            websiteUrl: 'N/A',
-            reason: 'AI_DISABLED',
-            details: 'La prospección con IA está deshabilitada (modo UI solo).',
-          },
-        ],
-      },
-    };
-    
-    setSearchResult(res);
-    setIsSearching(false);
+    try {
+        const res = await prospectLeads(input);
+        setSearchResult(res);
+    } catch (e: any) {
+        console.error("Search failed:", e);
+        setSearchError(e.message || "An unexpected error occurred during the search.");
+    } finally {
+        setIsSearching(false);
+    }
   }, []);
 
   const clearSearch = useCallback(() => {

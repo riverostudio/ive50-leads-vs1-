@@ -1,0 +1,158 @@
+'use server';
+
+import { ai } from '@/ai/genkit';
+import { z } from 'zod';
+import { LeadSchema, type Lead } from '@/lib/types';
+import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
+import { v4 as uuidv4 } from 'uuid';
+
+export const ProspectInputSchema = z.object({
+  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
+  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
+});
+export type ProspectInput = z.infer<typeof ProspectInputSchema>;
+
+const RejectedLeadSchema = z.object({
+  companyName: z.string(),
+  websiteUrl: z.string().optional(),
+  reason: z.string(),
+  details: z.string().optional(),
+});
+
+export const ProspectOutputSchema = z.object({
+  leads: z.array(LeadSchema),
+  report: z.object({
+    candidateCount: z.number(),
+    analyzedCount: z.number(),
+    rejectedLeads: z.array(RejectedLeadSchema),
+  }),
+});
+export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
+
+
+const leadAnalysisPrompt = ai.definePrompt({
+  name: 'leadAnalysisPrompt',
+  // Use the full model name as confirmed by the user.
+  model: 'models/gemini-2.5-pro',
+  tools: [findCompaniesTool, getCompanyWebsiteContentTool],
+  input: {
+    schema: z.object({
+        userQuery: z.string(),
+        companyName: z.string(),
+        websiteContent: z.string(),
+    }),
+  },
+  output: {
+    format: 'json',
+    schema: LeadSchema,
+  },
+  prompt: `Eres un analista de desarrollo de negocio (Business Development) para una empresa de logística y paquetería llamada Hive50.
+Tu tarea es analizar el contenido de la web de una empresa candidata y determinar si es un buen lead para Hive50, basándote en la petición original del usuario.
+
+Petición Original del Usuario: "{{userQuery}}"
+Empresa Candidata: {{companyName}}
+Contenido de su Web:
+"""
+{{websiteContent}}
+"""
+
+Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé detallado y preciso.
+- 'id' debe ser un UUID v4 nuevo.
+- 'score' debe ser un número de 0 a 100, donde 100 es un encaje perfecto con la petición del usuario y los criterios de Hive50.
+- 'decision.razon' debe ser una frase corta y directa que justifique el score.
+- 'resumen.por_que_encaja' debe explicar por qué es un buen lead.
+- 'resumen.riesgos' debe señalar posibles problemas.
+- 'icpFit': Rellena el checklist. Si no tienes información, déjalo como 'unknown'.
+- 'etapa' debe ser 'Nuevo'.
+
+Si la web no tiene suficiente información, el score debe ser bajo. Si es un claro "no encaja" (ej. no es una empresa, vende servicios, etc.), el score debe ser inferior a 40.
+Genera una respuesta JSON válida que se ajuste al esquema proporcionado.`,
+});
+
+
+export const prospectLeads = ai.defineFlow(
+  {
+    name: 'prospectLeadsFlow',
+    inputSchema: ProspectInputSchema,
+    outputSchema: ProspectOutputSchema,
+  },
+  async (input) => {
+    // Stage 1: Discovery - Find initial candidates
+    const candidates = await findCompaniesTool(input);
+
+    let qualifiedLeads: Lead[] = [];
+    let rejectedLeads: z.infer<typeof RejectedLeadSchema>[] = [];
+    let analyzedCount = 0;
+
+    // Stage 2: Analysis & Qualification - Analyze each candidate
+    for (const candidate of candidates) {
+        try {
+            const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
+
+            // If website content is minimal or indicates an error, reject it early.
+            if (websiteContent.length < 100 || websiteContent.includes('Error 404')) {
+                rejectedLeads.push({
+                    companyName: candidate.name,
+                    websiteUrl: candidate.website,
+                    reason: 'Contenido web insuficiente o inválido',
+                    details: websiteContent.substring(0, 100),
+                });
+                continue;
+            }
+
+            const analysisResult = await leadAnalysisPrompt({
+                userQuery: input.query,
+                companyName: candidate.name,
+                websiteContent: websiteContent,
+            });
+            
+            analyzedCount++;
+            const lead = analysisResult.output();
+
+            if (lead) {
+              // Ensure required fields are set by the flow, not just the model
+              const finalLead: Lead = {
+                ...lead,
+                id: uuidv4(), // Ensure a unique ID is always generated
+                etapa: 'Nuevo',
+                web: candidate.website,
+              };
+
+              if (finalLead.score >= 50) {
+                  qualifiedLeads.push(finalLead);
+              } else {
+                  rejectedLeads.push({
+                      companyName: candidate.name,
+                      websiteUrl: candidate.website,
+                      reason: 'Bajo score de cualificación',
+                      details: lead.decision?.razon || 'Sin detalles.',
+                  });
+              }
+            } else {
+               rejectedLeads.push({
+                    companyName: candidate.name,
+                    websiteUrl: candidate.website,
+                    reason: 'Análisis de IA fallido',
+                    details: 'El modelo no devolvió una estructura de lead válida.',
+                });
+            }
+        } catch (error: any) {
+            rejectedLeads.push({
+                companyName: candidate.name,
+                websiteUrl: candidate.website,
+                reason: 'Error durante el proceso',
+                details: error.message || String(error),
+            });
+        }
+    }
+
+    return {
+        leads: qualifiedLeads,
+        report: {
+            candidateCount: candidates.length,
+            analyzedCount: analyzedCount,
+            rejectedLeads: rejectedLeads,
+        },
+    };
+  }
+);
