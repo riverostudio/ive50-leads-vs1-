@@ -3,8 +3,12 @@
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback } from 'react';
 import type { Lead } from '@/lib/types';
-import { prospectLeads, type ProspectInput } from '@/ai/flows/prospect-flow';
 
+// The AI flow was removed, so we stub out the input type.
+type ProspectInput = {
+    query: string;
+    region: string;
+};
 
 interface SearchState {
     isSearching: boolean;
@@ -27,20 +31,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setIsSearching(true);
     setSearchQuery(input);
     setSearchResult(null);
-    setSearchError(null);
-    try {
-        const results = await prospectLeads(input);
-        if (results && results.length > 0) {
-            setSearchResult(results);
-        } else {
-            setSearchResult([]); // No results found
-        }
-    } catch(err) {
-        console.error("Search failed:", err);
-        setSearchError("La búsqueda de IA ha fallado. Por favor, inténtalo de nuevo.");
-    } finally {
-        setIsSearching(false);
-    }
+    
+    // AI functionality is disabled as per user request.
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    setSearchError("La funcionalidad de búsqueda ha sido deshabilitada.");
+    
+    setIsSearching(false);
   }, []);
 
   const clearSearch = useCallback(() => {
