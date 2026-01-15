@@ -135,18 +135,18 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
                                                     </span>
                                                 </AlertDialogTrigger>
                                                 <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Detalle del Error: {item.reason}</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        <p className="mt-2 mb-4">Este es el error técnico completo devuelto por el sistema. Esta información es útil para depurar el problema.</p>
-                                                        <div className="bg-secondary p-3 rounded-md text-xs text-foreground font-mono max-h-60 overflow-auto">
-                                                            <pre className='whitespace-pre-wrap'>{item.details || 'No hay detalles adicionales.'}</pre>
-                                                        </div>
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cerrar</AlertDialogCancel>
-                                                </AlertDialogFooter>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Detalle del Error: {item.reason}</AlertDialogTitle>
+                                                        <AlertDialogDescription>
+                                                        Este es el error técnico completo devuelto por el sistema. Esta información es útil para depurar el problema.
+                                                        </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <div className="bg-secondary p-3 rounded-md text-xs text-foreground font-mono max-h-60 overflow-auto">
+                                                        <pre className='whitespace-pre-wrap'>{item.details || 'No hay detalles adicionales.'}</pre>
+                                                    </div>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cerrar</AlertDialogCancel>
+                                                    </AlertDialogFooter>
                                                 </AlertDialogContent>
                                             </AlertDialog>
                                         </TableCell>
@@ -348,3 +348,5 @@ export default function SearchPage() {
     </TooltipProvider>
   );
 }
+
+    
