@@ -32,7 +32,7 @@ export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 
 const leadAnalysisPrompt = ai.definePrompt({
   name: 'leadAnalysisPrompt',
-  model: 'models/gemini-2.5-pro',
+  model: 'googleai/gemini-2.5-pro',
   tools: [],
   input: {
     schema: z.object({
