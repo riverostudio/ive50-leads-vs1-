@@ -1,4 +1,3 @@
-'use server';
 
 import 'dotenv/config';
 import { genkit } from 'genkit';
