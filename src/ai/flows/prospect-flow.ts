@@ -9,7 +9,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { searchCompaniesTool, getWebsiteContentTool } from '../tools/prospecting-tools';
 import { LeadSchema, type Lead } from '@/lib/types';
-import { ProspectInputSchema, LeadAnalysisSchema, type ProspectInput } from '@/ai/types';
+import { ProspectInputSchema, LeadAnalysisSchema, type ProspectInput, ProspectOutputSchema, type ProspectOutput } from '@/ai/types';
 
 
 // Prompt para que la IA analice el contenido de una web y lo estructure
@@ -50,19 +50,29 @@ const prospectLeadsFlow = ai.defineFlow(
   {
     name: 'prospectLeadsFlow',
     inputSchema: ProspectInputSchema,
-    outputSchema: z.array(LeadSchema),
+    outputSchema: ProspectOutputSchema,
   },
-  async (input) => {
-    // Definimos los parámetros de la búsqueda.
+  async (input): Promise<ProspectOutput> => {
+    // Parámetros de la búsqueda
     const candidateLimit = 10;
     const finalLimit = 4;
     const minFit = 0.65; // Umbral de calidad
+
+    // Contadores para el reporte de diagnóstico
+    let rejectedLeads: { companyName: string, websiteUrl: string, reason: string }[] = [];
     
-    // 1. DESCUBRIR: Usar la herramienta para encontrar candidatos iniciales (ya filtra duplicados)
+    // 1. DESCUBRIR: Encontrar candidatos iniciales
     const candidates = await searchCompaniesTool({ ...input, limit: candidateLimit, existingDomains: [] });
 
     if (!candidates || candidates.length === 0) {
-        return [];
+        return {
+            leads: [],
+            report: {
+                candidateCount: 0,
+                analyzedCount: 0,
+                rejectedLeads: [],
+            }
+        };
     }
 
     // 2. INVESTIGAR Y ANALIZAR: Procesar cada candidato en paralelo
@@ -70,7 +80,10 @@ const prospectLeadsFlow = ai.defineFlow(
         try {
             // 2a. Obtener fuentes de la web del candidato
             const sources = await getWebsiteContentTool({ websiteUrl: candidate.websiteUrl, maxUrls: 3 });
-            if (!sources || sources.length === 0) return null;
+            if (!sources || sources.length === 0) {
+                rejectedLeads.push({ ...candidate, reason: 'No se pudo extraer contenido de la web.' });
+                return null;
+            }
 
             // 2b. Usar la IA para analizar las fuentes y estructurar el lead
             const { output } = await leadAnalysisPrompt({ 
@@ -78,14 +91,17 @@ const prospectLeadsFlow = ai.defineFlow(
                 websiteUrl: candidate.websiteUrl,
                 sources
             });
-            if (!output) return null;
+            if (!output) {
+                rejectedLeads.push({ ...candidate, reason: 'El análisis de la IA no devolvió un resultado válido.' });
+                return null;
+            }
             
             // Completar el objeto Lead con datos que la IA no genera
             const finalLead: Lead = {
                 ...output,
                 etapa: 'Nuevo',
                 enriquecidoEn: new Date().toISOString(),
-                fuentes: sources.map(s => ({...s, dato: s.excerpt})), // compatibilidad
+                fuentes: sources.map(s => ({...s, dato: s.excerpt})),
             };
             
             // 3. POST-PROCESADO EN CÓDIGO (Cálculo de Fit%)
@@ -94,26 +110,40 @@ const prospectLeadsFlow = ai.defineFlow(
             const positiveMetrics = evaluatedMetrics.filter(m => m?.value === true);
             const fitScore = evaluatedMetrics.length > 0 ? positiveMetrics.length / evaluatedMetrics.length : 0;
 
-            if (fitScore < minFit) return null; // Descartar si no cumple el umbral
+            if (fitScore < minFit) {
+                rejectedLeads.push({ ...candidate, reason: `Fit Score por debajo del umbral (${(fitScore * 100).toFixed(0)}% < ${(minFit * 100)}%)` });
+                return null; // Descartar si no cumple el umbral
+            }
 
             return finalLead;
 
         } catch (error) {
             console.error(`Error processing candidate ${candidate.companyName}:`, error);
+            const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
+            rejectedLeads.push({ ...candidate, reason: `Error en el análisis: ${errorMessage}` });
             return null;
         }
     });
 
     const analyzedLeads = (await Promise.all(analysisPromises)).filter((lead): lead is Lead => lead !== null);
 
-    // 4. SELECCIÓN FINAL: Ordenar por score y devolver el límite final
-    return analyzedLeads
+    // 4. SELECCIÓN FINAL: Ordenar por score y devolver el objeto de salida completo
+    const finalLeads = analyzedLeads
         .sort((a, b) => b.score - a.score)
         .slice(0, finalLimit);
+        
+    return {
+        leads: finalLeads,
+        report: {
+            candidateCount: candidates.length,
+            analyzedCount: finalLeads.length,
+            rejectedLeads: rejectedLeads,
+        }
+    };
   }
 );
 
 // Wrapper para llamar al flujo desde el cliente
-export async function prospectLeads(input: ProspectInput): Promise<Lead[]> {
+export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput> {
     return await prospectLeadsFlow(input);
 }

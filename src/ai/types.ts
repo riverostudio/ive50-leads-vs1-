@@ -9,8 +9,30 @@ export const ProspectInputSchema = z.object({
 });
 export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
-// Esquema para el análisis de un lead
+
+// Esquema para el análisis de un lead individual por parte de la IA
 export const LeadAnalysisSchema = LeadSchema.omit({ enriquecidoEn: true, etapa: true, historial: true, proximaAccion: true });
+
+
+// Esquema para el reporte de diagnóstico
+const ReportSchema = z.object({
+  candidateCount: z.number().describe("Número de candidatos iniciales encontrados."),
+  analyzedCount: z.number().describe("Número de candidatos que fueron analizados y pasaron los filtros."),
+  rejectedLeads: z.array(z.object({
+    companyName: z.string(),
+    websiteUrl: z.string(),
+    reason: z.string().describe("Motivo por el que el lead fue descartado."),
+  })).describe("Lista de leads que fueron descartados durante el proceso."),
+});
+
+
+// Esquema de salida para el flujo de prospección, incluye los leads y el reporte
+export const ProspectOutputSchema = z.object({
+    leads: z.array(LeadSchema),
+    report: ReportSchema,
+});
+export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
+
 
 // Esquemas para searchCompaniesTool
 export const SearchCompaniesInputSchema = z.object({

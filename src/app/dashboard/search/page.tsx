@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -5,16 +6,18 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
-import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle } from 'lucide-react';
+import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, SearchIcon } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { Lead } from '@/lib/types';
+import type { Lead, ProspectOutput } from '@/lib/types';
 import { prospectLeads } from '@/ai/flows/prospect-flow';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 
 const COMUNIDADES_AUTONOMAS = [
   "Toda España", "Andalucía", "Aragón", "Asturias", "Baleares", "Canarias", 
@@ -82,12 +85,62 @@ const SearchResultCard = ({ lead, onSave, isSaving, isSaved }: { lead: Lead, onS
     );
 };
 
+const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null }) => {
+    if (!report) return null;
+
+    return (
+        <div className="w-full mt-8 bg-card/80 border rounded-xl p-6 backdrop-blur-md">
+            <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
+                <FileText className="w-5 h-5 text-primary" />
+                Informe de Diagnóstico
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 text-center">
+                <div className='bg-secondary p-3 rounded-lg'>
+                    <p className='text-2xl font-bold'>{report.candidateCount}</p>
+                    <p className='text-xs text-muted-foreground'>Candidatos Encontrados</p>
+                </div>
+                 <div className='bg-secondary p-3 rounded-lg'>
+                    <p className='text-2xl font-bold'>{report.analyzedCount}</p>
+                    <p className='text-xs text-muted-foreground'>Leads Cualificados</p>
+                </div>
+                 <div className='bg-secondary p-3 rounded-lg'>
+                    <p className='text-2xl font-bold'>{report.rejectedLeads.length}</p>
+                    <p className='text-xs text-muted-foreground'>Leads Descartados</p>
+                </div>
+            </div>
+
+            {report.rejectedLeads.length > 0 && (
+                <div>
+                    <h4 className="font-semibold text-md mb-2">Detalle de Descartados</h4>
+                    <div className='max-h-60 overflow-y-auto custom-scrollbar border rounded-lg'>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Empresa</TableHead>
+                                    <TableHead>Razón del Descarte</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {report.rejectedLeads.map((item, index) => (
+                                    <TableRow key={index}>
+                                        <TableCell className="font-medium">{item.companyName}</TableCell>
+                                        <TableCell>{item.reason}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}
 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [comunidad, setComunidad] = useState('Toda España');
   const [isSearching, setIsSearching] = useState(false);
-  const [results, setResults] = useState<Lead[] | null>(null);
+  const [searchOutput, setSearchOutput] = useState<ProspectOutput | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedLeads, setSavedLeads] = useState<string[]>([]);
 
@@ -102,7 +155,7 @@ export default function SearchPage() {
     }
     
     setIsSearching(true);
-    setResults(null);
+    setSearchOutput(null);
     setError(null);
     setSavedLeads([]);
 
@@ -112,14 +165,16 @@ export default function SearchPage() {
             comunidadAutonoma: comunidad,
         });
         
-        // The response can be null or an array.
-        // We set the results to an empty array if it's null or has no length.
-        setResults(response || []);
+        if (response) {
+            setSearchOutput(response);
+        } else {
+            throw new Error("La respuesta del agente está vacía.");
+        }
 
     } catch (err) {
         console.error("Error prospecting leads:", err);
         setError("Ha ocurrido un error inesperado durante la prospección. Por favor, inténtalo de nuevo.");
-        setResults(null); // Ensure no results are shown on error
+        setSearchOutput(null);
     } finally {
         setIsSearching(false);
     }
@@ -135,7 +190,7 @@ export default function SearchPage() {
       return;
     }
 
-    setSavedLeads(prev => [...prev, lead.id]); // Visually disable button immediately
+    setSavedLeads(prev => [...prev, lead.id]);
 
     try {
       const leadRef = doc(firestore, 'leads', lead.id);
@@ -151,10 +206,13 @@ export default function SearchPage() {
         title: 'Error al guardar',
         description: 'No se pudo guardar el lead en la base de datos.',
       });
-      setSavedLeads(prev => prev.filter(id => id !== lead.id)); // Re-enable button on error
+      setSavedLeads(prev => prev.filter(id => id !== lead.id));
     }
   };
   
+  const results = searchOutput?.leads;
+  const report = searchOutput?.report;
+
   return (
     <div className="relative flex flex-col items-center justify-start min-h-[calc(100vh-140px)] w-full overflow-hidden p-4 md:p-8 pt-16">
       <SearchBackground />
@@ -217,19 +275,20 @@ export default function SearchPage() {
                                 key={lead.id} 
                                 lead={lead} 
                                 onSave={() => handleSaveLead(lead)} 
-                                isSaving={false} // This component doesn't manage the saving state itself
+                                isSaving={savedLeads.includes(lead.id)}
                                 isSaved={savedLeads.includes(lead.id)}
                             />
                         ))}
                     </div>
                 ) : (
                      <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-card/50 border rounded-lg p-8">
-                        <p className="font-semibold text-lg">No se encontraron resultados</p>
+                        <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron resultados</p>
                         <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que cumpla los criterios. Prueba con una búsqueda diferente o más amplia.</p>
                     </div>
                 )}
+                <DiagnosticsPanel report={report || null} />
                  <div className='text-center mt-8'>
-                    <Button variant="outline" onClick={() => { setResults(null); setQuery(''); setError(null); }}>
+                    <Button variant="outline" onClick={() => { setSearchOutput(null); setQuery(''); setError(null); }}>
                         Nueva Búsqueda
                     </Button>
                 </div>
@@ -240,7 +299,7 @@ export default function SearchPage() {
                  <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-destructive/10 border border-destructive/20 rounded-lg p-8">
                     <p className="font-semibold text-lg text-destructive">Error en la Búsqueda</p>
                     <p className="text-destructive/80 mt-1">{error}</p>
-                     <Button variant="outline" onClick={() => { setError(null); setResults(null); }} className='mt-4'>
+                     <Button variant="outline" onClick={() => { setError(null); setSearchOutput(null); }} className='mt-4'>
                         Volver a Intentar
                     </Button>
                 </div>
