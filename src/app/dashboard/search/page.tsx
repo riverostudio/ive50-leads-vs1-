@@ -15,18 +15,9 @@ const Header = () => (
     transition={{ duration: 0.5 }}
     className="text-center"
   >
-    <div className="inline-flex items-center justify-center gap-3">
-      <div className="p-3 bg-primary/10 rounded-xl border border-primary/20">
-        <Bot className="w-8 h-8 text-primary" />
-      </div>
-      <h1 className="text-4xl md:text-5xl font-bold tracking-tighter text-foreground">
-        Explorador Inteligente
-      </h1>
-    </div>
-    <p className="mt-4 text-muted-foreground md:text-lg max-w-2xl mx-auto">
-      Describe el cliente que buscas en lenguaje natural. La IA escaneará la web
-      para encontrar prospectos que encajen con tu perfil.
-    </p>
+    <h1 className="text-4xl md:text-5xl font-bold tracking-tighter text-foreground">
+      Explorador Inteligente
+    </h1>
   </motion.div>
 );
 
