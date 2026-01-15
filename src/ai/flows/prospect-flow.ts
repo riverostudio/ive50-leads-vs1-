@@ -6,7 +6,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit/zod';
+import { z } from 'zod';
 import { searchCompaniesTool, getWebsiteContentTool } from '../tools/prospecting-tools';
 import { LeadSchema, type Lead } from '@/lib/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
