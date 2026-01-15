@@ -15,7 +15,7 @@ import { ProspectInputSchema, LeadAnalysisSchema, type ProspectInput, ProspectOu
 // Prompt para que la IA analice el contenido de una web y lo estructure
 const leadAnalysisPrompt = ai.definePrompt({
     name: 'leadAnalysisPrompt',
-    model: 'gemini-2.5-pro',
+    model: 'gemini-1.5-pro',
     input: { schema: z.object({
         companyName: z.string(),
         websiteUrl: z.string(),
@@ -65,7 +65,7 @@ const prospectLeadsFlow = ai.defineFlow(
     // SMOKE TEST: Verificar que el modelo de IA es accesible antes de empezar
     try {
         await ai.generate({
-            model: 'gemini-2.5-pro', // Se asegura que el test use el modelo correcto
+            model: 'gemini-1.5-pro', // Se asegura que el test use el modelo correcto
             prompt: 'Test prompt',
             config: { temperature: 0 },
         });
