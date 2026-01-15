@@ -5,8 +5,8 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import { SearchCompaniesInputSchema, SearchCompaniesOutputSchema, GetWebsiteContentInputSchema, GetWebsiteContentOutputSchema } from '@/ai/types';
-import { initializeFirebase } from '@/firebase';
 import { collection, getDocs } from 'firebase/firestore';
+import { initializeServerApp } from '@/firebase/server-init';
 
 
 /**
@@ -28,7 +28,7 @@ export const searchCompaniesTool = ai.defineTool(
         console.log(`[searchCompaniesTool] Buscando: "${input.queryText}" en ${input.comunidadAutonoma}`);
         
         // Obtenemos los leads existentes para evitar duplicados
-        const { firestore } = initializeFirebase();
+        const { firestore } = initializeServerApp();
         const leadsRef = collection(firestore, 'leads');
         const existingLeadsSnapshot = await getDocs(leadsRef);
         const existingDomains = existingLeadsSnapshot.docs.map(doc => {
