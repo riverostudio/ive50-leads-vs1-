@@ -7,12 +7,21 @@ const BoolOrUnknown = z.preprocess((v) => {
   return "unknown";
 }, z.union([z.boolean(), z.literal("unknown")]));
 
-
 export const FuenteSchema = z.object({
-  dato: z.string(),
+  id: z.string(),
   url: z.string(),
   nombre: z.string(),
+  extract: z.string().optional(),
 });
+export type Fuente = z.infer<typeof FuenteSchema>;
+
+const createMetricSchema = <T extends z.ZodTypeAny>(valueSchema: T) =>
+  z.object({
+    value: valueSchema.optional(),
+    evidenceIds: z.array(z.string()).optional(),
+    confidence: z.number().optional(),
+    updatedAt: z.string().optional(),
+  });
 
 export const ScoreBreakdownFactorSchema = z.object({
     label: z.string(),
@@ -49,77 +58,77 @@ export const LeadSchema = z.object({
     riesgos: z.string(),
   }).optional(),
   icpFit: z.object({
-    madrid_operativo: BoolOrUnknown.optional(),
-    internacional: BoolOrUnknown.optional(),
-    parcel_fit: BoolOrUnknown.optional(),
-    volumen_estimado: BoolOrUnknown.optional(),
-    exclusiones_detectadas: z.boolean().optional(),
-    gigante_obvio: z.boolean().optional(),
+    madrid_operativo: createMetricSchema(BoolOrUnknown).optional(),
+    internacional: createMetricSchema(BoolOrUnknown).optional(),
+    parcel_fit: createMetricSchema(BoolOrUnknown).optional(),
+    volumen_estimado: createMetricSchema(BoolOrUnknown).optional(),
+    exclusiones_detectadas: z.boolean().optional(), // This is a summary flag, not a metric itself
+    gigante_obvio: z.boolean().optional(), // This is a summary flag
   }).optional(),
   evidencias: z.object({
-    stack_ecommerce: z.string().optional(),
-    idiomas: z.array(z.string()).optional(),
-    shipping_page: z.boolean().optional(),
-    returns_page: z.boolean().optional(),
-    tracking: z.boolean().optional(),
-    señales_almacen: z.boolean().optional(),
-    partner_3pl: z.boolean().optional(),
-    traficoWebEstimado: z.number().optional(),
-    marcasRegistradas: z.array(z.string()).optional(),
-    enlacesRedesSociales: z.array(z.object({ platform: z.string(), url: z.string() })).optional(),
-    mencion_envios_diarios: BoolOrUnknown.optional(),
-    ops_team_size_tier: z.string().optional(), // <5, 5-10, 10-20, 20+
-    alta_frecuencia_devoluciones: BoolOrUnknown.optional(),
+    stack_ecommerce: createMetricSchema(z.string()).optional(),
+    idiomas: createMetricSchema(z.array(z.string())).optional(),
+    shipping_page: createMetricSchema(z.boolean()).optional(),
+    returns_page: createMetricSchema(z.boolean()).optional(),
+    tracking: createMetricSchema(z.boolean()).optional(),
+    señales_almacen: createMetricSchema(z.boolean()).optional(),
+    partner_3pl: createMetricSchema(z.boolean()).optional(),
+    traficoWebEstimado: createMetricSchema(z.number()).optional(),
+    marcasRegistradas: createMetricSchema(z.array(z.string())).optional(),
+    enlacesRedesSociales: createMetricSchema(z.array(z.object({ platform: z.string(), url: z.string() }))).optional(),
+    mencion_envios_diarios: createMetricSchema(BoolOrUnknown).optional(),
+    ops_team_size_tier: createMetricSchema(z.string()).optional(),
+    alta_frecuencia_devoluciones: createMetricSchema(BoolOrUnknown).optional(),
   }).optional(),
   logistica: z.object({
-    volumen_estimado_tier: z.string().optional(),
-    tipo_cliente: z.string().optional(), // B2C, B2B, Mixto
-    destino_probable: z.string().optional(),
-    producto_probable: z.string().optional(),
-    red_flags: z.string().optional(),
-    paisesImport: z.array(z.string()).optional(),
-    paisesExport: z.array(z.string()).optional(),
-    partidasArancelarias: z.array(z.string()).optional(),
-    flujo_internacional: z.enum(["export", "import", "both", "unknown"]).optional(),
-    checkout_multi_moneda: BoolOrUnknown.optional(),
-    checkout_multi_idioma: BoolOrUnknown.optional(),
-    carriers_detectados: z.array(z.string()).optional(),
-    tipo_servicio: z.enum(["express", "economy", "both", "unknown"]).optional(),
-    multi_carrier_detectado: BoolOrUnknown.optional(),
-    aggregator_plataforma_envios: BoolOrUnknown.optional(),
+    volumen_estimado_tier: createMetricSchema(z.string()).optional(),
+    tipo_cliente: createMetricSchema(z.string()).optional(),
+    destino_probable: createMetricSchema(z.string()).optional(),
+    producto_probable: createMetricSchema(z.string()).optional(),
+    red_flags: createMetricSchema(z.string()).optional(),
+    paisesImport: createMetricSchema(z.array(z.string())).optional(),
+    paisesExport: createMetricSchema(z.array(z.string())).optional(),
+    partidasArancelarias: createMetricSchema(z.array(z.string())).optional(),
+    flujo_internacional: createMetricSchema(z.enum(["export", "import", "both", "unknown"])).optional(),
+    checkout_multi_moneda: createMetricSchema(BoolOrUnknown).optional(),
+    checkout_multi_idioma: createMetricSchema(BoolOrUnknown).optional(),
+    carriers_detectados: createMetricSchema(z.array(z.string())).optional(),
+    tipo_servicio: createMetricSchema(z.enum(["express", "economy", "both", "unknown"])).optional(),
+    multi_carrier_detectado: createMetricSchema(BoolOrUnknown).optional(),
+    aggregator_plataforma_envios: createMetricSchema(BoolOrUnknown).optional(),
   }).optional(),
   exclusiones: z.object({
-      dgr_mercancia_peligrosa: BoolOrUnknown.optional(),
-      cadena_frio: BoolOrUnknown.optional(),
-      alimentacion_fresca: BoolOrUnknown.optional(),
-      carga_industrial_pesada: BoolOrUnknown.optional(),
-      paletizacion_sistematica: BoolOrUnknown.optional(),
-      señales_freight: BoolOrUnknown.optional(),
+      dgr_mercancia_peligrosa: createMetricSchema(BoolOrUnknown).optional(),
+      cadena_frio: createMetricSchema(BoolOrUnknown).optional(),
+      alimentacion_fresca: createMetricSchema(BoolOrUnknown).optional(),
+      carga_industrial_pesada: createMetricSchema(BoolOrUnknown).optional(),
+      paletizacion_sistematica: createMetricSchema(BoolOrUnknown).optional(),
+      señales_freight: createMetricSchema(BoolOrUnknown).optional(),
   }).optional(),
   pesoVolumetrico: z.object({
-      peso_real_max_tier: z.string().optional(), // <5, 5-10, 10-25, >25
-      parcel_weight_fit: BoolOrUnknown.optional(),
-      volumetrico_divisor: z.number().optional(),
+      peso_real_max_tier: createMetricSchema(z.string()).optional(),
+      parcel_weight_fit: createMetricSchema(BoolOrUnknown).optional(),
+      volumetrico_divisor: createMetricSchema(z.number()).optional(),
   }).optional(),
   saturacion: z.object({
-      gigante_obvio_saturado: BoolOrUnknown.optional(),
-      marketplace_puro: BoolOrUnknown.optional(),
+      gigante_obvio_saturado: createMetricSchema(BoolOrUnknown).optional(),
+      marketplace_puro: createMetricSchema(BoolOrUnknown).optional(),
   }).optional(),
   estadoOperativo: z.object({
-      status: z.enum(["active", "probably_active", "unclear", "probably_inactive"]).optional(),
-      website_alive: BoolOrUnknown.optional(),
-      señales_recientes: BoolOrUnknown.optional(),
-      hiring_signals_recientes: BoolOrUnknown.optional(),
-      conflict_flags: z.array(z.string()).optional(),
+      status: createMetricSchema(z.enum(["active", "probably_active", "unclear", "probably_inactive"])).optional(),
+      website_alive: createMetricSchema(BoolOrUnknown).optional(),
+      señales_recientes: createMetricSchema(BoolOrUnknown).optional(),
+      hiring_signals_recientes: createMetricSchema(BoolOrUnknown).optional(),
+      conflict_flags: createMetricSchema(z.array(z.string())).optional(),
   }).optional(),
   contactabilidad: z.object({
       canales: z.object({
-          telefono_publico: BoolOrUnknown.optional(),
-          email_publico: BoolOrUnknown.optional(),
-          formulario_contacto: BoolOrUnknown.optional(),
-          linkedin: BoolOrUnknown.optional(),
+          telefono_publico: createMetricSchema(BoolOrUnknown).optional(),
+          email_publico: createMetricSchema(BoolOrUnknown).optional(),
+          formulario_contacto: createMetricSchema(BoolOrUnknown).optional(),
+          linkedin: createMetricSchema(BoolOrUnknown).optional(),
       }).optional(),
-      call_readiness: z.number().optional(), // 0-100
+      call_readiness: createMetricSchema(z.number()).optional(),
   }).optional(),
   callPrep: z.object({
     linkedin_empresa: z.string().optional(),
@@ -133,31 +142,45 @@ export const LeadSchema = z.object({
     usuario: z.string(),
     nota: z.string(),
   })).optional(),
-  metricasFinancieras: z.any().optional(),
-  metricasRiesgo: z.any().optional(),
+  metricasFinancieras: z.object({
+      facturacionAnual: createMetricSchema(z.number()).optional(),
+      ebitda: createMetricSchema(z.number()).optional(),
+      resultadoEjercicio: createMetricSchema(z.number()).optional(),
+      activoTotal: createMetricSchema(z.number()).optional(),
+      patrimonioNeto: createMetricSchema(z.number()).optional(),
+      deudaFinanciera: createMetricSchema(z.number()).optional(),
+      fondoManiobra: createMetricSchema(z.number()).optional(),
+      crecimientoVentas: createMetricSchema(z.number()).optional(),
+      crecimientoBeneficios: createMetricSchema(z.number()).optional(),
+  }).optional(),
+  metricasRiesgo: z.object({
+      ratingPredictivo: createMetricSchema(z.number()).optional(),
+      limiteCreditoRecomendado: createMetricSchema(z.number()).optional(),
+      paydex: createMetricSchema(z.number()).optional(),
+      impagosRegistrados: createMetricSchema(z.object({ existe: z.boolean(), importeTotal: z.number() })).optional(),
+      reclamacionesAdministrativas: createMetricSchema(z.boolean()).optional(),
+  }).optional(),
+  fuentes: z.array(FuenteSchema).optional(),
+  scoreBreakdown: z.array(ScoreBreakdownFactorSchema).optional(),
+  // Deprecated fields
   señales: z.array(z.string()).optional(),
   analisisIA: z.string().optional(),
   proximaAccion: z.object({
     texto: z.string(),
     fecha: z.string(),
   }).optional(),
-  fuentes: z.array(FuenteSchema).optional(),
-  scoreBreakdown: z.array(ScoreBreakdownFactorSchema).optional(),
 });
 
 export type Lead = z.infer<typeof LeadSchema>;
-export type Fuente = z.infer<typeof FuenteSchema>;
 export type ScoreBreakdownFactor = z.infer<typeof ScoreBreakdownFactorSchema>;
-
 export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
 export type ZonaMadrid = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Madrid Norte" | "Otro";
+export type Coordenadas = { lat: number; lng: number; };
+export type SocialLink = { platform: string; url: string; };
 
-export type Coordenadas = {
-  lat: number;
-  lng: number;
-};
-
-export type SocialLink = {
-  platform: string;
-  url: string;
+export type Metric<T> = {
+    value?: T;
+    evidenceIds?: string[];
+    confidence?: number;
+    updatedAt?: string;
 };
