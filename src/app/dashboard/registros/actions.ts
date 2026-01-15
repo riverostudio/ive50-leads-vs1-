@@ -43,19 +43,7 @@ export async function enrichLead(lead: Lead): Promise<{ data?: any; error?: stri
 export async function runLeadSummary(lead: Lead): Promise<{ data?: string; error?: string }> {
     try {
         const result = await summarizeLeadData(lead);
-        const report = result.report;
-
-        // Non-blocking update to save the report to the lead
-        if (report) {
-            const { firestore } = initializeFirebase();
-            const leadRef = doc(firestore, 'leads', lead.id);
-            updateDoc(leadRef, { reporteIA: report }).catch(err => {
-                // Log error if saving the report fails, but don't block the user
-                console.error("Failed to save AI report to Firestore:", err);
-            });
-        }
-        
-        return { data: report };
+        return { data: result.report };
     } catch (error) {
         console.error('Error summarizing lead:', error);
         

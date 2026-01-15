@@ -559,19 +559,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const handleViewReport = async () => {
         if (!lead) return;
         setIsReportOpen(true);
-        
-        if (lead.reporteIA) {
-            setReportContent(lead.reporteIA);
-            return;
-        }
-
+        setReportContent('');
         setIsReportLoading(true);
+
         const result = await runLeadSummary(lead);
+        
         if (result.data) {
             setReportContent(result.data);
-            // The action already saves it, but we can also update local state
-            const updatedLead = { ...lead, reporteIA: result.data };
-            onUpdateLead(updatedLead);
+            // No need to save, just display
         } else {
             setReportContent(`Error al generar el informe: ${result.error}`);
         }
