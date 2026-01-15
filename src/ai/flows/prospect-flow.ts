@@ -11,15 +11,8 @@ import { searchCompaniesTool, getWebsiteContentTool } from '../tools/prospecting
 import { LeadSchema, type Lead } from '@/lib/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
+import { ProspectInputSchema, LeadAnalysisSchema, type ProspectInput } from '@/ai/types';
 
-// Esquema de entrada para el flujo
-export const ProspectInputSchema = z.object({
-  queryText: z.string().describe("La descripción en lenguaje natural del lead a buscar."),
-  comunidadAutonoma: z.string().describe("La comunidad autónoma de España donde buscar. 'Toda España' para buscar a nivel nacional."),
-});
-export type ProspectInput = z.infer<typeof ProspectInputSchema>;
-
-const LeadAnalysisSchema = LeadSchema.omit({ enriquecidoEn: true, etapa: true, historial: true, proximaAccion: true });
 
 // Prompt para que la IA analice el contenido de una web y lo estructure
 const leadAnalysisPrompt = ai.definePrompt({
@@ -55,7 +48,7 @@ const leadAnalysisPrompt = ai.definePrompt({
 
 
 // El flujo principal que orquesta todo el proceso
-export const prospectLeadsFlow = ai.defineFlow(
+const prospectLeadsFlow = ai.defineFlow(
   {
     name: 'prospectLeadsFlow',
     inputSchema: ProspectInputSchema,

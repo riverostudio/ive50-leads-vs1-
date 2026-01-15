@@ -4,6 +4,8 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
+import { SearchCompaniesInputSchema, SearchCompaniesOutputSchema, GetWebsiteContentInputSchema, GetWebsiteContentOutputSchema } from '@/ai/types';
+
 
 /**
  * Herramienta para simular una búsqueda web de empresas.
@@ -14,21 +16,10 @@ export const searchCompaniesTool = ai.defineTool(
         name: 'searchCompaniesTool',
         description: 'Busca empresas en España basadas en una consulta. Filtra duplicados existentes.',
         input: {
-            schema: z.object({
-                queryText: z.string(),
-                comunidadAutonoma: z.string(),
-                limit: z.number(),
-                existingDomains: z.array(z.string()),
-            }),
+            schema: SearchCompaniesInputSchema,
         },
         output: {
-            schema: z.array(
-                z.object({
-                    companyName: z.string(),
-                    websiteUrl: z.string(),
-                    snippet: z.string(),
-                })
-            ),
+            schema: SearchCompaniesOutputSchema,
         },
     },
     async (input) => {
@@ -69,18 +60,10 @@ export const getWebsiteContentTool = ai.defineTool(
         name: 'getWebsiteContentTool',
         description: 'Obtiene el contenido textual de una lista de URLs de un sitio web.',
          input: {
-            schema: z.object({
-                websiteUrl: z.string(),
-                maxUrls: z.number(),
-            }),
+            schema: GetWebsiteContentInputSchema,
         },
         output: {
-            schema: z.array(z.object({
-                id: z.string(),
-                url: z.string(),
-                title: z.string(),
-                excerpt: z.string()
-            })),
+            schema: GetWebsiteContentOutputSchema,
         },
     },
     async (input) => {
