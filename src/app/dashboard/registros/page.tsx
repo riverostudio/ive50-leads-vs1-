@@ -528,9 +528,6 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 const updatedLead: Lead = {
                     ...lead,
                     ...enrichedData,
-                    enriquecidoEn: new Date().toISOString(),
-                    etapa: lead.etapa === 'Nuevo' ? 'Investigando' : lead.etapa,
-                    reporteIA: '', // Clear old report
                 };
 
                 const processUpdate = () => {
@@ -566,7 +563,6 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         
         if (result.data) {
             setReportContent(result.data);
-            // No need to save, just display
         } else {
             setReportContent(`Error al generar el informe: ${result.error}`);
         }
@@ -841,8 +837,13 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <AlertDialogHeader>
                     <AlertDialogTitle>Error en el Análisis</AlertDialogTitle>
                     <AlertDialogDescription>
-                        <div>La IA no pudo completar el enriquecimiento para <span className='font-bold text-foreground'>{lead.empresa}</span>.</div>
-                        <div className='mt-2 text-xs bg-destructive/10 p-2 rounded-md font-mono'>{enrichmentError}</div>
+                      <span>
+                        La IA no pudo completar el enriquecimiento para{" "}
+                        <span className="font-bold text-foreground">{lead.empresa}</span>.
+                      </span>
+                      <span className="mt-2 block text-xs bg-destructive/10 p-2 rounded-md font-mono whitespace-pre-wrap break-words">
+                        {enrichmentError}
+                      </span>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -1208,5 +1209,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    
