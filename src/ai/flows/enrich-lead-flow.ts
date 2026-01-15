@@ -72,11 +72,11 @@ const enrichLeadPrompt = ai.definePrompt({
   por_que_encaja: Why it fits our ideal customer profile.
   riesgos: Key risks or red flags (e.g., product type, low volume signals).
 
-  icpFit (Ideal Customer Profile Checklist):
-  madrid_operativo: Does it have a physical, operational HQ in Madrid? (true/false/'unknown')
-  internacional: Does it ship internationally? (true/false/'unknown')
-  parcel_fit: Are its products suitable for parcel shipping? (true/false/'unknown')
-  volumen_estimado: Do signals suggest >50 parcels/day? (true/false/'unknown')
+  icpFit (Ideal Customer Profile Checklist): For each item, return a boolean true/false or the string 'unknown'.
+  madrid_operativo: Does it have a physical, operational HQ in Madrid?
+  internacional: Does it ship internationally?
+  parcel_fit: Are its products suitable for parcel shipping?
+  volumen_estimado: Do signals suggest >50 parcels/day?
 
   evidencias:
   stack_ecommerce: E-commerce platform detected (Shopify, WooCommerce, etc.).
