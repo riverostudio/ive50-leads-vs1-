@@ -4,11 +4,7 @@ import { z } from 'zod';
 export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
 export const ZONAS: ZonaMadrid[] = ["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"];
 
-const BoolOrUnknown = z.preprocess((v) => {
-  if (v === "true" || v === true) return true;
-  if (v === "false" || v === false) return false;
-  return "unknown";
-}, z.union([z.boolean(), z.literal("unknown")]));
+const BoolOrUnknown = z.enum(["true", "false", "unknown"]);
 
 export const FuenteSchema = z.object({
   id: z.string(),
@@ -72,11 +68,11 @@ export const LeadSchema = z.object({
   evidencias: z.object({
     stack_ecommerce: createMetricSchema(z.string()).optional(),
     idiomas: createMetricSchema(z.array(z.string())).optional(),
-    shipping_page: createMetricSchema(z.boolean()).optional(),
-    returns_page: createMetricSchema(z.boolean()).optional(),
-    tracking: createMetricSchema(z.boolean()).optional(),
-    señales_almacen: createMetricSchema(z.boolean()).optional(),
-    partner_3pl: createMetricSchema(z.boolean()).optional(),
+    shipping_page: createMetricSchema(BoolOrUnknown).optional(),
+    returns_page: createMetricSchema(BoolOrUnknown).optional(),
+    tracking: createMetricSchema(BoolOrUnknown).optional(),
+    señales_almacen: createMetricSchema(BoolOrUnknown).optional(),
+    partner_3pl: createMetricSchema(BoolOrUnknown).optional(),
     traficoWebEstimado: createMetricSchema(z.number()).optional(),
     marcasRegistradas: createMetricSchema(z.array(z.string())).optional(),
     enlacesRedesSociales: createMetricSchema(z.array(z.object({ platform: z.string(), url: z.string() }))).optional(),

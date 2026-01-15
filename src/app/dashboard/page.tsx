@@ -686,7 +686,7 @@ export default function DashboardPage() {
                             title="Internacional"
                         >
                             <Globe className="w-3 h-3 text-sky-500" />
-                            <span>{lead.icpFit?.internacional?.value ? 'Sí' : 'No'}</span>
+                            <span>{lead.icpFit?.internacional?.value === 'true' ? 'Sí' : 'No'}</span>
                         </div>
                         </div>
                         <div className="flex justify-end mt-2">

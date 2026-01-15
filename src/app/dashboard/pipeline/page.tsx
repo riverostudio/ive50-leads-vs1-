@@ -392,7 +392,7 @@ const IcpChecklistItem = ({
   value,
 }: {
   label: string;
-  value: boolean | 'unknown';
+  value: 'true' | 'false' | 'unknown';
 }) => {
   const statusClasses = {
     true: 'bg-emerald-500/10 text-emerald-600',
@@ -409,12 +409,12 @@ const IcpChecklistItem = ({
     <div
       className={cn(
         'flex items-center justify-between p-2 rounded-lg text-sm',
-        statusClasses[String(value) as keyof typeof statusClasses]
+        statusClasses[value as keyof typeof statusClasses]
       )}
     >
       <span className="font-medium">{label}</span>
       <span className="font-bold text-xs px-2 py-1 rounded-full bg-background/50">
-        {statusText[String(value) as keyof typeof statusText]}
+        {statusText[value as keyof typeof statusText]}
       </span>
     </div>
   );
@@ -504,10 +504,10 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
 
                         <InfoCard icon={Target} title="ICP Fit (Checklist)">
                             <div className="space-y-1.5">
-                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={lead.icpFit?.madrid_operativo?.value ?? 'unknown'} />
-                                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional?.value ?? 'unknown'} />
-                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={lead.icpFit?.parcel_fit?.value ?? 'unknown'} />
-                                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit?.volumen_estimado?.value ?? 'unknown'} />
+                                <IcpChecklistItem label="Ubicación Madrid (Operativa)" value={(lead.icpFit?.madrid_operativo?.value ?? 'unknown') as 'true'|'false'|'unknown'} />
+                                <IcpChecklistItem label="Actividad Internacional" value={(lead.icpFit?.internacional?.value ?? 'unknown') as 'true'|'false'|'unknown'} />
+                                <IcpChecklistItem label="Formato Parcel (&lt;25kg)" value={(lead.icpFit?.parcel_fit?.value ?? 'unknown') as 'true'|'false'|'unknown'} />
+                                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={(lead.icpFit?.volumen_estimado?.value ?? 'unknown') as 'true'|'false'|'unknown'} />
                             </div>
                         </InfoCard>
                         

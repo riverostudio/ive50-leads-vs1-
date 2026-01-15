@@ -164,7 +164,7 @@ export const IcpChecklistItem = ({
   tooltip
 }: {
   label: string;
-  value: boolean | 'unknown';
+  value: 'true' | 'false' | 'unknown';
   tooltip?: string;
 }) => {
   const statusClasses = {
@@ -182,12 +182,12 @@ export const IcpChecklistItem = ({
     <div
       className={cn(
         'flex items-center justify-between p-2 rounded-lg text-sm',
-        statusClasses[String(value) as keyof typeof statusClasses]
+        statusClasses[value as keyof typeof statusClasses]
       )}
     >
       <span className="font-medium">{label}</span>
       <span className="font-bold text-xs px-2 py-1 rounded-full bg-background/50">
-        {statusText[String(value) as keyof typeof statusText]}
+        {statusText[value as keyof typeof statusText]}
       </span>
     </div>
   );
@@ -432,7 +432,8 @@ const EvidencePopover = ({ evidenceIds, sources }: { evidenceIds: string[]; sour
 const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { label: string; value: string | React.ReactNode; icon?: React.ElementType; tooltip?: string, metric?: Metric<any>, sources?: Fuente[] }) => {
   if (!value && typeof value !== 'number' && typeof value !== 'boolean' && (!metric || metric.value === undefined)) return null;
 
-  const displayValue = metric?.value !== undefined ? metric.value : value;
+  const displayValue = metric?.value !== undefined ? String(metric.value) === 'true' ? 'Sí' : String(metric.value) === 'false' ? 'No' : metric.value : value;
+
 
   const content = (
     <div className="flex items-start gap-3 text-sm py-1.5 border-b border-border/50">
@@ -600,7 +601,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const sources = lead.fuentes || [];
 
 
-    const needsReview = !lead.icpFit?.madrid_operativo?.value || !lead.icpFit.internacional?.value || !lead.icpFit.volumen_estimado?.value || !lead.icpFit.parcel_fit?.value || lead.icpFit.exclusiones_detectadas;
+    const needsReview = !lead.icpFit?.madrid_operativo?.value || lead.icpFit?.madrid_operativo?.value !== 'true' || !lead.icpFit.internacional?.value || lead.icpFit.internacional?.value !== 'true' || !lead.icpFit.volumen_estimado?.value || lead.icpFit.volumen_estimado?.value !== 'true' || !lead.icpFit.parcel_fit?.value || lead.icpFit.parcel_fit?.value !== 'true' || lead.icpFit.exclusiones_detectadas;
 
   return (
     <div className="h-full flex flex-col bg-secondary/30">
@@ -694,10 +695,10 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
 
         <InfoCard icon={Target} title="ICP Fit (Checklist)">
             <div className="space-y-1.5">
-                <IcpChecklistItem label="Operativa en Madrid" value={lead.icpFit?.madrid_operativo?.value ?? 'unknown'} tooltip="Mide si hay sede/almacén/centro expedición en la zona seleccionada."/>
-                <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional?.value ?? 'unknown'} tooltip="Mide señales de envíos fuera de España (export/import)." />
-                <IcpChecklistItem label="Formato Parcel" value={lead.icpFit?.parcel_fit?.value ?? 'unknown'} tooltip="Mide la compatibilidad general con paquetería parcel (no freight)." />
-                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={lead.icpFit?.volumen_estimado?.value ?? 'unknown'} tooltip="Mide si la operativa parece intensiva (el filtro crítico)." />
+                <IcpChecklistItem label="Operativa en Madrid" value={(lead.icpFit?.madrid_operativo?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Mide si hay sede/almacén/centro expedición en la zona seleccionada."/>
+                <IcpChecklistItem label="Actividad Internacional" value={(lead.icpFit?.internacional?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Mide señales de envíos fuera de España (export/import)." />
+                <IcpChecklistItem label="Formato Parcel" value={(lead.icpFit?.parcel_fit?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Mide la compatibilidad general con paquetería parcel (no freight)." />
+                <IcpChecklistItem label="Volumen >50/día (Estimado)" value={(lead.icpFit?.volumen_estimado?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Mide si la operativa parece intensiva (el filtro crítico)." />
             </div>
         </InfoCard>
 
@@ -706,11 +707,11 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <div className="space-y-1">
                     <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce?.value || 'No detectado'} metric={evid?.stack_ecommerce} sources={sources} tooltip="Mide la plataforma/tecnología (señal de ecom)." />
                     <DataPoint icon={Languages} label="Idiomas Web" value={(Array.isArray(evid?.idiomas?.value) ? evid.idiomas.value.join(', ') : '') || 'N/A'} metric={evid?.idiomas} sources={sources} tooltip="Mide el nivel de internacionalización." />
-                    <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page?.value ? 'Sí' : 'No'} metric={evid?.shipping_page} sources={sources} tooltip="Mide si hay información de shipping." />
-                    <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page?.value ? 'Sí' : 'No'} metric={evid?.returns_page} sources={sources} tooltip="Mide si gestionan returns (típico alto volumen)." />
-                    <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking?.value ? 'Sí' : 'No'} metric={evid?.tracking} sources={sources} tooltip="Mide si ofrecen seguimiento (madurez logística)." />
-                    <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" value={evid?.señales_almacen?.value ? 'Sí' : 'No'} metric={evid?.señales_almacen} sources={sources} tooltip="Mide ofertas de logística/warehouse (proxy de actividad)." />
-                    <DataPoint icon={Handshake} label="Partner 3PL Detectado" value={evid?.partner_3pl?.value ? 'Sí' : 'No'} metric={evid?.partner_3pl} sources={sources} tooltip="Mide si usan fulfillment/operador logístico." />
+                    <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page?.value === 'true' ? 'Sí' : 'No'} metric={evid?.shipping_page} sources={sources} tooltip="Mide si hay información de shipping." />
+                    <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page?.value === 'true' ? 'Sí' : 'No'} metric={evid?.returns_page} sources={sources} tooltip="Mide si gestionan returns (típico alto volumen)." />
+                    <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking?.value === 'true' ? 'Sí' : 'No'} metric={evid?.tracking} sources={sources} tooltip="Mide si ofrecen seguimiento (madurez logística)." />
+                    <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" value={evid?.señales_almacen?.value === 'true' ? 'Sí' : 'No'} metric={evid?.señales_almacen} sources={sources} tooltip="Mide ofertas de logística/warehouse (proxy de actividad)." />
+                    <DataPoint icon={Handshake} label="Partner 3PL Detectado" value={evid?.partner_3pl?.value === 'true' ? 'Sí' : 'No'} metric={evid?.partner_3pl} sources={sources} tooltip="Mide si usan fulfillment/operador logístico." />
                 </div>
             </InfoCard>
             <InfoCard icon={GitBranch} title="Análisis Logístico">
@@ -728,12 +729,12 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         
         <InfoCard icon={ShieldOff} title="Exclusiones y Carga">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
-                <IcpChecklistItem label="Mercancía Peligrosa (DGR)" value={exclus?.dgr_mercancia_peligrosa?.value ?? 'unknown'} tooltip="Excluir si se detectan señales de mercancía peligrosa." />
-                <IcpChecklistItem label="Cadena de Frío" value={exclus?.cadena_frio?.value ?? 'unknown'} tooltip="Excluir si requiere temperatura controlada." />
-                <IcpChecklistItem label="Alimentación Fresca" value={exclus?.alimentacion_fresca?.value ?? 'unknown'} tooltip="Excluir si es producto fresco." />
-                <IcpChecklistItem label="Carga Industrial Pesada" value={exclus?.carga_industrial_pesada?.value ?? 'unknown'} tooltip="Normalmente no es paquetería." />
-                <IcpChecklistItem label="Paletización Sistemática" value={exclus?.paletizacion_sistematica?.value ?? 'unknown'} tooltip="Excluir si operan con palets como norma." />
-                <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={exclus?.señales_freight?.value ?? 'unknown'} tooltip="Excluir si aparece carga/FTL/LTL." />
+                <IcpChecklistItem label="Mercancía Peligrosa (DGR)" value={(exclus?.dgr_mercancia_peligrosa?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Excluir si se detectan señales de mercancía peligrosa." />
+                <IcpChecklistItem label="Cadena de Frío" value={(exclus?.cadena_frio?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Excluir si requiere temperatura controlada." />
+                <IcpChecklistItem label="Alimentación Fresca" value={(exclus?.alimentacion_fresca?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Excluir si es producto fresco." />
+                <IcpChecklistItem label="Carga Industrial Pesada" value={(exclus?.carga_industrial_pesada?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Normalmente no es paquetería." />
+                <IcpChecklistItem label="Paletización Sistemática" value={(exclus?.paletizacion_sistematica?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Excluir si operan con palets como norma." />
+                <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={(exclus?.señales_freight?.value ?? 'unknown') as 'true'|'false'|'unknown'} tooltip="Excluir si aparece carga/FTL/LTL." />
             </div>
         </InfoCard>
         
@@ -775,16 +776,16 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
             <InfoCard icon={PhoneForwarded} title="Contactabilidad">
                 <DataPoint icon={CheckCircle} label="Nivel de Preparación" value={contact?.call_readiness?.value ? `${contact.call_readiness.value}/100` : 'N/A'} metric={contact?.call_readiness} sources={sources} tooltip="Puntuación que mide si el lead está listo para ser contactado." />
-                <DataPoint icon={Phone} label="Teléfono Público" value={contact?.canales?.telefono_publico?.value ? 'Sí' : 'No'} metric={contact?.canales?.telefono_publico} sources={sources} tooltip="Indica si se ha encontrado un teléfono de contacto público." />
-                <DataPoint icon={Mail} label="Email Público" value={contact?.canales?.email_publico?.value ? 'Sí' : 'No'} metric={contact?.canales?.email_publico} sources={sources} tooltip="Indica si se ha encontrado un email de contacto público." />
-                <DataPoint icon={NotebookText} label="Formulario de Contacto" value={contact?.canales?.formulario_contacto?.value ? 'Sí' : 'No'} metric={contact?.canales?.formulario_contacto} sources={sources} tooltip="Indica si la web tiene un formulario de contacto." />
-                <DataPoint icon={Linkedin} label="LinkedIn" value={contact?.canales?.linkedin?.value ? 'Sí' : 'No'} metric={contact?.canales?.linkedin} sources={sources} tooltip="Indica si la empresa tiene perfil en LinkedIn."/>
+                <DataPoint icon={Phone} label="Teléfono Público" value={contact?.canales?.telefono_publico?.value === 'true' ? 'Sí' : 'No'} metric={contact?.canales?.telefono_publico} sources={sources} tooltip="Indica si se ha encontrado un teléfono de contacto público." />
+                <DataPoint icon={Mail} label="Email Público" value={contact?.canales?.email_publico?.value === 'true' ? 'Sí' : 'No'} metric={contact?.canales?.email_publico} sources={sources} tooltip="Indica si se ha encontrado un email de contacto público." />
+                <DataPoint icon={NotebookText} label="Formulario de Contacto" value={contact?.canales?.formulario_contacto?.value === 'true' ? 'Sí' : 'No'} metric={contact?.canales?.formulario_contacto} sources={sources} tooltip="Indica si la web tiene un formulario de contacto." />
+                <DataPoint icon={Linkedin} label="LinkedIn" value={contact?.canales?.linkedin?.value === 'true' ? 'Sí' : 'No'} metric={contact?.canales?.linkedin} sources={sources} tooltip="Indica si la empresa tiene perfil en LinkedIn."/>
             </InfoCard>
             <InfoCard icon={Activity} title="Estado Operativo">
                  <DataPoint icon={Activity} label="Estado" value={op?.status?.value || 'unclear'} metric={op?.status} sources={sources} tooltip="Estado real de la empresa cruzando múltiples señales."/>
-                 <DataPoint icon={Globe} label="Web Activa" value={op?.website_alive?.value ? 'Sí' : 'No'} metric={op?.website_alive} sources={sources} tooltip="La web responde y muestra actividad reciente."/>
-                 <DataPoint icon={Sparkles} label="Señales Recientes" value={op?.señales_recientes?.value ? 'Sí' : 'No'} metric={op?.señales_recientes} sources={sources} tooltip="Noticias, posts o actualizaciones recientes."/>
-                 <DataPoint icon={Briefcase} label="Contratación Reciente" value={op?.hiring_signals_recientes?.value ? 'Sí' : 'No'} metric={op?.hiring_signals_recientes} sources={sources} tooltip="Ofertas de empleo recientes."/>
+                 <DataPoint icon={Globe} label="Web Activa" value={op?.website_alive?.value === 'true' ? 'Sí' : 'No'} metric={op?.website_alive} sources={sources} tooltip="La web responde y muestra actividad reciente."/>
+                 <DataPoint icon={Sparkles} label="Señales Recientes" value={op?.señales_recientes?.value === 'true' ? 'Sí' : 'No'} metric={op?.señales_recientes} sources={sources} tooltip="Noticias, posts o actualizaciones recientes."/>
+                 <DataPoint icon={Briefcase} label="Contratación Reciente" value={op?.hiring_signals_recientes?.value === 'true' ? 'Sí' : 'No'} metric={op?.hiring_signals_recientes} sources={sources} tooltip="Ofertas de empleo recientes."/>
                  <DataPoint icon={AlertTriangle} label="Conflictos de Datos" value={(Array.isArray(op?.conflict_flags?.value) ? op.conflict_flags.value.join(', ') : '') || 'Ninguno'} metric={op?.conflict_flags} sources={sources} tooltip="Contradicciones entre la base de datos y la web." />
             </InfoCard>
         </div>
