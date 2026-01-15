@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -6,7 +7,7 @@ import { LeadSchema, type Lead } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { v4 as uuidv4 } from 'uuid';
 
-export const ProspectInputSchema = z.object({
+const ProspectInputSchema = z.object({
   query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
   region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
 });
@@ -19,7 +20,7 @@ const RejectedLeadSchema = z.object({
   details: z.string().optional(),
 });
 
-export const ProspectOutputSchema = z.object({
+const ProspectOutputSchema = z.object({
   leads: z.array(LeadSchema),
   report: z.object({
     candidateCount: z.number(),
@@ -32,7 +33,6 @@ export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 
 const leadAnalysisPrompt = ai.definePrompt({
   name: 'leadAnalysisPrompt',
-  // Use the full model name as confirmed by the user.
   model: 'models/gemini-2.5-pro',
   tools: [findCompaniesTool, getCompanyWebsiteContentTool],
   input: {
