@@ -11,4 +11,6 @@ export const ai = genkit({
         apiKey: process.env.GEMINI_API_KEY,
     }),
   ],
+  // IMPORTANTE: Usamos el nombre completo que devuelve la API
+  model: 'models/gemini-2.5-pro',
 });
