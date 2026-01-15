@@ -89,12 +89,12 @@ const prospectLeadsFlow = ai.defineFlow(
             const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
 
             // If website content is minimal or indicates an error, reject it early.
-            if (websiteContent.length < 100 || websiteContent.includes('Error 404')) {
+            if (websiteContent.length < 200 || websiteContent.startsWith('Error:')) {
                 rejectedLeads.push({
                     companyName: candidate.name,
                     websiteUrl: candidate.website,
                     reason: 'Contenido web insuficiente o inválido',
-                    details: websiteContent.substring(0, 100),
+                    details: websiteContent.substring(0, 200),
                 });
                 continue;
             }
@@ -114,6 +114,7 @@ const prospectLeadsFlow = ai.defineFlow(
                 ...lead,
                 id: uuidv4(), // Ensure a unique ID is always generated
                 etapa: 'Nuevo',
+                empresa: candidate.name, // Use the name from the search result
                 web: candidate.website,
               };
 
@@ -124,7 +125,7 @@ const prospectLeadsFlow = ai.defineFlow(
                       companyName: candidate.name,
                       websiteUrl: candidate.website,
                       reason: 'Bajo score de cualificación',
-                      details: lead.decision?.razon || 'Sin detalles.',
+                      details: lead.decision?.razon || 'El modelo consideró que no era un buen lead.',
                   });
               }
             } else {
@@ -136,10 +137,11 @@ const prospectLeadsFlow = ai.defineFlow(
                 });
             }
         } catch (error: any) {
+            console.error(`[prospectLeadsFlow] Error processing candidate ${candidate.name}:`, error);
             rejectedLeads.push({
                 companyName: candidate.name,
                 websiteUrl: candidate.website,
-                reason: 'Error durante el proceso',
+                reason: 'Error durante el análisis del agente',
                 details: error.message || String(error),
             });
         }
