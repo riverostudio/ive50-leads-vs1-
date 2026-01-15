@@ -1,8 +1,10 @@
+import 'dotenv/config';
 import { genkit } from 'genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 
-// This is a shared Genkit instance that can be used by all flows.
-// It is initialized with the Google AI plugin.
+// Esta es la instancia centralizada y compartida de Genkit.
+// Se inicializa con el plugin de Google AI y la API Key desde las variables de entorno.
+// Todo el proyecto debe importar esta instancia 'ai'.
 export const ai = genkit({
   plugins: [
     googleAI({

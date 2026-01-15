@@ -1,23 +1,20 @@
-// This file is for local development and testing of Genkit flows.
-// It is not included in the production build.
+// Este archivo es para el desarrollo local y pruebas de los flujos de Genkit.
+// No se incluye en el build de producción.
 import 'dotenv/config'; // Carga las variables de entorno desde .env
 
-import { genkit } from "genkit";
-import { googleAI } from "@genkit-ai/google-genai";
+// Importa la instancia 'ai' ya configurada desde el archivo central.
+import { ai } from "./genkit";
 
-// Import your flows here
+// Importa tus flujos y herramientas
 import { prospectLeadsFlow } from "./flows/prospect-flow";
 import * as tools from './tools/prospecting-tools';
 
-
-export default genkit({
-    plugins: [
-        googleAI({
-            apiVersion: "v1beta",
-        }),
-    ],
+// Exporta una configuración para el runner de desarrollo local de Genkit.
+// Ya no define plugins aquí, ya que se heredan de la instancia 'ai' importada.
+export default {
+    ...ai.config,
     flows: [prospectLeadsFlow],
     tools: Object.values(tools),
     logLevel: "debug",
     enableTracingAndMetrics: true,
-});
+};
