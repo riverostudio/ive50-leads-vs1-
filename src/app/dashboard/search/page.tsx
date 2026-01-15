@@ -19,6 +19,7 @@ import { useFirestore } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 const COMUNIDADES_AUTONOMAS = [
   "Toda España", "Andalucía", "Aragón", "Asturias", "Baleares", "Canarias", 
@@ -126,19 +127,28 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
                                     <TableRow key={index}>
                                         <TableCell className="font-medium">{item.companyName}</TableCell>
                                         <TableCell>
-                                            <div className='flex items-center gap-1'>
-                                                <span>{item.reason}</span>
-                                                {item.details && (
-                                                    <Tooltip>
-                                                        <TooltipTrigger>
-                                                            <Info className="w-3.5 h-3.5 text-muted-foreground cursor-pointer" />
-                                                        </TooltipTrigger>
-                                                        <TooltipContent className='max-w-xs'>
-                                                            <p className='font-mono text-xs'>{item.details}</p>
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                )}
-                                            </div>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <span className="cursor-pointer hover:underline flex items-center gap-1">
+                                                        {item.reason}
+                                                        {item.details && <Info className="w-3.5 h-3.5 text-muted-foreground" />}
+                                                    </span>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Detalle del Error: {item.reason}</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        <p className="mt-2 mb-4">Este es el error técnico completo devuelto por el sistema. Esta información es útil para depurar el problema.</p>
+                                                        <div className="bg-secondary p-3 rounded-md text-xs text-foreground font-mono max-h-60 overflow-auto">
+                                                            <pre className='whitespace-pre-wrap'>{item.details || 'No hay detalles adicionales.'}</pre>
+                                                        </div>
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cerrar</AlertDialogCancel>
+                                                </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
                                         </TableCell>
                                     </TableRow>
                                 ))}
