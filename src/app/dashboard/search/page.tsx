@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -10,7 +9,7 @@ import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, Fil
 import { useSearch } from '@/hooks/use-search-store';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Lead, ProspectOutput } from '@/lib/types';
-import { prospectLeads } from '@/ai/flows/prospect-flow';
+// import { prospectLeads } from '@/ai/flows/prospect-flow';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -184,31 +183,11 @@ export default function SearchPage() {
     setError(null);
     setSavedLeads([]);
 
-    try {
-        const response = await prospectLeads({
-            queryText: query,
-            comunidadAutonoma: comunidad,
-        });
-        
-        if (!response) {
-            throw new Error("El agente no devolvió ninguna respuesta.");
-        }
-        
-        // Ahora response es ProspectOutput, así que podemos establecerlo directamente
-        setSearchOutput(response);
-
-        if (response.leads.length === 0 && response.report.candidateCount === 0) {
-            // Caso especial: no se encontraron candidatos iniciales. No es un error.
-        }
-
-    } catch (err) {
-        console.error("Error prospecting leads:", err);
-        const errorMessage = err instanceof Error ? err.message : "Error desconocido";
-        setError(`Ha ocurrido un error inesperado durante la prospección: ${errorMessage}`);
-        setSearchOutput(null);
-    } finally {
-        setIsSearching(false);
-    }
+    // Simulate a delay and show error
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    
+    setError("La función de búsqueda con IA está temporalmente deshabilitada. Por favor, inténtalo más tarde.");
+    setIsSearching(false);
   };
 
   const handleSaveLead = async (lead: Lead) => {
@@ -348,5 +327,3 @@ export default function SearchPage() {
     </TooltipProvider>
   );
 }
-
-    
