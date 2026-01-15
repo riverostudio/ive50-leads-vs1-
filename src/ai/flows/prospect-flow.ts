@@ -28,7 +28,7 @@ const leadAnalysisPrompt = ai.definePrompt({
     })},
     output: { schema: LeadAnalysisSchema },
     // Se corrige la referencia al modelo para usar la forma robusta de Genkit
-    model: googleAI.model('gemini-1.5-pro'),
+    model: 'gemini-1.5-pro',
     prompt: `Actúa como un analista de negocio experto en cualificar leads para una empresa de logística en España.
     Tu única fuente de verdad es la información contenida en el array 'sources'. NO puedes usar conocimiento externo.
     Tu misión es rellenar todos los campos del esquema de salida (LeadSchema) para la empresa: {{{companyName}}}.
@@ -67,7 +67,7 @@ const prospectLeadsFlow = ai.defineFlow(
     // SMOKE TEST: Verificar que el modelo de IA es accesible antes de empezar
     try {
         await ai.generate({
-            model: googleAI.model('gemini-1.5-pro'),
+            model: 'gemini-1.5-pro',
             prompt: 'Test prompt',
             config: { temperature: 0 },
         });
