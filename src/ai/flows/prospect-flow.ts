@@ -15,6 +15,7 @@ import { ProspectInputSchema, LeadAnalysisSchema, type ProspectInput, ProspectOu
 // Prompt para que la IA analice el contenido de una web y lo estructure
 const leadAnalysisPrompt = ai.definePrompt({
     name: 'leadAnalysisPrompt',
+    model: 'gemini-2.5-pro',
     input: { schema: z.object({
         companyName: z.string(),
         websiteUrl: z.string(),
@@ -26,7 +27,6 @@ const leadAnalysisPrompt = ai.definePrompt({
         }))
     })},
     output: { schema: LeadAnalysisSchema },
-    // NO se especifica el modelo aquí para que use el por defecto de genkit.ts
     prompt: `Actúa como un analista de negocio experto en cualificar leads para una empresa de logística en España.
     Tu única fuente de verdad es la información contenida en el array 'sources'. NO puedes usar conocimiento externo.
     Tu misión es rellenar todos los campos del esquema de salida (LeadSchema) para la empresa: {{{companyName}}}.
@@ -65,7 +65,7 @@ const prospectLeadsFlow = ai.defineFlow(
     // SMOKE TEST: Verificar que el modelo de IA es accesible antes de empezar
     try {
         await ai.generate({
-            model: 'gemini-1.5-flash', // Se asegura que el test use el modelo correcto
+            model: 'gemini-2.5-pro', // Se asegura que el test use el modelo correcto
             prompt: 'Test prompt',
             config: { temperature: 0 },
         });
