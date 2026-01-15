@@ -1,6 +1,14 @@
 
 import { z } from 'zod';
 
+const BoolOrUnknown = z.preprocess((v) => {
+  if (v === "true") return true;
+  if (v === "false") return false;
+  if (v === "") return "unknown";
+  return v;
+}, z.union([z.boolean(), z.literal("unknown")]));
+
+
 export const FuenteSchema = z.object({
   dato: z.string(),
   url: z.string(),
@@ -35,10 +43,10 @@ export const LeadSchema = z.object({
     riesgos: z.string(),
   }).optional(),
   icpFit: z.object({
-    madrid_operativo: z.union([z.boolean(), z.enum(['unknown'])]),
-    internacional: z.union([z.boolean(), z.enum(['unknown'])]),
-    parcel_fit: z.union([z.boolean(), z.enum(['unknown'])]),
-    volumen_estimado: z.union([z.boolean(), z.enum(['unknown'])]),
+    madrid_operativo: BoolOrUnknown,
+    internacional: BoolOrUnknown,
+    parcel_fit: BoolOrUnknown,
+    volumen_estimado: BoolOrUnknown,
     exclusiones_detectadas: z.boolean().optional(),
     gigante_obvio: z.boolean().optional(),
   }).optional(),

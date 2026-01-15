@@ -13,7 +13,21 @@ export async function enrichLead(lead: Lead): Promise<{ data?: any; error?: stri
         const enrichedData = await enrichLeadData(lead);
         // Clean the data to remove any 'undefined' values before saving to Firestore.
         const cleanedData = JSON.parse(JSON.stringify(enrichedData));
-        return { data: cleanedData };
+
+        const { firestore } = initializeFirebase();
+        const leadRef = doc(firestore, 'leads', lead.id);
+
+        const updatePayload = {
+            ...cleanedData,
+            enriquecidoEn: new Date().toISOString(),
+        };
+
+        // Non-blocking update
+        updateDoc(leadRef, updatePayload).catch(err => {
+            console.error("Failed to save enriched data to Firestore:", err);
+        });
+
+        return { data: updatePayload };
     } catch (error) {
         console.error('Error enriching lead:', error);
         

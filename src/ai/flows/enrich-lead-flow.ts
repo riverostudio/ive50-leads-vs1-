@@ -51,7 +51,7 @@ const enrichLeadPrompt = ai.definePrompt({
   - Sector: {{{sector}}}
 
   Your Goal:
-  Fill out the following data structure based on public web data. Be factual and infer when necessary, stating your confidence. For each piece of data, provide the source URL you used.
+  Fill out the following data structure based on public web data. Be factual and infer when necessary, stating your confidence. For each piece of data, provide the source URL you used. Return JSON booleans true/false (without quotes). Use the string 'unknown' only when you cannot determine.
 
   CRITICAL REQUIREMENTS for a good lead:
   1.  Location: Must have an operational HQ in Madrid.
@@ -73,10 +73,10 @@ const enrichLeadPrompt = ai.definePrompt({
   riesgos: Key risks or red flags (e.g., product type, low volume signals).
 
   icpFit (Ideal Customer Profile Checklist): For each item, return a boolean true/false or the string 'unknown'.
-  madrid_operativo: Does it have a physical, operational HQ in Madrid?
-  internacional: Does it ship internationally?
-  parcel_fit: Are its products suitable for parcel shipping?
-  volumen_estimado: Do signals suggest >50 parcels/day?
+  madrid_operativo: Does it have a physical, operational HQ in Madrid? (true/false)
+  internacional: Does it ship internationally? (true/false)
+  parcel_fit: Are its products suitable for parcel shipping? (true/false)
+  volumen_estimado: Do signals suggest >50 parcels/day? (true/false)
 
   evidencias:
   stack_ecommerce: E-commerce platform detected (Shopify, WooCommerce, etc.).
