@@ -7,8 +7,6 @@ import { googleAI } from '@genkit-ai/google-genai';
 // Todo el proyecto debe importar esta instancia 'ai'.
 export const ai = genkit({
   plugins: [
-    googleAI({
-        apiVersion: "v1beta",
-    }),
+    googleAI(),
   ],
 });
