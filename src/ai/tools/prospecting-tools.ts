@@ -27,18 +27,22 @@ export const searchCompaniesTool = ai.defineTool(
     async (input) => {
         console.log(`[searchCompaniesTool] Buscando: "${input.queryText}" en ${input.comunidadAutonoma}`);
         
-        // Obtenemos los leads existentes para evitar duplicados
-        const { firestore } = initializeServerApp();
-        const leadsRef = collection(firestore, 'leads');
-        const existingLeadsSnapshot = await getDocs(leadsRef);
-        const existingDomains = existingLeadsSnapshot.docs.map(doc => {
-            try {
-                const web = doc.data().web;
-                return web ? new URL(web).hostname.replace('www.', '') : null;
-            } catch {
-                return null;
-            }
-        }).filter((d): d is string => d !== null);
+        let existingDomains: string[] = [];
+        try {
+            const { firestore } = initializeServerApp();
+            const leadsRef = collection(firestore, 'leads');
+            const existingLeadsSnapshot = await getDocs(leadsRef);
+            existingDomains = existingLeadsSnapshot.docs.map(doc => {
+                try {
+                    const web = doc.data().web;
+                    return web ? new URL(web).hostname.replace('www.', '') : null;
+                } catch {
+                    return null;
+                }
+            }).filter((d): d is string => d !== null);
+        } catch (error) {
+             console.warn('[searchCompaniesTool] No se pudo acceder a Firestore para filtrar duplicados. El error fue ignorado.', error);
+        }
 
 
         // ** SIMULACIÓN DE BÚSQUEDA WEB **
@@ -106,4 +110,3 @@ export const getWebsiteContentTool = ai.defineTool(
         }];
     }
 );
-
