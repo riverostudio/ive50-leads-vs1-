@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
@@ -658,9 +659,17 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             {lead.zona}
           </span>
           {needsReview && (
-              <span className="px-2 py-1 bg-amber-500/20 text-amber-600 rounded-md font-semibold text-xs md:text-sm">
-                  NEEDS REVIEW
-              </span>
+              <Tooltip>
+                <TooltipTrigger>
+                  <span className="px-2 py-1 bg-amber-500/20 text-amber-600 rounded-md font-semibold text-xs md:text-sm cursor-help">
+                      NEEDS REVIEW
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className='max-w-xs'>
+                  <p className='font-bold mb-1'>Necesita Revisión Manual</p>
+                  <p className='text-xs'>La IA no pudo confirmar un pilar crítico (zona, volumen, internacional...) o detectó una posible exclusión. Revisa los detalles antes de contactar.</p>
+                </TooltipContent>
+              </Tooltip>
           )}
         </div>
       </div>
