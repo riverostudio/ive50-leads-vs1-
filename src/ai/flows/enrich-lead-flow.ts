@@ -78,7 +78,7 @@ const enrichLeadFlow = ai.defineFlow(
         websiteContent: websiteContent,
     });
 
-    const enrichmentOutput = enrichmentResult.output();
+    const enrichmentOutput = enrichmentResult.output;
     if (!enrichmentOutput) {
         throw new Error('El modelo de IA no devolvió una respuesta de enriquecimiento válida.');
     }

@@ -89,7 +89,7 @@ Contenido de su Web:
 Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé estricto y preciso.
 - parcel_fit: ¿El producto que venden parece compatible con paquetería estándar (menos de 25kg, no industrial, no palets)? ('true', 'false', 'unknown').
 - internacional: ¿Hay alguna evidencia (idiomas, envíos a otros países) de actividad internacional? ('true', 'false', 'unknown').
-- exclusiones_detectadas: Basado en el CONTENIDO de la web, ¿detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo 'true' o 'false'.
+- exclusiones_detectadas: Basado en el CONTENIDO de la web, ¿detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo con el valor booleano JSON \`true\` o \`false\` (sin comillas).
 Genera una respuesta JSON válida.`,
 });
 
@@ -229,7 +229,7 @@ const prospectLeadsFlow = ai.defineFlow(
                         companyTypes: JSON.stringify(candidate.types) // FIX: Pass stringified JSON
                     });
 
-                    const aiOutput = aiAnalysisResult.output();
+                    const aiOutput = aiAnalysisResult.output;
                     if (!aiOutput) {
                         throw new Error('El modelo de IA no devolvió un análisis válido.');
                     }
