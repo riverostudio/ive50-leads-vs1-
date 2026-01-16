@@ -23,7 +23,7 @@ const findCompaniesOutputSchema = z.array(
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 5 results.',
+    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 10 results.',
     inputSchema: z.object({
       query: z.string().describe("The user\'s description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
@@ -54,7 +54,7 @@ export const findCompaniesTool = ai.defineTool(
         },
         body: JSON.stringify({
           textQuery: searchQuery,
-          maxResultCount: 10, // Ask for more results to filter down
+          maxResultCount: 20, // Ask for more results to filter down
           locationRestriction: {
             "rectangle": {
               "low": { "latitude": 40.0, "longitude": -4.6 },
@@ -112,8 +112,8 @@ export const findCompaniesTool = ai.defineTool(
       const withWebsite = mappedCandidates.filter((p: any) => p.website);
       const withoutWebsite = mappedCandidates.filter((p: any) => !p.website);
 
-      // Prioritize candidates with a website, then fill with others up to 5
-      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 5);
+      // Prioritize candidates with a website, then fill with others up to 10
+      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 10);
 
       return findCompaniesOutputSchema.parse(finalCandidates);
 
