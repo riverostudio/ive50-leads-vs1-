@@ -93,7 +93,7 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
                     <p className='text-xs text-muted-foreground'>Candidatos Encontrados</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold'>{report.analyzedCount}</p>
+                    <p className='text-2xl font-bold'>{report.qualifiedCount}</p>
                     <p className='text-xs text-muted-foreground'>Leads Cualificados</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
@@ -225,19 +225,18 @@ export default function SearchPage() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.4 }}
-                className="space-y-8"
                 >
+                    <div className="max-w-lg mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700 mb-8">
+                      <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
+                    </div>
                     <Header />
-                    <div className='space-y-4'>
+                    <div className='space-y-4 mt-8'>
                         <SearchBar
                             value={query}
                             onChange={setQuery}
                             onSubmit={handleSubmit}
                             placeholder="Ej: Empresas de cosmética vegana que exportan a Francia..."
                         />
-                        <div className="max-w-md mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700">
-                          <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
-                        </div>
                     </div>
                 </motion.div>
             )}
