@@ -182,7 +182,7 @@ const prospectLeadsFlow = ai.defineFlow(
         leads: qualifiedLeads,
         report: {
             candidateCount: candidates.length,
-            analyzedCount: analyzedCount,
+            analyzedCount: qualifiedLeads.length,
             rejectedLeads: rejectedLeads,
         },
     };
