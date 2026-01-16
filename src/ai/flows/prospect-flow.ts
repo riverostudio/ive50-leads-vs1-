@@ -60,7 +60,7 @@ Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé 
 - 'decision.razon' debe ser una frase corta y directa que justifique el score.
 - 'resumen.por_que_encaja' debe explicar por qué es un buen lead.
 - 'resumen.riesgos' debe señalar posibles problemas.
-- 'icpFit': Rellena el checklist. Si no tienes información, déjalo como 'unknown'.
+- 'icpFit': Rellena el checklist. Si no tienes información, déjalo como 'unknown'. Incluye 'exclusiones_detectadas'.
 - 'callPrep': Sugiere un contacto y un guion si encuentras información relevante.
 
 Si la web no tiene suficiente información, el score debe ser bajo. Si es un claro "no encaja" (ej. no es una empresa, vende servicios, etc.), el score debe ser inferior a 40.
@@ -135,7 +135,7 @@ const prospectLeadsFlow = ai.defineFlow(
                   internacional: { value: analysisOutput.icpFit.internacional },
                   parcel_fit: { value: analysisOutput.icpFit.parcel_fit },
                   volumen_estimado: { value: analysisOutput.icpFit.volumen_estimado },
-                  exclusiones_detectadas: analysisOutput.exclusionesDetectadas,
+                  exclusiones_detectadas: analysisOutput.icpFit.exclusiones_detectadas,
                 },
                 callPrep: analysisOutput.callPrep,
               };

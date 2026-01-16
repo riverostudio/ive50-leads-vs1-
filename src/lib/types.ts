@@ -45,8 +45,8 @@ export const LeadAnalysisOutputSchema = z.object({
       internacional: BoolOrUnknownString.describe("¿La empresa tiene actividad internacional?"),
       parcel_fit: BoolOrUnknownString.describe("¿El producto es compatible con paquetería estándar (<25kg)?"),
       volumen_estimado: BoolOrUnknownString.describe("¿Se estima un volumen de más de 50 envíos/día?"),
+      exclusiones_detectadas: z.boolean().describe("¿Se ha detectado alguna señal clara de exclusión (mercancía peligrosa, industrial, etc.)?"),
   }).describe("Análisis del Perfil de Cliente Ideal (ICP)."),
-  exclusionesDetectadas: z.boolean().describe("¿Se ha detectado alguna señal clara de exclusión (mercancía peligrosa, industrial, etc.)?"),
   callPrep: z.object({
       contacto_sugerido: z.string().optional().describe("Nombre y/o puesto del contacto ideal para una primera llamada."),
       guion: z.string().optional().describe("Una frase o idea para iniciar la conversación en una llamada fría."),
