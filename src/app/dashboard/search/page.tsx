@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -7,8 +8,7 @@ import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
 import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { Lead, ProspectOutput } from '@/lib/types';
+import type { Lead, ProspectCandidate, ProspectOutput } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -16,8 +16,8 @@ import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const Header = () => (
   <motion.div
@@ -26,6 +26,9 @@ const Header = () => (
     transition={{ duration: 0.5 }}
     className="text-center"
   >
+    <div className="max-w-lg mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700 mb-8">
+        <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
+    </div>
     <h1 className="text-4xl md:text-5xl font-bold tracking-tighter text-foreground">
       Explorador Inteligente
     </h1>
@@ -35,8 +38,15 @@ const Header = () => (
   </motion.div>
 );
 
-const SearchResultCard = ({ lead, onSave, isSaving, isSaved }: { lead: Lead, onSave: () => void, isSaving: boolean, isSaved: boolean }) => {
-    const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
+const CandidateCard = ({ candidate, onSave, isSaving, isSaved }: { candidate: ProspectCandidate, onSave: () => void, isSaving: boolean, isSaved: boolean }) => {
+    
+    const statusConfig = {
+        'Cualificado': { color: 'emerald', text: 'Cualificado', tooltip: 'Score > 65. Recomendado para guardar y enriquecer.'},
+        'Dudoso': { color: 'amber', text: 'Dudoso', tooltip: 'Score 50-64. Requiere revisión manual.' },
+        'Descartado': { color: 'zinc', text: 'Descartado', tooltip: 'Score < 50 o exclusión detectada.' },
+    };
+    
+    const currentStatus = statusConfig[candidate.status];
 
     return (
         <motion.div
@@ -47,31 +57,34 @@ const SearchResultCard = ({ lead, onSave, isSaving, isSaved }: { lead: Lead, onS
             className="bg-card border rounded-xl p-4 flex flex-col"
         >
             <div className="flex justify-between items-start mb-2">
-                <h3 className="font-bold text-lg text-foreground pr-4">{lead.empresa}</h3>
-                <span className={cn('font-bold text-xl', `text-${scoreColor}-500`)}>{lead.score}</span>
+                 <div className='flex-1 pr-4'>
+                    <h3 className="font-bold text-lg text-foreground">{candidate.empresa}</h3>
+                     <a href={candidate.web && !candidate.web.startsWith('http') ? `https://${candidate.web}`: candidate.web} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline truncate">
+                        {candidate.web}
+                    </a>
+                </div>
+                <div className='text-right'>
+                    <span className={cn('font-bold text-xl', `text-${currentStatus.color}-500`)}>{candidate.preliminaryScore}</span>
+                    <p className='text-xs font-semibold text-muted-foreground'>Score Preliminar</p>
+                </div>
             </div>
 
-            <div className='text-sm text-muted-foreground space-y-2 flex-1'>
-                <p className='italic'>"{lead.decision?.razon}"</p>
-                <div className='border-t pt-2 mt-2 space-y-1.5 text-xs'>
-                     <p className='flex items-start gap-2'><span className='text-emerald-500 mt-0.5'>✔</span> <span className='font-semibold'>Encaja:</span> {lead.resumen?.por_que_encaja}</p>
-                     <p className='flex items-start gap-2'><span className='text-red-500 mt-0.5'>!</span> <span className='font-semibold'>Riesgo:</span> {lead.resumen?.riesgos}</p>
-                </div>
+            <div className='flex-1 mt-2'>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Badge variant="outline" className={cn(`border-${currentStatus.color}-500/50 bg-${currentStatus.color}-500/10 text-${currentStatus.color}-600`)}>
+                            {currentStatus.text}
+                        </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>{currentStatus.tooltip}</p>
+                    </TooltipContent>
+                </Tooltip>
             </div>
             
-            <div className="flex items-center justify-between mt-4">
-                 <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1.5" title="Zona">
-                        <MapPin className="w-3 h-3" />
-                        <span>{lead.zona || 'N/A'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5" title="Internacional">
-                        <Globe className="w-3 h-3 text-sky-500" />
-                        <span>{lead.icpFit?.internacional?.value ? 'Sí' : 'No'}</span>
-                    </div>
-                </div>
+            <div className="flex items-center justify-end mt-4">
                 <Button size="sm" onClick={onSave} disabled={isSaving || isSaved}>
-                    {isSaving ? <><Sparkles className="w-4 h-4 mr-2 animate-pulse" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar</>}
+                    {isSaving ? <><Sparkles className="w-4 h-4 mr-2 animate-pulse" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
                 </Button>
             </div>
         </motion.div>
@@ -87,18 +100,22 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
                 <FileText className="w-5 h-5 text-primary" />
                 Informe de Diagnóstico
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 text-center">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 text-center">
                 <div className='bg-secondary p-3 rounded-lg'>
                     <p className='text-2xl font-bold'>{report.candidateCount}</p>
                     <p className='text-xs text-muted-foreground'>Candidatos Encontrados</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
                     <p className='text-2xl font-bold'>{report.qualifiedCount}</p>
-                    <p className='text-xs text-muted-foreground'>Leads Cualificados</p>
+                    <p className='text-xs text-muted-foreground'>Cualificados</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold'>{report.rejectedLeads.length}</p>
-                    <p className='text-xs text-muted-foreground'>Leads Descartados</p>
+                    <p className='text-2xl font-bold'>{report.doubtfulCount}</p>
+                    <p className='text-xs text-muted-foreground'>Dudosos</p>
+                </div>
+                 <div className='bg-secondary p-3 rounded-lg'>
+                    <p className='text-2xl font-bold'>{report.rejectedCount}</p>
+                    <p className='text-xs text-muted-foreground'>Descartados</p>
                 </div>
             </div>
 
@@ -155,6 +172,7 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [savedLeads, setSavedLeads] = useState<string[]>([]);
+  const [savingStates, setSavingStates] = useState<Record<string, boolean>>({});
 
   const { isSearching, searchQuery, searchResult, searchError, startSearch, clearSearch } = useSearch();
 
@@ -176,7 +194,7 @@ export default function SearchPage() {
     startSearch({ query, region: 'Madrid' });
   };
 
-  const handleSaveLead = async (lead: Lead) => {
+  const handleSaveLead = async (candidate: ProspectCandidate) => {
     if (!firestore) {
       toast({
         variant: 'destructive',
@@ -185,16 +203,35 @@ export default function SearchPage() {
       });
       return;
     }
+    
+    setSavingStates(prev => ({...prev, [candidate.id]: true}));
 
-    setSavedLeads(prev => [...prev, lead.id]);
+    const newLead: Lead = {
+        id: candidate.id,
+        empresa: candidate.empresa,
+        web: candidate.web,
+        etapa: 'Nuevo',
+        score: candidate.preliminaryScore,
+        icpFit: {
+            madrid_operativo: { value: candidate.analysis.madrid_operativo },
+            internacional: { value: candidate.analysis.internacional },
+            parcel_fit: { value: candidate.analysis.parcel_fit },
+            exclusiones_detectadas: candidate.analysis.exclusiones_detectadas,
+        },
+        decision: {
+            razon: `Score preliminar: ${candidate.preliminaryScore}. Estado: ${candidate.status}`,
+            confianza: 'Baja', // It's a preliminary score
+        }
+    };
 
     try {
-      const leadRef = doc(firestore, 'leads', lead.id);
-      await setDoc(leadRef, lead, { merge: true });
+      const leadRef = doc(firestore, 'leads', newLead.id);
+      await setDoc(leadRef, newLead, { merge: true });
       toast({
         title: '¡Lead Guardado!',
-        description: `${lead.empresa} ha sido añadido a tus registros.`,
+        description: `${newLead.empresa} ha sido añadido a tus registros.`,
       });
+      setSavedLeads(prev => [...prev, candidate.id]);
     } catch (error) {
       console.error('Error saving lead to Firestore:', error);
       toast({
@@ -202,15 +239,16 @@ export default function SearchPage() {
         title: 'Error al guardar',
         description: 'No se pudo guardar el lead en la base de datos.',
       });
-      setSavedLeads(prev => prev.filter(id => id !== lead.id));
+    } finally {
+        setSavingStates(prev => ({...prev, [candidate.id]: false}));
     }
   };
   
-  const results = searchResult?.leads;
+  const candidates = searchResult?.candidates;
   const report = searchResult?.report;
 
-  const showResults = !isSearching && results !== undefined;
-  const showNoResultsMessage = showResults && results.length === 0;
+  const showResults = !isSearching && candidates !== undefined;
+  const showNoResultsMessage = showResults && candidates.length === 0;
 
   return (
     <TooltipProvider>
@@ -226,9 +264,6 @@ export default function SearchPage() {
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.4 }}
                 >
-                    <div className="max-w-lg mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700 mb-8">
-                      <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
-                    </div>
                     <Header />
                     <div className='space-y-4 mt-8'>
                         <SearchBar
@@ -265,14 +300,14 @@ export default function SearchPage() {
                             <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que pasara todos los filtros. Revisa el panel de diagnóstico para más detalles.</p>
                         </div>
                     ) : (
-                        results && <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
-                            {results.map(lead => (
-                                <SearchResultCard 
-                                    key={lead.id} 
-                                    lead={lead} 
-                                    onSave={() => handleSaveLead(lead)} 
-                                    isSaving={savedLeads.includes(lead.id)}
-                                    isSaved={savedLeads.includes(lead.id)}
+                        candidates && <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
+                            {candidates.map(candidate => (
+                                <CandidateCard 
+                                    key={candidate.id} 
+                                    candidate={candidate} 
+                                    onSave={() => handleSaveLead(candidate)} 
+                                    isSaving={savingStates[candidate.id]}
+                                    isSaved={savedLeads.includes(candidate.id)}
                                 />
                             ))}
                         </div>
@@ -303,3 +338,5 @@ export default function SearchPage() {
     </TooltipProvider>
   );
 }
+
+    

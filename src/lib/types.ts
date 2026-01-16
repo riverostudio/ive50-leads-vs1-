@@ -1,3 +1,4 @@
+
 import { z } from 'zod';
 
 export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
@@ -29,31 +30,63 @@ export const ScoreBreakdownFactorSchema = z.object({
     tooltip: z.string(),
 });
 
-// New, simplified schema for AI output to avoid "too many states" error.
-export const LeadAnalysisOutputSchema = z.object({
-  score: z.number().describe("Un score de 0 a 100, donde 100 es un encaje perfecto."),
+// Schema for the lightweight, preliminary analysis during prospecting
+export const PreliminaryAnalysisSchema = z.object({
+  madrid_operativo: BoolOrUnknownString.describe("¿La empresa opera en Madrid? Responde 'true', 'false', o 'unknown'."),
+  parcel_fit: BoolOrUnknownString.describe("¿El producto parece compatible con paquetería estándar (<25kg)? Responde 'true', 'false', o 'unknown'."),
+  internacional: BoolOrUnknownString.describe("¿La empresa tiene actividad internacional? Responde 'true', 'false', o 'unknown'."),
+  exclusiones_detectadas: z.boolean().describe("¿Se ha detectado alguna señal clara de exclusión (ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado)?"),
+});
+export type PreliminaryAnalysis = z.infer<typeof PreliminaryAnalysisSchema>;
+
+// Schema for a single candidate returned by the prospecting flow
+export const ProspectCandidateSchema = z.object({
+  id: z.string(),
+  empresa: z.string(),
+  web: z.string().optional(),
+  preliminaryScore: z.number(),
+  status: z.enum(['Cualificado', 'Dudoso', 'Descartado']),
+  analysis: PreliminaryAnalysisSchema,
+});
+export type ProspectCandidate = z.infer<typeof ProspectCandidateSchema>;
+
+// Schema for the output of the entire prospecting flow
+export const ProspectOutputSchema = z.object({
+  candidates: z.array(ProspectCandidateSchema),
+  report: z.object({
+    candidateCount: z.number(),
+    qualifiedCount: z.number(),
+    doubtfulCount: z.number(),
+    rejectedCount: z.number(),
+    rejectedLeads: z.array(z.object({
+      companyName: z.string(),
+      websiteUrl: z.string().optional(),
+      reason: z.string(),
+      details: z.string().optional(),
+    })),
+  }),
+});
+export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
+
+
+// This is the schema for the FULL enrichment, previously LeadAnalysisOutputSchema
+export const LeadEnrichmentSchema = z.object({
+  score: z.number().describe("Un score de 0 a 100, donde 100 es un encaje perfecto, recalculado con toda la información."),
   decision: z.object({
-    razon: z.string().describe("Frase corta y directa que justifica el score."),
+    razon: z.string().describe("Frase corta y directa que justifica el nuevo score."),
   }).describe("Decisión y justificación del score."),
   resumen: z.object({
     que_hace: z.string().describe("Descripción de lo que hace la empresa."),
     por_que_encaja: z.string().describe("Explicación de por qué es un buen lead."),
     riesgos: z.string().describe("Posibles problemas o riesgos detectados."),
   }).describe("Resumen ejecutivo del análisis."),
-  icpFit: z.object({
-      madrid_operativo: BoolOrUnknownString.describe("¿La empresa opera en Madrid?"),
-      internacional: BoolOrUnknownString.describe("¿La empresa tiene actividad internacional?"),
-      parcel_fit: BoolOrUnknownString.describe("¿El producto es compatible con paquetería estándar (<25kg)?"),
-      volumen_estimado: BoolOrUnknownString.describe("¿Se estima un volumen de más de 50 envíos/día?"),
-      exclusiones_detectadas: z.boolean().describe("¿Se ha detectado alguna señal clara de exclusión (mercancía peligrosa, industrial, etc.)?"),
-  }).describe("Análisis del Perfil de Cliente Ideal (ICP)."),
   callPrep: z.object({
       contacto_sugerido: z.string().optional().describe("Nombre y/o puesto del contacto ideal para una primera llamada."),
       guion: z.string().optional().describe("Una frase o idea para iniciar la conversación en una llamada fría."),
       linkedin_empresa: z.string().optional().describe("URL del perfil de LinkedIn de la empresa, si se encuentra."),
   }).describe("Información para preparar la llamada."),
 });
-export type LeadAnalysisOutput = z.infer<typeof LeadAnalysisOutputSchema>;
+export type LeadEnrichment = z.infer<typeof LeadEnrichmentSchema>;
 
 
 export const LeadSchema = z.object({
@@ -207,3 +240,5 @@ export type Metric<T> = {
     confidence?: number;
     updatedAt?: string;
 };
+
+    

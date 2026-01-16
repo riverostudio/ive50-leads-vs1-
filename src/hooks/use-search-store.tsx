@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback } from 'react';
@@ -28,6 +29,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     
     try {
         const res = await prospectLeads(input);
+        
+        // Ensure the report numbers are consistent.
+        const qualifiedCount = res.candidates.filter(c => c.status === 'Cualificado').length;
+        const doubtfulCount = res.candidates.filter(c => c.status === 'Dudoso').length;
+        
+        if (res.report) {
+            res.report.qualifiedCount = qualifiedCount;
+            res.report.doubtfulCount = doubtfulCount;
+        }
+
         setSearchResult(res);
     } catch (e: any) {
         console.error("Search failed:", e);
@@ -67,3 +78,5 @@ export function useSearch() {
     }
     return context;
 }
+
+    

@@ -3,7 +3,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { LeadSchema, type Lead, LeadAnalysisOutputSchema, type LeadAnalysisOutput, BoolOrUnknownString } from '@/lib/types';
+import { PreliminaryAnalysisSchema, type PreliminaryAnalysis, ProspectCandidateSchema, type ProspectCandidate, ProspectOutputSchema, type ProspectOutput } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -13,61 +13,74 @@ const ProspectInputSchema = z.object({
 });
 export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
-const RejectedLeadSchema = z.object({
-  companyName: z.string(),
-  websiteUrl: z.string().optional(),
-  reason: z.string(),
-  details: z.string().optional(),
-});
-
-const ProspectOutputSchema = z.object({
-  leads: z.array(LeadSchema),
-  report: z.object({
-    candidateCount: z.number(),
-    analyzedCount: z.number(),
-    rejectedLeads: z.array(RejectedLeadSchema),
-  }),
-});
-export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
-
-
-const leadAnalysisPrompt = ai.definePrompt({
-  name: 'leadAnalysisPrompt',
+const preliminaryAnalysisPrompt = ai.definePrompt({
+  name: 'preliminaryAnalysisPrompt',
   model: 'googleai/gemini-2.5-pro',
   tools: [],
   input: {
     schema: z.object({
-        userQuery: z.string(),
         companyName: z.string(),
         websiteContent: z.string(),
     }),
   },
   output: {
     format: 'json',
-    schema: LeadAnalysisOutputSchema,
+    schema: PreliminaryAnalysisSchema,
   },
-  prompt: `Eres un analista de desarrollo de negocio (Business Development) para una empresa de logística y paquetería llamada Hive50.
-Tu tarea es analizar el contenido de la web de una empresa candidata y determinar si es un buen lead para Hive50, basándote en la petición original del usuario.
+  prompt: `Eres un analista de negocio para una empresa de logística. Tu única tarea es realizar un análisis preliminar y rápido del contenido de la web de una empresa para responder a 4 preguntas clave.
 
-Petición Original del Usuario: "{{userQuery}}"
 Empresa Candidata: {{companyName}}
 Contenido de su Web:
 """
 {{websiteContent}}
 """
 
-Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé detallado y preciso.
-- 'score' debe ser un número de 0 a 100, donde 100 es un encaje perfecto con la petición del usuario y los criterios de Hive50.
-- 'decision.razon' debe ser una frase corta y directa que justifique el score.
-- 'resumen.por_que_encaja' debe explicar por qué es un buen lead.
-- 'resumen.riesgos' debe señalar posibles problemas.
-- 'icpFit': Rellena el checklist. Si no tienes información, déjalo como 'unknown'. Incluye 'exclusiones_detectadas'.
-- 'callPrep': Sugiere un contacto y un guion si encuentras información relevante.
-
-Si la web no tiene suficiente información, el score debe ser bajo. Si es un claro "no encaja" (ej. no es una empresa, vende servicios, etc.), el score debe ser inferior a 40.
-Genera una respuesta JSON válida que se ajuste al esquema proporcionado.`,
+Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé estricto y preciso.
+- madrid_operativo: ¿Hay alguna evidencia (dirección, mención de servicio) de que operen FÍSICAMENTE en Madrid? ('true', 'false', 'unknown').
+- parcel_fit: ¿El producto que venden parece compatible con paquetería estándar (menos de 25kg, no industrial, no palets)? ('true', 'false', 'unknown').
+- internacional: ¿Hay alguna evidencia (idiomas, envíos a otros países) de actividad internacional? ('true', 'false', 'unknown').
+- exclusiones_detectadas: ¿Detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo 'true' o 'false'.
+Genera una respuesta JSON válida.`,
 });
 
+function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
+    if (analysis.exclusiones_detectadas) {
+        return 0;
+    }
+
+    let score = 0;
+
+    // Madrid (0–40)
+    if (analysis.madrid_operativo === 'true') {
+        score += 40;
+    } else if (analysis.madrid_operativo === 'unknown') {
+        score += 15;
+    }
+
+    // Compatible paquetería estándar (0–45)
+    if (analysis.parcel_fit === 'true') {
+        score += 45;
+    } else if (analysis.parcel_fit === 'unknown') {
+        score += 20;
+    }
+
+    // Internacional (0–15)
+    if (analysis.internacional === 'true') {
+        score += 15;
+    }
+
+    return Math.min(score, 100); // Cap at 100
+}
+
+function getCandidateStatus(score: number): 'Cualificado' | 'Dudoso' | 'Descartado' {
+    if (score >= 65) {
+        return 'Cualificado';
+    }
+    if (score >= 50) {
+        return 'Dudoso';
+    }
+    return 'Descartado';
+}
 
 const prospectLeadsFlow = ai.defineFlow(
   {
@@ -77,18 +90,17 @@ const prospectLeadsFlow = ai.defineFlow(
   },
   async (input) => {
     // Stage 1: Discovery - Find initial candidates
-    const candidates = await findCompaniesTool(input);
+    const initialCandidates = await findCompaniesTool(input);
 
-    let qualifiedLeads: Lead[] = [];
-    let rejectedLeads: z.infer<typeof RejectedLeadSchema>[] = [];
-    let analyzedCount = 0;
+    let candidates: ProspectCandidate[] = [];
+    let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
 
-    // Stage 2: Analysis & Qualification - Analyze each candidate
-    for (const candidate of candidates) {
+    // Stage 2: Preliminary Analysis
+    for (const candidate of initialCandidates) {
         try {
             const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
 
-            if (websiteContent.length < 200 || websiteContent.startsWith('Error:')) {
+            if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
                 rejectedLeads.push({
                     companyName: candidate.name,
                     websiteUrl: candidate.website,
@@ -98,75 +110,45 @@ const prospectLeadsFlow = ai.defineFlow(
                 continue;
             }
 
-            const analysisResult = await leadAnalysisPrompt({
-                userQuery: input.query,
+            const analysisResult = await preliminaryAnalysisPrompt({
                 companyName: candidate.name,
                 websiteContent: websiteContent,
             });
             
-            analyzedCount++;
             const analysisOutput = analysisResult.output();
-
-            if (analysisOutput) {
-                // Defensive check to ensure all required nested objects are present
-                if (!analysisOutput.decision || !analysisOutput.resumen || !analysisOutput.icpFit || !analysisOutput.callPrep) {
-                    rejectedLeads.push({
-                        companyName: candidate.name,
-                        websiteUrl: candidate.website,
-                        reason: 'Análisis de IA incompleto',
-                        details: 'El modelo no devolvió todos los objetos esperados en la respuesta.',
-                    });
-                    continue; // Skip to the next candidate
-                }
-
-              // Merge the simplified AI output into the full Lead object
-              const finalLead: Lead = {
-                id: uuidv4(),
-                empresa: candidate.name,
-                web: candidate.website,
-                etapa: 'Nuevo',
-                score: analysisOutput.score,
-                decision: {
-                  razon: analysisOutput.decision.razon,
-                  confianza: 'Media', // Default confidence
-                },
-                resumen: analysisOutput.resumen,
-                icpFit: {
-                  madrid_operativo: { value: analysisOutput.icpFit.madrid_operativo },
-                  internacional: { value: analysisOutput.icpFit.internacional },
-                  parcel_fit: { value: analysisOutput.icpFit.parcel_fit },
-                  volumen_estimado: { value: analysisOutput.icpFit.volumen_estimado },
-                  exclusiones_detectadas: analysisOutput.icpFit.exclusiones_detectadas,
-                },
-                callPrep: analysisOutput.callPrep,
-              };
-
-              // Qualification logic
-              if (finalLead.icpFit?.exclusiones_detectadas) {
-                  rejectedLeads.push({
-                      companyName: candidate.name,
-                      websiteUrl: candidate.website,
-                      reason: 'Se detectó una señal de exclusión.',
-                      details: analysisOutput.decision?.razon || 'Criterio de exclusión detectado por la IA.',
-                  });
-              } else if (finalLead.score < 65) {
-                  rejectedLeads.push({
-                      companyName: candidate.name,
-                      websiteUrl: candidate.website,
-                      reason: `Score (${finalLead.score}) inferior al umbral de 65.`,
-                      details: analysisOutput.decision?.razon || 'El modelo consideró que no era un buen lead.',
-                  });
-              } else {
-                  qualifiedLeads.push(finalLead);
-              }
-            } else {
-               rejectedLeads.push({
+            if (!analysisOutput) {
+                 rejectedLeads.push({
                     companyName: candidate.name,
                     websiteUrl: candidate.website,
-                    reason: 'Análisis de IA fallido',
-                    details: 'El modelo no devolvió una estructura de lead válida.',
+                    reason: 'Análisis preliminar de IA fallido',
+                    details: 'El modelo no devolvió una estructura de análisis válida.',
                 });
+                continue;
             }
+            
+            const preliminaryScore = calculatePreliminaryScore(analysisOutput);
+            const status = getCandidateStatus(preliminaryScore);
+
+            const prospectCandidate: ProspectCandidate = {
+              id: uuidv4(),
+              empresa: candidate.name,
+              web: candidate.website,
+              preliminaryScore,
+              status,
+              analysis: analysisOutput,
+            }
+
+            if (status === 'Descartado') {
+                 rejectedLeads.push({
+                    companyName: candidate.name,
+                    websiteUrl: candidate.website,
+                    reason: analysisOutput.exclusiones_detectadas ? 'Criterio de Exclusión Detectado' : `Score bajo (${preliminaryScore})`,
+                    details: `Score: ${preliminaryScore}. Madrid: ${analysisOutput.madrid_operativo}, Parcel Fit: ${analysisOutput.parcel_fit}, Internacional: ${analysisOutput.internacional}, Exclusiones: ${analysisOutput.exclusiones_detectadas}`,
+                });
+            } else {
+              candidates.push(prospectCandidate);
+            }
+            
         } catch (error: any) {
             console.error(`[prospectLeadsFlow] Error processing candidate ${candidate.name}:`, error);
             rejectedLeads.push({
@@ -178,11 +160,16 @@ const prospectLeadsFlow = ai.defineFlow(
         }
     }
 
+    const qualifiedCount = candidates.filter(c => c.status === 'Cualificado').length;
+    const doubtfulCount = candidates.filter(c => c.status === 'Dudoso').length;
+    
     return {
-        leads: qualifiedLeads,
+        candidates: candidates.sort((a, b) => b.preliminaryScore - a.preliminaryScore),
         report: {
-            candidateCount: candidates.length,
-            analyzedCount: qualifiedLeads.length,
+            candidateCount: initialCandidates.length,
+            qualifiedCount: qualifiedCount,
+            doubtfulCount: doubtfulCount,
+            rejectedCount: rejectedLeads.length,
             rejectedLeads: rejectedLeads,
         },
     };
@@ -193,3 +180,5 @@ const prospectLeadsFlow = ai.defineFlow(
 export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput> {
     return await prospectLeadsFlow(input);
 }
+
+    
