@@ -90,7 +90,11 @@ const prospectLeadsFlow = ai.defineFlow(
   },
   async (input) => {
     // Stage 1: Discovery - Find initial candidates
-    const initialCandidates = await findCompaniesTool(input);
+    const refinedQuery = `pymes y empresas de ${input.query}`;
+    const initialCandidates = await findCompaniesTool({
+        query: refinedQuery,
+        region: input.region,
+    });
 
     let candidates: ProspectCandidate[] = [];
     let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
