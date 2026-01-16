@@ -14,7 +14,7 @@ const findCompaniesOutputSchema = z.array(
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of companies based on a natural language query and a geographical region. Returns up to 10 results.',
+    description: 'Finds a list of companies based on a natural language query and a geographical region. Returns up to 5 results.',
     inputSchema: z.object({
       query: z.string().describe("The user\'s description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid", "Toda España".'),
@@ -33,7 +33,7 @@ export const findCompaniesTool = ai.defineTool(
     }
 
     const searchQuery = `${input.query} in ${input.region}`;
-    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(searchQuery)}&num=10`;
+    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(searchQuery)}&num=5`;
 
     try {
       const response = await fetch(url);
