@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -5,9 +6,9 @@ import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
-import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info, Phone, Star } from 'lucide-react';
+import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info, Phone, Star, Package, Building, AlertTriangle } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
-import type { Lead, ProspectCandidate, ProspectOutput } from '@/lib/types';
+import type { Lead, ProspectCandidate, ProspectOutput, PreliminaryAnalysis } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -37,15 +38,37 @@ const Header = () => (
   </motion.div>
 );
 
+const InfoChip = ({ icon: Icon, text, color, tooltip }: { icon: React.ElementType, text: string, color: string, tooltip: string }) => (
+    <Tooltip>
+        <TooltipTrigger asChild>
+            <Badge variant="outline" className={cn('gap-1.5', color)}>
+                <Icon className="w-3 h-3" />
+                <span className="font-semibold">{text}</span>
+            </Badge>
+        </TooltipTrigger>
+        <TooltipContent>
+            <p>{tooltip}</p>
+        </TooltipContent>
+    </Tooltip>
+);
+
 const CandidateCard = ({ candidate, onSave, isSaving, isSaved }: { candidate: ProspectCandidate, onSave: () => void, isSaving: boolean, isSaved: boolean }) => {
     
     const statusConfig = {
         'Cualificado': { color: 'emerald', text: 'Cualificado', tooltip: 'Score > 65. Recomendado para guardar y enriquecer.'},
         'Dudoso': { color: 'amber', text: 'Dudoso', tooltip: 'Score 50-64. Requiere revisión manual.' },
-        'Descartado': { color: 'zinc', text: 'Descartado', tooltip: 'Score < 50 o exclusión detectada.' },
+        'Descartado': { color: 'zinc', text: 'Descartado', tooltip: 'Score < 40 o exclusión detectada.' },
     };
     
     const currentStatus = statusConfig[candidate.status];
+    const { analysis } = candidate;
+
+    const signalChips = [
+        analysis.international_shipping_signal === 'true' && { icon: Globe, text: 'Internacional', color: 'text-blue-500 border-blue-500/20 bg-blue-500/10', tooltip: 'Señales de envíos internacionales detectadas.' },
+        analysis.volumen_proxy_tier !== 'unknown' && { icon: Building, text: `Volumen ${analysis.volumen_proxy_tier}`, color: 'text-purple-500 border-purple-500/20 bg-purple-500/10', tooltip: `Volumen de envíos estimado: ${analysis.volumen_proxy_tier}` },
+        analysis.parcel_fit === 'true' && { icon: Package, text: 'Parcel Fit', color: 'text-green-500 border-green-500/20 bg-green-500/10', tooltip: 'Los productos parecen compatibles con paquetería estándar.' },
+    ].filter(Boolean) as { icon: React.ElementType, text: string, color: string, tooltip: string }[];
+
 
     return (
         <motion.div
@@ -58,40 +81,56 @@ const CandidateCard = ({ candidate, onSave, isSaving, isSaved }: { candidate: Pr
             <div className="flex justify-between items-start mb-2">
                  <div className='flex-1 pr-4'>
                     <h3 className="font-bold text-lg text-foreground">{candidate.empresa}</h3>
-                     <a href={candidate.web && !candidate.web.startsWith('http') ? `https://${candidate.web}`: candidate.web || '#'} target="_blank" rel="noopener noreferrer" className={cn("text-xs hover:underline truncate", candidate.web ? 'text-primary' : 'text-muted-foreground cursor-not-allowed')}>
-                        {candidate.web || 'Sin web válida'}
-                    </a>
+                    <p className="text-sm text-muted-foreground italic mt-1">"{analysis.why_this_lead}"</p>
                 </div>
                 <div className='text-right'>
-                    <span className={cn('font-bold text-xl', `text-${currentStatus.color}-500`)}>{candidate.preliminaryScore}</span>
-                    <p className='text-xs font-semibold text-muted-foreground'>Score Preliminar</p>
+                    <span className={cn('font-bold text-2xl', `text-${currentStatus.color}-500`)}>{candidate.preliminaryScore}</span>
+                    <p className='text-xs font-semibold text-muted-foreground'>ICP Score</p>
                 </div>
             </div>
 
-            <div className="space-y-2 text-xs text-muted-foreground mt-3">
-                {candidate.address && <p className='flex items-start gap-2'><MapPin className='w-3.5 h-3.5 shrink-0 mt-0.5'/> <span>{candidate.address}</span></p>}
-                {candidate.phone && <p className='flex items-center gap-2'><Phone className='w-3.5 h-3.5 shrink-0'/> <span>{candidate.phone}</span></p>}
-                {candidate.rating && (
-                    <p className='flex items-center gap-2'>
-                        <Star className='w-3.5 h-3.5 shrink-0 text-amber-500 fill-amber-500'/> 
-                        <span className='font-bold'>{candidate.rating}</span> 
-                        <span>({candidate.userRatingCount} opiniones)</span>
-                    </p>
-                )}
-            </div>
-
-            <div className='flex-1 mt-4'>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Tooltip>
                     <TooltipTrigger asChild>
                          <Badge variant="outline" className={cn(`border-${currentStatus.color}-500/50 bg-${currentStatus.color}-500/10 text-${currentStatus.color}-600`)}>
                             {currentStatus.text}
                         </Badge>
                     </TooltipTrigger>
-                    <TooltipContent>
-                        <p>{currentStatus.tooltip}</p>
-                    </TooltipContent>
+                    <TooltipContent><p>{currentStatus.tooltip}</p></TooltipContent>
                 </Tooltip>
+                {analysis.gigante_obvio && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Badge variant="destructive" className="gap-1.5 bg-red-500/10 border-red-500/20 text-red-600">
+                                <AlertTriangle className="w-3 h-3" /> Gigante Obvio
+                            </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent><p>{analysis.giant_reason || "Este es un gran minorista, puede estar saturado."}</p></TooltipContent>
+                    </Tooltip>
+                )}
             </div>
+
+             <div className="my-4 border-t border-border"></div>
+
+            <div className="space-y-2 text-xs text-muted-foreground">
+                {signalChips.length > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                        {signalChips.map(chip => <InfoChip key={chip.text} {...chip} />)}
+                    </div>
+                )}
+                {analysis.top_signals && analysis.top_signals.length > 0 && (
+                    <ul className='text-xs space-y-1 pt-2'>
+                        {analysis.top_signals.map((signal, i) => (
+                            <li key={i} className='flex items-start gap-2'>
+                                <ChevronRight className='w-3 h-3 text-primary mt-0.5 shrink-0'/>
+                                <span>{signal}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+
+            <div className="flex-1"></div>
             
             <div className="flex items-center justify-end mt-4">
                 <Button size="sm" onClick={onSave} disabled={isSaving || isSaved}>
@@ -228,13 +267,14 @@ export default function SearchPage() {
         score: candidate.preliminaryScore,
         icpFit: {
             madrid_operativo: { value: candidate.analysis.madrid_operativo },
-            internacional: { value: candidate.analysis.internacional },
+            internacional: { value: candidate.analysis.international_shipping_signal },
             parcel_fit: { value: candidate.analysis.parcel_fit },
             exclusiones_detectadas: candidate.analysis.exclusiones_detectadas,
+            gigante_obvio: candidate.analysis.gigante_obvio,
         },
         decision: {
-            razon: `Score preliminar: ${candidate.preliminaryScore}. Estado: ${candidate.status}`,
-            confianza: 'Baja', // It's a preliminary score
+            razon: candidate.analysis.why_this_lead,
+            confianza: 'Media', // It's a preliminary score
         }
     };
 
