@@ -44,7 +44,6 @@ import { Badge } from '@/components/ui/badge';
 
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
@@ -70,7 +69,7 @@ const Header = () => (
     </motion.div>
   );
   
-const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.ElementType, label: string, value: 'true' | 'false' | 'unknown' | string, tooltip: string }) => {
+const SignalDisplay = ({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: 'true' | 'false' | 'unknown' | string }) => {
     const statusConfig = {
         true: { icon: Check, color: 'text-emerald-500', text: 'Sí' },
         false: { icon: X, color: 'text-red-500', text: 'No' },
@@ -83,22 +82,16 @@ const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.Elem
     const StatusIcon = currentStatus.icon;
 
     return (
-        <Tooltip>
-            <TooltipTrigger className="w-full">
-                <div className="flex items-center gap-3 p-3 bg-secondary rounded-lg">
-                    <Icon className="w-5 h-5 text-primary" />
-                    <div className="flex-1 text-left">
-                        <p className="font-semibold text-sm text-foreground">{label}</p>
-                        <p className="text-xs text-muted-foreground">{tooltip}</p>
-                    </div>
-                    <div className={cn("flex items-center gap-1 font-bold text-sm", currentStatus.color)}>
-                        <StatusIcon className="w-4 h-4" />
-                        <span>{currentStatus.text}</span>
-                    </div>
-                </div>
-            </TooltipTrigger>
-            <TooltipContent side="left"><p>{tooltip}</p></TooltipContent>
-        </Tooltip>
+        <div className="flex items-center gap-3 p-3 bg-secondary rounded-lg">
+            <Icon className="w-5 h-5 text-primary" />
+            <div className="flex-1 text-left">
+                <p className="font-semibold text-sm text-foreground">{label}</p>
+            </div>
+            <div className={cn("flex items-center gap-1 font-bold text-sm", currentStatus.color)}>
+                <StatusIcon className="w-4 h-4" />
+                <span>{currentStatus.text}</span>
+            </div>
+        </div>
     );
 }
 
@@ -145,9 +138,9 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                 <div className="bg-card p-4 rounded-xl border">
                     <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
                      <div className="space-y-2">
-                        <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Señales de envíos fuera de España (idiomas, divisas, etc.)" />
-                        <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} tooltip="Estimación de envíos diarios basada en señales indirectas." />
-                        <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Productos compatibles con paquetería estándar (<25kg)." />
+                        <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} />
+                        <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} />
+                        <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} />
                     </div>
                 </div>
 
