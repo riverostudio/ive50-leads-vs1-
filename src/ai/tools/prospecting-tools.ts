@@ -9,10 +9,10 @@ const findCompaniesOutputSchema = z.array(
   z.object({
     id: z.string(), // placeId
     name: z.string(),
-    website: z.string().url().nullable(),
+    website: z.string().nullable(),
     address: z.string().nullable(),
     phone: z.string().nullable(),
-    mapsUrl: z.string().url().nullable(),
+    mapsUrl: z.string().nullable(),
     types: z.array(z.string()),
     businessStatus: z.string().nullable(),
     rating: z.number().nullable(),
