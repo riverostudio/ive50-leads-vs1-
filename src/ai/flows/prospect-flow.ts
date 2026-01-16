@@ -1,8 +1,9 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { LeadSchema, type Lead, LeadAnalysisOutputSchema, type LeadAnalysisOutput } from '@/lib/types';
+import { LeadSchema, type Lead, LeadAnalysisOutputSchema, type LeadAnalysisOutput, BoolOrUnknownString } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -140,15 +141,23 @@ const prospectLeadsFlow = ai.defineFlow(
                 callPrep: analysisOutput.callPrep,
               };
 
-              if (finalLead.score >= 50) {
-                  qualifiedLeads.push(finalLead);
-              } else {
+              // Qualification logic
+              if (finalLead.icpFit?.exclusiones_detectadas) {
                   rejectedLeads.push({
                       companyName: candidate.name,
                       websiteUrl: candidate.website,
-                      reason: 'Bajo score de cualificación',
+                      reason: 'Se detectó una señal de exclusión.',
+                      details: analysisOutput.decision?.razon || 'Criterio de exclusión detectado por la IA.',
+                  });
+              } else if (finalLead.score < 65) {
+                  rejectedLeads.push({
+                      companyName: candidate.name,
+                      websiteUrl: candidate.website,
+                      reason: `Score (${finalLead.score}) inferior al umbral de 65.`,
                       details: analysisOutput.decision?.razon || 'El modelo consideró que no era un buen lead.',
                   });
+              } else {
+                  qualifiedLeads.push(finalLead);
               }
             } else {
                rejectedLeads.push({
