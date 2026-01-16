@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 
 export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
@@ -41,12 +40,19 @@ export type PreliminaryAnalysis = z.infer<typeof PreliminaryAnalysisSchema>;
 
 // Schema for a single candidate returned by the prospecting flow
 export const ProspectCandidateSchema = z.object({
-  id: z.string(),
+  id: z.string(), // This is the Google Place ID
   empresa: z.string(),
-  web: z.string().optional(),
+  web: z.string().url().nullable().optional(),
   preliminaryScore: z.number(),
   status: z.enum(['Cualificado', 'Dudoso', 'Descartado']),
   analysis: PreliminaryAnalysisSchema,
+  address: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  mapsUrl: z.string().url().nullable().optional(),
+  types: z.array(z.string()).optional(),
+  businessStatus: z.string().nullable().optional(),
+  rating: z.number().nullable().optional(),
+  userRatingCount: z.number().nullable().optional(),
 });
 export type ProspectCandidate = z.infer<typeof ProspectCandidateSchema>;
 
@@ -240,5 +246,3 @@ export type Metric<T> = {
     confidence?: number;
     updatedAt?: string;
 };
-
-    

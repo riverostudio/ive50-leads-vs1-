@@ -6,16 +6,23 @@ import { z } from 'zod';
 
 const findCompaniesOutputSchema = z.array(
   z.object({
+    id: z.string(), // placeId
     name: z.string(),
-    website: z.string().url(),
-    types: z.array(z.string()).optional(),
+    website: z.string().url().nullable(),
+    address: z.string().nullable(),
+    phone: z.string().nullable(),
+    mapsUrl: z.string().url().nullable(),
+    types: z.array(z.string()),
+    businessStatus: z.string().nullable(),
+    rating: z.number().nullable(),
+    userRatingCount: z.number().nullable(),
   })
 );
 
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of companies based on a natural language query and a geographical region using Google Places API. Returns up to 5 results.',
+    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 5 results.',
     inputSchema: z.object({
       query: z.string().describe("The user\'s description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
@@ -32,9 +39,9 @@ export const findCompaniesTool = ai.defineTool(
         throw new Error('The Google Maps API Key is a placeholder. Please provide a real API key.');
     }
 
-
     const searchQuery = `${input.query} in ${input.region}`;
     const url = 'https://places.googleapis.com/v1/places:searchText';
+    const fieldMask = 'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.internationalPhoneNumber,places.googleMapsUri,places.types,places.businessStatus,places.rating,places.userRatingCount';
 
     try {
       const response = await fetch(url, {
@@ -42,20 +49,17 @@ export const findCompaniesTool = ai.defineTool(
         headers: {
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': apiKey,
-          'X-Goog-FieldMask': 'places.displayName,places.websiteUri,places.types',
+          'X-Goog-FieldMask': fieldMask,
         },
         body: JSON.stringify({
           textQuery: searchQuery,
-          maxResultCount: 5,
-           locationBias: {
-              "circle": {
-                "center": {
-                  "latitude": 40.416775,
-                  "longitude": -3.703790
-                },
-                "radius": 50000.0
-              }
-           }
+          maxResultCount: 10, // Ask for more results to filter down
+          locationRestriction: {
+            "rectangle": {
+              "low": { "latitude": 40.0, "longitude": -4.6 },
+              "high": { "latitude": 41.3, "longitude": -3.0 }
+            }
+          }
         }),
       });
 
@@ -67,19 +71,47 @@ export const findCompaniesTool = ai.defineTool(
 
       const data = await response.json();
 
-      if (!data.places) {
+      if (!data.places || data.places.length === 0) {
         return [];
       }
       
-      const results = data.places
-        .filter((place: any) => place.websiteUri)
-        .map((place: any) => ({
-          name: place.displayName,
-          website: place.websiteUri,
-          types: place.types,
-        }));
+      const socialMediaDomains = ['instagram.com', 'facebook.com', 'linkedin.com', 'twitter.com', 'tiktok.com'];
 
-      return findCompaniesOutputSchema.parse(results);
+      const mappedCandidates = data.places.map((place: any) => {
+        let website = place.websiteUri || null;
+        if (website) {
+          try {
+            const url = new URL(website);
+            if (socialMediaDomains.some(domain => url.hostname.includes(domain))) {
+              website = null; // Invalidate social media links
+            }
+          } catch (e) {
+            website = null; // Invalid URL
+          }
+        }
+
+        return {
+          id: place.id,
+          name: place.displayName,
+          website: website,
+          address: place.formattedAddress || null,
+          phone: place.internationalPhoneNumber || null,
+          mapsUrl: place.googleMapsUri || null,
+          types: place.types || [],
+          businessStatus: place.businessStatus || null,
+          rating: place.rating || null,
+          userRatingCount: place.userRatingCount || null,
+        }
+      });
+      
+      // Separate candidates with and without a valid website
+      const withWebsite = mappedCandidates.filter((p: any) => p.website);
+      const withoutWebsite = mappedCandidates.filter((p: any) => !p.website);
+
+      // Prioritize candidates with a website, then fill with others up to 5
+      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 5);
+
+      return findCompaniesOutputSchema.parse(finalCandidates);
 
     } catch (error: any) {
       console.error('[findCompaniesTool] Execution Error:', error);

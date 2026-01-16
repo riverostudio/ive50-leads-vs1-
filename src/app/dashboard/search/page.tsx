@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -6,7 +5,7 @@ import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
-import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info } from 'lucide-react';
+import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info, Phone, Star } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type { Lead, ProspectCandidate, ProspectOutput } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -24,7 +23,7 @@ const Header = () => (
     initial={{ opacity: 0, y: -20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.5 }}
-    className="text-center"
+    className="text-center mb-8"
   >
     <div className="max-w-lg mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700 mb-8">
         <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
@@ -59,8 +58,8 @@ const CandidateCard = ({ candidate, onSave, isSaving, isSaved }: { candidate: Pr
             <div className="flex justify-between items-start mb-2">
                  <div className='flex-1 pr-4'>
                     <h3 className="font-bold text-lg text-foreground">{candidate.empresa}</h3>
-                     <a href={candidate.web && !candidate.web.startsWith('http') ? `https://${candidate.web}`: candidate.web} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline truncate">
-                        {candidate.web}
+                     <a href={candidate.web && !candidate.web.startsWith('http') ? `https://${candidate.web}`: candidate.web || '#'} target="_blank" rel="noopener noreferrer" className={cn("text-xs hover:underline truncate", candidate.web ? 'text-primary' : 'text-muted-foreground cursor-not-allowed')}>
+                        {candidate.web || 'Sin web válida'}
                     </a>
                 </div>
                 <div className='text-right'>
@@ -69,10 +68,22 @@ const CandidateCard = ({ candidate, onSave, isSaving, isSaved }: { candidate: Pr
                 </div>
             </div>
 
-            <div className='flex-1 mt-2'>
+            <div className="space-y-2 text-xs text-muted-foreground mt-3">
+                {candidate.address && <p className='flex items-start gap-2'><MapPin className='w-3.5 h-3.5 shrink-0 mt-0.5'/> <span>{candidate.address}</span></p>}
+                {candidate.phone && <p className='flex items-center gap-2'><Phone className='w-3.5 h-3.5 shrink-0'/> <span>{candidate.phone}</span></p>}
+                {candidate.rating && (
+                    <p className='flex items-center gap-2'>
+                        <Star className='w-3.5 h-3.5 shrink-0 text-amber-500 fill-amber-500'/> 
+                        <span className='font-bold'>{candidate.rating}</span> 
+                        <span>({candidate.userRatingCount} opiniones)</span>
+                    </p>
+                )}
+            </div>
+
+            <div className='flex-1 mt-4'>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <Badge variant="outline" className={cn(`border-${currentStatus.color}-500/50 bg-${currentStatus.color}-500/10 text-${currentStatus.color}-600`)}>
+                         <Badge variant="outline" className={cn(`border-${currentStatus.color}-500/50 bg-${currentStatus.color}-500/10 text-${currentStatus.color}-600`)}>
                             {currentStatus.text}
                         </Badge>
                     </TooltipTrigger>
@@ -106,15 +117,15 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
                     <p className='text-xs text-muted-foreground'>Candidatos Encontrados</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold'>{report.qualifiedCount}</p>
+                    <p className='text-2xl font-bold text-emerald-500'>{report.qualifiedCount}</p>
                     <p className='text-xs text-muted-foreground'>Cualificados</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold'>{report.doubtfulCount}</p>
+                    <p className='text-2xl font-bold text-amber-500'>{report.doubtfulCount}</p>
                     <p className='text-xs text-muted-foreground'>Dudosos</p>
                 </div>
                  <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold'>{report.rejectedCount}</p>
+                    <p className='text-2xl font-bold text-zinc-500'>{report.rejectedCount}</p>
                     <p className='text-xs text-muted-foreground'>Descartados</p>
                 </div>
             </div>
@@ -207,9 +218,12 @@ export default function SearchPage() {
     setSavingStates(prev => ({...prev, [candidate.id]: true}));
 
     const newLead: Lead = {
-        id: candidate.id,
+        id: candidate.id, // Use Place ID as Firestore document ID
         empresa: candidate.empresa,
-        web: candidate.web,
+        web: candidate.web || undefined,
+        sector: candidate.types ? candidate.types.join(', ') : 'Desconocido',
+        zona: 'Por determinar', // Zone is not provided by Places API
+        direccion: candidate.address || undefined,
         etapa: 'Nuevo',
         score: candidate.preliminaryScore,
         icpFit: {
@@ -252,7 +266,7 @@ export default function SearchPage() {
 
   return (
     <TooltipProvider>
-        <div className="relative flex flex-col items-center justify-start min-h-[calc(100vh-140px)] w-full overflow-hidden p-4 md:p-8 pt-16">
+        <div className="relative flex flex-col items-center justify-start min-h-[calc(100vh-140px)] w-full overflow-hidden p-4 md:p-8 pt-8 md:pt-16">
         <SearchBackground />
         <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
             <div className="w-full max-w-3xl">
@@ -263,6 +277,7 @@ export default function SearchPage() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.4 }}
+                className="w-full"
                 >
                     <Header />
                     <div className='space-y-4 mt-8'>
@@ -338,5 +353,3 @@ export default function SearchPage() {
     </TooltipProvider>
   );
 }
-
-    

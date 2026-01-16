@@ -1,11 +1,9 @@
-
 'use server';
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { PreliminaryAnalysisSchema, type PreliminaryAnalysis, ProspectCandidateSchema, type ProspectCandidate, ProspectOutputSchema, type ProspectOutput } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
-import { v4 as uuidv4 } from 'uuid';
 
 const ProspectInputSchema = z.object({
   query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
@@ -21,25 +19,30 @@ const preliminaryAnalysisPrompt = ai.definePrompt({
     schema: z.object({
         companyName: z.string(),
         websiteContent: z.string(),
+        companyTypes: z.array(z.string()),
     }),
   },
   output: {
     format: 'json',
-    schema: PreliminaryAnalysisSchema,
+    schema: z.object({
+        parcel_fit: PreliminaryAnalysisSchema.shape.parcel_fit,
+        internacional: PreliminaryAnalysisSchema.shape.internacional,
+        exclusiones_detectadas: PreliminaryAnalysisSchema.shape.exclusiones_detectadas,
+    })
   },
-  prompt: `Eres un analista de negocio para una empresa de logística. Tu única tarea es realizar un análisis preliminar y rápido del contenido de la web de una empresa para responder a 4 preguntas clave.
+  prompt: `Eres un analista de negocio para una empresa de logística. Tu única tarea es realizar un análisis preliminar y rápido del contenido de la web de una empresa y sus tipos de negocio para responder a 3 preguntas clave.
 
 Empresa Candidata: {{companyName}}
+Tipos de Negocio: {{jsonStringify companyTypes}}
 Contenido de su Web:
 """
 {{websiteContent}}
 """
 
 Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé estricto y preciso.
-- madrid_operativo: ¿Hay alguna evidencia (dirección, mención de servicio) de que operen FÍSICAMENTE en Madrid? ('true', 'false', 'unknown').
 - parcel_fit: ¿El producto que venden parece compatible con paquetería estándar (menos de 25kg, no industrial, no palets)? ('true', 'false', 'unknown').
 - internacional: ¿Hay alguna evidencia (idiomas, envíos a otros países) de actividad internacional? ('true', 'false', 'unknown').
-- exclusiones_detectadas: ¿Detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo 'true' o 'false'.
+- exclusiones_detectadas: Basado en el CONTENIDO de la web, ¿detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo 'true' o 'false'.
 Genera una respuesta JSON válida.`,
 });
 
@@ -72,15 +75,17 @@ function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
     return Math.min(score, 100); // Cap at 100
 }
 
-function getCandidateStatus(score: number): 'Cualificado' | 'Dudoso' | 'Descartado' {
-    if (score >= 65) {
-        return 'Cualificado';
-    }
-    if (score >= 50) {
-        return 'Dudoso';
-    }
+function getCandidateStatus(score: number, ko: boolean): 'Cualificado' | 'Dudoso' | 'Descartado' {
+    if (ko) return 'Descartado';
+    if (score >= 65) return 'Cualificado';
+    if (score >= 50) return 'Dudoso';
     return 'Descartado';
 }
+
+const exclusionTypes = [
+    'freight_forwarding_agency', 'moving_company', 'storage', 
+    'trucking_company', 'shipping_and_mailing_service'
+];
 
 const prospectLeadsFlow = ai.defineFlow(
   {
@@ -89,7 +94,7 @@ const prospectLeadsFlow = ai.defineFlow(
     outputSchema: ProspectOutputSchema,
   },
   async (input) => {
-    // Stage 1: Discovery - Find initial candidates
+    // Stage 1: Discovery - Find initial candidates using Google Places
     const refinedQuery = `pymes y empresas de ${input.query}`;
     const initialCandidates = await findCompaniesTool({
         query: refinedQuery,
@@ -102,52 +107,84 @@ const prospectLeadsFlow = ai.defineFlow(
     // Stage 2: Preliminary Analysis
     for (const candidate of initialCandidates) {
         try {
-            const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
-
-            if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
-                rejectedLeads.push({
-                    companyName: candidate.name,
-                    websiteUrl: candidate.website,
-                    reason: 'Contenido web insuficiente o inválido',
-                    details: websiteContent.substring(0, 200),
-                });
-                continue;
+            // 2.1: Determine Madrid operativo deterministically
+            let madrid_operativo: 'true' | 'false' | 'unknown' = 'unknown';
+            if (candidate.address) {
+                madrid_operativo = candidate.address.toLowerCase().includes('madrid') ? 'true' : 'false';
             }
 
-            const analysisResult = await preliminaryAnalysisPrompt({
-                companyName: candidate.name,
-                websiteContent: websiteContent,
-            });
-            
-            const analysisOutput = analysisResult.output();
-            if (!analysisOutput) {
-                 rejectedLeads.push({
-                    companyName: candidate.name,
-                    websiteUrl: candidate.website,
-                    reason: 'Análisis preliminar de IA fallido',
-                    details: 'El modelo no devolvió una estructura de análisis válida.',
-                });
-                continue;
+            // 2.2: First pass on exclusions from Places types
+            let ko_from_types = candidate.types.some(type => exclusionTypes.includes(type));
+
+            let analysis: PreliminaryAnalysis;
+
+            // 2.3: Website-based analysis (if website exists)
+            if (candidate.website) {
+                const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
+
+                if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
+                    // Website content is invalid, rely only on deterministic data
+                     analysis = {
+                        madrid_operativo,
+                        parcel_fit: 'unknown',
+                        internacional: 'unknown',
+                        exclusiones_detectadas: ko_from_types,
+                     };
+                } else {
+                    // Website content is valid, run AI analysis
+                    const aiAnalysisResult = await preliminaryAnalysisPrompt({
+                        companyName: candidate.name,
+                        websiteContent: websiteContent,
+                        companyTypes: candidate.types
+                    });
+
+                    const aiOutput = aiAnalysisResult.output();
+                    if (!aiOutput) {
+                        throw new Error('El modelo de IA no devolvió un análisis válido.');
+                    }
+
+                    analysis = {
+                        madrid_operativo,
+                        parcel_fit: aiOutput.parcel_fit,
+                        internacional: aiOutput.internacional,
+                        exclusiones_detectadas: ko_from_types || aiOutput.exclusiones_detectadas,
+                    };
+                }
+            } else {
+                 // No website, rely only on deterministic data
+                 analysis = {
+                    madrid_operativo,
+                    parcel_fit: 'unknown',
+                    internacional: 'unknown',
+                    exclusiones_detectadas: ko_from_types,
+                 };
             }
             
-            const preliminaryScore = calculatePreliminaryScore(analysisOutput);
-            const status = getCandidateStatus(preliminaryScore);
+            const preliminaryScore = calculatePreliminaryScore(analysis);
+            const status = getCandidateStatus(preliminaryScore, analysis.exclusiones_detectadas);
 
             const prospectCandidate: ProspectCandidate = {
-              id: uuidv4(),
+              id: candidate.id, // Use Place ID as the unique ID
               empresa: candidate.name,
               web: candidate.website,
               preliminaryScore,
               status,
-              analysis: analysisOutput,
+              analysis,
+              address: candidate.address,
+              phone: candidate.phone,
+              mapsUrl: candidate.mapsUrl,
+              types: candidate.types,
+              businessStatus: candidate.businessStatus,
+              rating: candidate.rating,
+              userRatingCount: candidate.userRatingCount,
             }
 
             if (status === 'Descartado') {
                  rejectedLeads.push({
                     companyName: candidate.name,
-                    websiteUrl: candidate.website,
-                    reason: analysisOutput.exclusiones_detectadas ? 'Criterio de Exclusión Detectado' : `Score bajo (${preliminaryScore})`,
-                    details: `Score: ${preliminaryScore}. Madrid: ${analysisOutput.madrid_operativo}, Parcel Fit: ${analysisOutput.parcel_fit}, Internacional: ${analysisOutput.internacional}, Exclusiones: ${analysisOutput.exclusiones_detectadas}`,
+                    websiteUrl: candidate.website || undefined,
+                    reason: analysis.exclusiones_detectadas ? 'Criterio de Exclusión Detectado' : `Score bajo (${preliminaryScore})`,
+                    details: `Score: ${preliminaryScore}. Madrid: ${analysis.madrid_operativo}, Parcel Fit: ${analysis.parcel_fit}, Internacional: ${analysis.internacional}, Exclusiones: ${analysis.exclusiones_detectadas}`,
                 });
             } else {
               candidates.push(prospectCandidate);
@@ -157,7 +194,7 @@ const prospectLeadsFlow = ai.defineFlow(
             console.error(`[prospectLeadsFlow] Error processing candidate ${candidate.name}:`, error);
             rejectedLeads.push({
                 companyName: candidate.name,
-                websiteUrl: candidate.website,
+                websiteUrl: candidate.website || undefined,
                 reason: 'Error durante el análisis del agente',
                 details: error.message || String(error),
             });
@@ -184,5 +221,3 @@ const prospectLeadsFlow = ai.defineFlow(
 export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput> {
     return await prospectLeadsFlow(input);
 }
-
-    
