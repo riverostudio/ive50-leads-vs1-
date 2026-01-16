@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -19,13 +18,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-
-const COMUNIDADES_AUTONOMAS = [
-  "Toda España", "Andalucía", "Aragón", "Asturias", "Baleares", "Canarias", 
-  "Cantabria", "Castilla-La Mancha", "Castilla y León", "Cataluña", 
-  "Ceuta", "Comunidad Valenciana", "Extremadura", "Galicia", "La Rioja", 
-  "Madrid", "Melilla", "Murcia", "Navarra", "País Vasco"
-];
 
 const Header = () => (
   <motion.div
@@ -162,7 +154,6 @@ const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null 
 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
-  const [comunidad, setComunidad] = useState('Toda España');
   const [savedLeads, setSavedLeads] = useState<string[]>([]);
 
   const { isSearching, searchQuery, searchResult, searchError, startSearch, clearSearch } = useSearch();
@@ -182,7 +173,7 @@ export default function SearchPage() {
     }
     
     setSavedLeads([]);
-    startSearch({ query, region: comunidad });
+    startSearch({ query, region: 'Madrid' });
   };
 
   const handleSaveLead = async (lead: Lead) => {
@@ -244,17 +235,8 @@ export default function SearchPage() {
                             onSubmit={handleSubmit}
                             placeholder="Ej: Empresas de cosmética vegana que exportan a Francia..."
                         />
-                        <div className="max-w-sm mx-auto">
-                            <Select value={comunidad} onValueChange={setComunidad}>
-                                <SelectTrigger className="w-full bg-card/50 backdrop-blur-sm">
-                                    <SelectValue placeholder="Filtrar por Comunidad Autónoma" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {COMUNIDADES_AUTONOMAS.map(c => (
-                                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                        <div className="max-w-md mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700">
+                          <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
                         </div>
                     </div>
                 </motion.div>
