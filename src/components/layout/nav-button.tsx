@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import type { LucideProps } from "lucide-react";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { useSearch } from "@/hooks/use-search-store";
+import { Loader2 } from "lucide-react";
 
 interface NavButtonProps {
   href: string;
@@ -18,6 +20,8 @@ interface NavButtonProps {
 export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
   const pathname = usePathname();
   const activo = pathname === href;
+  const { isSearching, hasUnseenResults } = useSearch();
+  const isSearchButton = href === '/dashboard/search';
 
   return (
     <Link href={href} passHref>
@@ -39,7 +43,16 @@ export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
           <span className={`transition-transform duration-300 ${activo ? 'scale-110' : 'group-hover:scale-110'}`}>
             <Icon size={20} strokeWidth={activo ? 2.5 : 2} />
           </span>
-          <span>{label}</span>
+          <span className="flex-1">{label}</span>
+          
+          {isSearchButton && isSearching && (
+            <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground" />
+          )}
+
+          {isSearchButton && hasUnseenResults && !isSearching && !activo && (
+             <span className="absolute right-3 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_theme(colors.emerald.500)]"></span>
+          )}
+
           {badge && (
             <span className="absolute right-3 text-[9px] bg-emerald-500 text-white font-bold px-1.5 py-0.5 rounded shadow-lg shadow-emerald-500/50 group-data-[collapsible=icon]:hidden">
               {badge}

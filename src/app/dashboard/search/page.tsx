@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
@@ -291,10 +291,15 @@ export default function SearchPage() {
   const [savingStates, setSavingStates] = useState<Record<string, boolean>>({});
   const [selectedCandidate, setSelectedCandidate] = useState<ProspectCandidate | null>(null);
 
-  const { isSearching, searchQuery, searchResult, searchError, startSearch, clearSearch } = useSearch();
+  const { isSearching, searchQuery, searchResult, searchError, startSearch, clearSearch, clearSearchNotification } = useSearch();
 
   const { toast } = useToast();
   const firestore = useFirestore();
+
+  useEffect(() => {
+    // When the user views the search page, clear any 'new results' notification.
+    clearSearchNotification();
+  }, [clearSearchNotification]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
