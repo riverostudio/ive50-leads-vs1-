@@ -107,6 +107,17 @@ const prospectLeadsFlow = ai.defineFlow(
             const analysisOutput = analysisResult.output();
 
             if (analysisOutput) {
+                // Defensive check to ensure all required nested objects are present
+                if (!analysisOutput.decision || !analysisOutput.resumen || !analysisOutput.icpFit || !analysisOutput.callPrep) {
+                    rejectedLeads.push({
+                        companyName: candidate.name,
+                        websiteUrl: candidate.website,
+                        reason: 'Análisis de IA incompleto',
+                        details: 'El modelo no devolvió todos los objetos esperados en la respuesta.',
+                    });
+                    continue; // Skip to the next candidate
+                }
+
               // Merge the simplified AI output into the full Lead object
               const finalLead: Lead = {
                 id: uuidv4(),
