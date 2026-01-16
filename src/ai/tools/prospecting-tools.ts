@@ -1,73 +1,89 @@
-
 'use server';
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
-// --- Tool for Finding Companies (Real Implementation) ---
+// --- Tool for Finding Companies (Now using Google Places API) ---
 
 const findCompaniesOutputSchema = z.array(
   z.object({
     name: z.string(),
     website: z.string().url(),
+    types: z.array(z.string()).optional(),
   })
 );
 
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of companies based on a natural language query and a geographical region. Returns up to 5 results.',
+    description: 'Finds a list of companies based on a natural language query and a geographical region using Google Places API. Returns up to 5 results.',
     inputSchema: z.object({
       query: z.string().describe("The user\'s description of the ideal customer profile."),
-      region: z.string().describe('The geographical region to search in, e.g., "Madrid", "Toda España".'),
+      region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
     }),
     outputSchema: findCompaniesOutputSchema,
   },
   async (input) => {
-    const apiKey = process.env.GOOGLE_SEARCH_API_KEY;
-    const searchEngineId = process.env.GOOGLE_SEARCH_ENGINE_ID;
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
-    if (!apiKey || !searchEngineId) {
-      throw new Error('Google Search API Key or Search Engine ID is not configured in the environment.');
+    if (!apiKey) {
+      throw new Error('Google Maps API Key (NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) is not configured in the environment.');
     }
-    if (searchEngineId === 'YOUR_SEARCH_ENGINE_ID_HERE') {
-        throw new Error('The Google Search Engine ID is a placeholder. Please provide a real ID.');
+    if (apiKey === 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
+        throw new Error('The Google Maps API Key is a placeholder. Please provide a real API key.');
     }
+
 
     const searchQuery = `${input.query} in ${input.region}`;
-    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(searchQuery)}&num=5`;
+    const url = 'https://places.googleapis.com/v1/places:searchText';
 
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'places.displayName,places.websiteUri,places.types',
+        },
+        body: JSON.stringify({
+          textQuery: searchQuery,
+          maxResultCount: 5,
+           locationBias: {
+              "circle": {
+                "center": {
+                  "latitude": 40.416775,
+                  "longitude": -3.703790
+                },
+                "radius": 50000.0
+              }
+           }
+        }),
+      });
+
       if (!response.ok) {
         const errorData = await response.json();
-        console.error('[findCompaniesTool] API Error:', errorData);
-        throw new Error(`Google Search API request failed with status ${response.status}: ${errorData.error.message}`);
+        console.error('[findCompaniesTool] Places API Error:', errorData);
+        throw new Error(`Google Places API request failed with status ${response.status}: ${errorData.error?.message || 'Unknown error'}`);
       }
 
       const data = await response.json();
 
-      if (!data.items) {
+      if (!data.places) {
         return [];
       }
-
-      const results = data.items.map((item: any) => ({
-        name: item.title,
-        website: item.link,
-      })).filter((item: { name: string; website: string; }) => {
-        try {
-          new URL(item.website);
-          return true;
-        } catch {
-          return false;
-        }
-      });
+      
+      const results = data.places
+        .filter((place: any) => place.websiteUri)
+        .map((place: any) => ({
+          name: place.displayName,
+          website: place.websiteUri,
+          types: place.types,
+        }));
 
       return findCompaniesOutputSchema.parse(results);
 
     } catch (error: any) {
       console.error('[findCompaniesTool] Execution Error:', error);
-      // Re-throw the error to be caught by the main flow
-      throw new Error(`Failed to execute company search: ${error.message}`);
+      throw new Error(`Failed to execute company search using Places API: ${error.message}`);
     }
   }
 );
