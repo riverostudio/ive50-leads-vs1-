@@ -103,6 +103,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { runLeadEnrichment } from './actions';
+import { Badge } from '@/components/ui/badge';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -558,11 +559,15 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         );
     }
 
-    const isEnriched = !!lead.resumen;
+    const isEnriched = !!lead.enriquecidoEn;
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = () => {
         startEnrichment(async () => {
+            toast({
+                title: 'Iniciando Enriquecimiento...',
+                description: 'La IA está analizando el lead. Esto puede tardar unos segundos.',
+            });
             const result = await runLeadEnrichment(lead.id);
             if (result.error) {
                 toast({
@@ -573,7 +578,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             } else {
                 toast({
                     title: '¡Lead Enriquecido!',
-                    description: `${lead.empresa} ha sido actualizado con nueva inteligencia.`,
+                    description: `${lead.empresa} ha sido actualizado con nueva inteligencia. Los datos se refrescarán automáticamente.`,
                 });
             }
         });
@@ -1142,7 +1147,7 @@ function RegistrosPage() {
               </div>
             )}
             {filteredLeads.map((lead) => {
-              const isEnriched = !!lead.resumen;
+              const isEnriched = !!lead.enriquecidoEn;
               const scoreColor =
                 lead.score >= 90
                   ? 'emerald'
@@ -1227,5 +1232,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    

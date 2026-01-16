@@ -182,7 +182,7 @@ const prospectLeadsFlow = ai.defineFlow(
                     const url = new URL(candidate.website);
                     if (institutionalWebsiteHosts.some(host => url.hostname.includes(host))) {
                         rejectionReason = "INSTITUCIONAL";
-                        rejectionDetails = `Dominio institucional detectado: ${url.hostname}`;
+                        rejectionDetails = `Dominio institucional detectado: ${'\'\'\''}${url.hostname}${'\'\'\''}`;
                     }
                 } catch(e) {
                     // ignore invalid url, handled by the tool

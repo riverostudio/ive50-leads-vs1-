@@ -28,6 +28,7 @@ import {
   Database,
   Users,
   BarChart,
+  Loader2,
 } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type {
@@ -46,6 +47,7 @@ import {
   Tooltip,
   TooltipProvider,
   TooltipTrigger,
+  TooltipContent,
 } from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card } from '@/components/ui/card';
@@ -69,7 +71,7 @@ const Header = () => (
     </motion.div>
   );
   
-const SignalDisplay = ({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: 'true' | 'false' | 'unknown' | string }) => {
+const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.ElementType, label: string, value: 'true' | 'false' | 'unknown' | string, tooltip: string }) => {
     const statusConfig = {
         true: { icon: Check, color: 'text-emerald-500', text: 'Sí' },
         false: { icon: X, color: 'text-red-500', text: 'No' },
@@ -82,16 +84,23 @@ const SignalDisplay = ({ icon: Icon, label, value }: { icon: React.ElementType, 
     const StatusIcon = currentStatus.icon;
 
     return (
-        <div className="flex items-center gap-3 p-3 bg-secondary rounded-lg">
-            <Icon className="w-5 h-5 text-primary" />
-            <div className="flex-1 text-left">
-                <p className="font-semibold text-sm text-foreground">{label}</p>
-            </div>
-            <div className={cn("flex items-center gap-1 font-bold text-sm", currentStatus.color)}>
-                <StatusIcon className="w-4 h-4" />
-                <span>{currentStatus.text}</span>
-            </div>
-        </div>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <div className="flex items-center gap-3 p-3 bg-secondary rounded-lg cursor-help">
+                    <Icon className="w-5 h-5 text-primary" />
+                    <div className="flex-1 text-left">
+                        <p className="font-semibold text-sm text-foreground">{label}</p>
+                    </div>
+                    <div className={cn("flex items-center gap-1 font-bold text-sm", currentStatus.color)}>
+                        <StatusIcon className="w-4 h-4" />
+                        <span>{currentStatus.text}</span>
+                    </div>
+                </div>
+            </TooltipTrigger>
+            <TooltipContent>
+                <p className='max-w-xs'>{tooltip}</p>
+            </TooltipContent>
+        </Tooltip>
     );
 }
 
@@ -138,9 +147,9 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                 <div className="bg-card p-4 rounded-xl border">
                     <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
                      <div className="space-y-2">
-                        <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} />
-                        <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} />
-                        <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} />
+                        <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Mide si la empresa muestra señales de envíos internacionales, un indicador clave para la expansión." />
+                        <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
+                        <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Verifica si el producto es compatible con paquetería estándar (menos de 25kg), un requisito para nuestras operaciones." />
                     </div>
                 </div>
 
@@ -167,7 +176,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
             </div>
             <div className="p-4 border-t bg-card">
                  <Button size="lg" onClick={onSave} disabled={isSaving || isSaved} className="w-full">
-                    {isSaving ? <><Sparkles className="w-4 h-4 mr-2 animate-pulse" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
+                    {isSaving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
                 </Button>
             </div>
         </div>
@@ -265,9 +274,11 @@ const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, 
                  <Badge variant="outline" className={cn(`border-${color}-500/50 bg-${color}-500/10 text-${color}-600`)}>
                     {candidate.status}
                 </Badge>
-                {candidate.analysis.top_signals.slice(0, 2).map((signal, i) => (
-                    <Badge key={i} variant="secondary">{signal}</Badge>
-                ))}
+                {candidate.analysis.gigante_obvio && (
+                    <Badge variant="destructive" className="border-red-500/50 bg-red-500/10 text-red-600">Gigante Obvio</Badge>
+                )}
+                <Badge variant="secondary">{candidate.analysis.international_shipping_signal === 'true' ? 'Internacional' : 'Nacional'}</Badge>
+                <Badge variant="secondary">Vol: {candidate.analysis.volumen_proxy_tier}</Badge>
             </div>
         </motion.div>
     );
