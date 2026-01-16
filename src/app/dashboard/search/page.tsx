@@ -29,12 +29,15 @@ import {
   Users,
   BarChart,
   Loader2,
+  MapPin,
+  User,
 } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type {
   Lead,
   ProspectCandidate,
   ProspectOutput,
+  Coordenadas,
 } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -42,6 +45,10 @@ import { useToast } from '@/hooks/use-toast';
 import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
+import { geocodeAddress } from '../actions';
+import { useUserLocation } from '@/hooks/use-user-location';
+import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+
 
 import {
   Tooltip,
@@ -51,6 +58,8 @@ import {
 } from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 
 const Header = () => (
     <motion.div
@@ -106,10 +115,36 @@ const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.Elem
 
 const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: { 
     candidate: ProspectCandidate | null; 
-    onSave: () => void; 
+    onSave: (coords?: Coordenadas) => void; 
     isSaving: boolean; 
     isSaved: boolean; 
 }) => {
+    const [leadCoords, setLeadCoords] = useState<Coordenadas | null>(null);
+    const [isGeocoding, setIsGeocoding] = useState(false);
+    const { userLocation } = useUserLocation();
+    const { toast } = useToast();
+
+    useEffect(() => {
+        setLeadCoords(null);
+    }, [candidate]);
+    
+    const handleTabChange = async (tab: string) => {
+        if (tab === 'ubicacion' && candidate && candidate.address && !leadCoords && !isGeocoding) {
+            setIsGeocoding(true);
+            const result = await geocodeAddress(candidate.address);
+            if (result.data) {
+                setLeadCoords(result.data);
+            } else {
+                toast({
+                    variant: "destructive",
+                    title: "Error de Ubicación",
+                    description: "No se pudo encontrar la dirección de este lead.",
+                });
+            }
+            setIsGeocoding(false);
+        }
+    };
+
     if (!candidate) {
         return null;
     }
@@ -124,7 +159,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     const safeWebUrl = web && !web.startsWith('http') ? `https://${web}` : web;
 
     return (
-        <div className="h-full flex flex-col">
+        <Tabs defaultValue="analisis" className="h-full flex flex-col" onValueChange={handleTabChange}>
             <SheetHeader className="p-4 border-b bg-card">
                 <SheetTitle className="text-xl font-bold truncate">{empresa}</SheetTitle>
                 {safeWebUrl && (
@@ -132,54 +167,101 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                         {web} <Globe className="w-3 h-3" />
                     </a>
                 )}
+                 <div className="pt-2">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="analisis"><Sparkles className="w-4 h-4 mr-2" />Análisis</TabsTrigger>
+                        <TabsTrigger value="ubicacion"><MapPin className="w-4 h-4 mr-2" />Ubicación</TabsTrigger>
+                    </TabsList>
+                </div>
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-secondary/30">
-                <div className={cn("rounded-xl p-6 text-center text-white", `bg-gradient-to-br from-${currentStatus.color}-500 to-${currentStatus.color}-600 shadow-lg shadow-${currentStatus.color}-500/30`)}>
-                    <p className="text-sm font-semibold opacity-80">ICP Score Preliminar</p>
-                    <p className="text-6xl font-bold tracking-tighter">{preliminaryScore}</p>
-                </div>
-
-                <div className="bg-card p-4 rounded-xl border">
-                    <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary"/>Justificación de la IA</h3>
-                    <p className="text-sm text-muted-foreground italic">"{analysis.why_this_lead}"</p>
-                </div>
-                
-                <div className="bg-card p-4 rounded-xl border">
-                    <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
-                     <div className="space-y-2">
-                        <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Mide si la empresa muestra señales de envíos internacionales, un indicador clave para la expansión." />
-                        <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
-                        <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Verifica si el producto es compatible con paquetería estándar (menos de 25kg), un requisito para nuestras operaciones." />
+            <div className="flex-1 overflow-y-auto bg-secondary/30">
+                 <TabsContent value="analisis" className="p-4 space-y-4 m-0">
+                    <div className={cn("rounded-xl p-6 text-center text-white", `bg-gradient-to-br from-${currentStatus.color}-500 to-${currentStatus.color}-600 shadow-lg shadow-${currentStatus.color}-500/30`)}>
+                        <p className="text-sm font-semibold opacity-80">ICP Score Preliminar</p>
+                        <p className="text-6xl font-bold tracking-tighter">{preliminaryScore}</p>
                     </div>
-                </div>
 
-                 {analysis.top_signals && analysis.top_signals.length > 0 && (
                     <div className="bg-card p-4 rounded-xl border">
-                        <h3 className="font-semibold text-foreground mb-2">Señales Clave Detectadas</h3>
-                         <ul className='text-sm space-y-1.5 text-muted-foreground'>
-                            {analysis.top_signals.map((signal, i) => (
-                                <li key={i} className='flex items-start gap-2'>
-                                    <ChevronRight className='w-4 h-4 text-primary mt-0.5 shrink-0'/>
-                                    <span>{signal}</span>
-                                </li>
-                            ))}
-                        </ul>
+                        <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary"/>Justificación de la IA</h3>
+                        <p className="text-sm text-muted-foreground italic">"{analysis.why_this_lead}"</p>
                     </div>
-                )}
-                 {analysis.gigante_obvio && (
-                    <div className="p-4 rounded-xl border bg-red-500/10 border-red-500/20 text-red-600">
-                        <h3 className="font-semibold flex items-center gap-2"><AlertTriangle className="w-5 h-5"/> Gigante Obvio</h3>
-                        <p className="text-sm text-red-600/90 mt-1">{analysis.giant_reason || 'Este es un gran minorista, puede estar saturado y ser difícil de contactar.'}</p>
+                    
+                    <div className="bg-card p-4 rounded-xl border">
+                        <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
+                        <div className="space-y-2">
+                            <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Mide si la empresa muestra señales de envíos internacionales, un indicador clave para la expansión." />
+                            <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
+                            <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Verifica si el producto es compatible con paquetería estándar (menos de 25kg), un requisito para nuestras operaciones." />
+                        </div>
                     </div>
-                 )}
 
+                    {analysis.top_signals && analysis.top_signals.length > 0 && (
+                        <div className="bg-card p-4 rounded-xl border">
+                            <h3 className="font-semibold text-foreground mb-2">Señales Clave Detectadas</h3>
+                            <ul className='text-sm space-y-1.5 text-muted-foreground'>
+                                {analysis.top_signals.map((signal, i) => (
+                                    <li key={i} className='flex items-start gap-2'>
+                                        <ChevronRight className='w-4 h-4 text-primary mt-0.5 shrink-0'/>
+                                        <span>{signal}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {analysis.gigante_obvio && (
+                        <div className="p-4 rounded-xl border bg-red-500/10 border-red-500/20 text-red-600">
+                            <h3 className="font-semibold flex items-center gap-2"><AlertTriangle className="w-5 h-5"/> Gigante Obvio</h3>
+                            <p className="text-sm text-red-600/90 mt-1">{analysis.giant_reason || 'Este es un gran minorista, puede estar saturado y ser difícil de contactar.'}</p>
+                        </div>
+                    )}
+                </TabsContent>
+                <TabsContent value="ubicacion" className="p-4 m-0 h-full">
+                     {!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? (
+                        <div className="flex items-center justify-center h-full bg-card rounded-lg text-muted-foreground">
+                            Google Maps API Key is missing.
+                        </div>
+                    ) : isGeocoding ? (
+                        <div className="flex items-center justify-center h-full bg-card rounded-lg text-muted-foreground">
+                            <Loader2 className="w-6 h-6 animate-spin mr-2" /> Buscando ubicación...
+                        </div>
+                    ) : leadCoords ? (
+                        <div className="h-[calc(100%-1rem)] rounded-lg overflow-hidden border border-border">
+                            <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+                                <Map
+                                    defaultCenter={leadCoords}
+                                    defaultZoom={12}
+                                    mapId="c833b1282a5c9339"
+                                    gestureHandling={'greedy'}
+                                    disableDefaultUI={true}
+                                >
+                                    <AdvancedMarker position={leadCoords} title={empresa}>
+                                        <Pin background={'#10B981'} glyphColor={'#FFFFFF'} borderColor={'#FFFFFF'}>
+                                            <Building className="w-5 h-5" />
+                                        </Pin>
+                                    </AdvancedMarker>
+                                    {userLocation?.coords && (
+                                        <AdvancedMarker position={userLocation.coords} title={'Tu ubicación'}>
+                                            <Pin background={'#A855F7'} glyphColor={'#FFFFFF'} borderColor={'#FFFFFF'}>
+                                                <User className="w-5 h-5" />
+                                            </Pin>
+                                        </AdvancedMarker>
+                                    )}
+                                </Map>
+                            </APIProvider>
+                        </div>
+                    ) : (
+                        <div className="flex items-center justify-center h-full bg-card rounded-lg text-muted-foreground text-center p-4">
+                            {!candidate.address ? "Este lead no tiene una dirección registrada." : "No se ha podido encontrar la dirección."}
+                        </div>
+                    )}
+                </TabsContent>
             </div>
             <div className="p-4 border-t bg-card">
-                 <Button size="lg" onClick={onSave} disabled={isSaving || isSaved} className="w-full">
+                 <Button size="lg" onClick={() => onSave(leadCoords || undefined)} disabled={isSaving || isSaved} className="w-full">
                     {isSaving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
                 </Button>
             </div>
-        </div>
+        </Tabs>
     );
 }
 
@@ -297,7 +379,6 @@ export default function SearchPage() {
   const firestore = useFirestore();
 
   useEffect(() => {
-    // When the user views the search page, clear any 'new results' notification.
     clearSearchNotification();
   }, [clearSearchNotification]);
 
@@ -317,7 +398,7 @@ export default function SearchPage() {
     startSearch({ query, region: 'Madrid' });
   };
 
-  const handleSaveLead = async (candidate: ProspectCandidate) => {
+  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas) => {
     if (!firestore) {
       toast({
         variant: 'destructive',
@@ -336,6 +417,7 @@ export default function SearchPage() {
         sector: candidate.types ? candidate.types.join(', ') : 'Desconocido',
         zona: 'Por determinar',
         direccion: candidate.address || undefined,
+        coordenadas: coords,
         etapa: 'Nuevo',
         score: candidate.preliminaryScore,
         icpFit: {
@@ -474,7 +556,7 @@ export default function SearchPage() {
         <SheetContent className="w-full sm:max-w-md p-0 border-l overflow-hidden">
             <CandidateDetailPanel 
                 candidate={selectedCandidate}
-                onSave={() => selectedCandidate && handleSaveLead(selectedCandidate)}
+                onSave={(coords) => selectedCandidate && handleSaveLead(selectedCandidate, coords)}
                 isSaving={selectedCandidate ? !!savingStates[selectedCandidate.id] : false}
                 isSaved={selectedCandidate ? savedLeads.includes(selectedCandidate.id) : false}
             />
@@ -482,3 +564,5 @@ export default function SearchPage() {
     </Sheet>
   );
 }
+
+    
