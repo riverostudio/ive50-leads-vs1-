@@ -6,90 +6,70 @@ import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
 import LoadingLines from '@/components/ui/loading-lines';
-import { Bot, Zap, Sparkles, MapPin, Globe, ChevronRight, Save, CheckCircle, FileText, XCircle, Search as SearchIcon, Info, Phone, Star, Package, Building, AlertTriangle, Check, X } from 'lucide-react';
+import {
+  Bot,
+  Zap,
+  Sparkles,
+  ChevronRight,
+  Save,
+  CheckCircle,
+  FileText,
+  XCircle,
+  Search as SearchIcon,
+  Info,
+  Phone,
+  Star,
+  Package,
+  Building,
+  AlertTriangle,
+  Check,
+  X,
+  Globe,
+  Database,
+  Users,
+  BarChart,
+} from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
-import type { Lead, ProspectCandidate, ProspectOutput, PreliminaryAnalysis } from '@/lib/types';
+import type {
+  Lead,
+  ProspectCandidate,
+  ProspectOutput,
+} from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Card } from '@/components/ui/card';
 
 const Header = () => (
-  <motion.div
-    initial={{ opacity: 0, y: -20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5 }}
-    className="text-center mb-8"
-  >
-    <div className="max-w-lg mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700 mb-8">
-        <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
-    </div>
-    <h1 className="text-4xl md:text-5xl font-bold tracking-tighter text-foreground">
-      Explorador Inteligente
-    </h1>
-    <p className='mt-2 text-muted-foreground max-w-xl mx-auto'>
-        Describe el perfil de cliente ideal que buscas y la IA prospectará la web para encontrarlo.
-    </p>
-  </motion.div>
-);
-
-const CandidateCard = ({ candidate, onSelect, isSelected }: { candidate: ProspectCandidate, onSelect: () => void, isSelected: boolean }) => {
-    
-    const statusConfig = {
-        'Cualificado': { color: 'emerald', text: 'Cualificado' },
-        'Dudoso': { color: 'amber', text: 'Dudoso' },
-        'Descartado': { color: 'zinc', text: 'Descartado' },
-    };
-    
-    const currentStatus = statusConfig[candidate.status];
-
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.3 }}
-            onClick={onSelect}
-            className={cn(
-                "bg-card border-l-4 rounded-xl p-4 cursor-pointer transition-all duration-200 group relative shadow-md hover:shadow-lg hover:bg-secondary/50",
-                `border-${currentStatus.color}-500`,
-                isSelected && `bg-${currentStatus.color}-500/10 ring-2 ring-offset-2 ring-offset-background ring-${currentStatus.color}-500`
-            )}
-        >
-            <div className="flex justify-between items-start mb-2">
-                 <div className='flex-1 pr-4'>
-                    <h3 className="font-bold text-lg text-foreground">{candidate.empresa}</h3>
-                    <p className="text-sm text-muted-foreground italic mt-1 line-clamp-2">"{candidate.analysis.why_this_lead}"</p>
-                </div>
-                <div className='text-right'>
-                    <span className={cn('font-bold text-2xl', `text-${currentStatus.color}-500`)}>{candidate.preliminaryScore}</span>
-                    <p className='text-xs font-semibold text-muted-foreground'>ICP Score</p>
-                </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-                 <Badge variant="outline" className={cn(`border-${currentStatus.color}-500/50 bg-${currentStatus.color}-500/10 text-${currentStatus.color}-600`)}>
-                    {currentStatus.text}
-                </Badge>
-                {candidate.analysis.gigante_obvio && (
-                    <Badge variant="destructive" className="gap-1.5 bg-red-500/10 border-red-500/20 text-red-600">
-                        <AlertTriangle className="w-3 h-3" /> Gigante Obvio
-                    </Badge>
-                )}
-            </div>
-            <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <ChevronRight className="w-5 h-5 text-muted-foreground" />
-            </div>
-        </motion.div>
-    );
-};
-
+    <motion.div
+      initial={{ opacity: 0, y: -20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      className="text-center mb-8"
+    >
+      <div className="max-w-lg mx-auto text-center p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-700 mb-8">
+          <p><span className="font-bold">Nota:</span> Actualmente, la búsqueda inteligente está optimizada para la Comunidad de Madrid. Estamos trabajando para ampliarla a toda España próximamente.</p>
+      </div>
+      <h1 className="text-4xl md:text-5xl font-bold tracking-tighter text-foreground">
+        Explorador Inteligente
+      </h1>
+      <p className='mt-2 text-muted-foreground max-w-xl mx-auto'>
+          Describe el perfil de cliente ideal que buscas y la IA prospectará la web para encontrarlo.
+      </p>
+    </motion.div>
+  );
+  
 const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.ElementType, label: string, value: 'true' | 'false' | 'unknown' | string, tooltip: string }) => {
     const statusConfig = {
         true: { icon: Check, color: 'text-emerald-500', text: 'Sí' },
@@ -139,13 +119,14 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
         'Descartado': { color: 'zinc', text: 'Descartado' },
     };
     const currentStatus = statusConfig[status];
+    const safeWebUrl = web && !web.startsWith('http') ? `https://${web}` : web;
 
     return (
         <div className="h-full flex flex-col">
             <SheetHeader className="p-4 border-b bg-card">
                 <SheetTitle className="text-xl font-bold truncate">{empresa}</SheetTitle>
-                {web && (
-                    <a href={web} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                {safeWebUrl && (
+                    <a href={safeWebUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
                         {web} <Globe className="w-3 h-3" />
                     </a>
                 )}
@@ -200,83 +181,105 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     );
 }
 
-const DiagnosticsPanel = ({ report }: { report: ProspectOutput['report'] | null }) => {
+const DiagnosticsSummary = ({ report }: { report: ProspectOutput['report'] | null }) => {
     if (!report) return null;
 
-    return (
-        <div className="w-full mt-8 bg-card/80 border rounded-xl p-6 backdrop-blur-md">
-            <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
-                <FileText className="w-5 h-5 text-primary" />
-                Informe de Diagnóstico
-            </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 text-center">
-                <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold'>{report.candidateCount}</p>
-                    <p className='text-xs text-muted-foreground'>Candidatos Encontrados</p>
-                </div>
-                 <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold text-emerald-500'>{report.qualifiedCount}</p>
-                    <p className='text-xs text-muted-foreground'>Cualificados</p>
-                </div>
-                 <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold text-amber-500'>{report.doubtfulCount}</p>
-                    <p className='text-xs text-muted-foreground'>Dudosos</p>
-                </div>
-                 <div className='bg-secondary p-3 rounded-lg'>
-                    <p className='text-2xl font-bold text-zinc-500'>{report.rejectedCount}</p>
-                    <p className='text-xs text-muted-foreground'>Descartados</p>
-                </div>
-            </div>
+    const summaryItems = [
+        {
+            title: 'CANDIDATOS',
+            subtitle: 'Leads encontrados',
+            value: report.candidateCount,
+            icon: Database,
+            color: 'text-primary',
+        },
+        {
+            title: 'CUALIFICADOS',
+            subtitle: 'Alta Prioridad',
+            value: report.qualifiedCount,
+            icon: CheckCircle,
+            color: 'text-emerald-500',
+        },
+        {
+            title: 'DUDOSOS',
+            subtitle: 'Requieren Revisión',
+            value: report.doubtfulCount,
+            icon: Users,
+            color: 'text-amber-500',
+        },
+        {
+            title: 'DESCARTADOS',
+            subtitle: 'Filtro de IA',
+            value: report.rejectedCount,
+            icon: XCircle,
+            color: 'text-zinc-500',
+        },
+    ];
 
-            {report.rejectedLeads.length > 0 && (
-                <div>
-                    <h4 className="font-semibold text-md mb-2">Detalle de Descartados</h4>
-                    <div className='max-h-60 overflow-y-auto custom-scrollbar border rounded-lg'>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Empresa</TableHead>
-                                    <TableHead>Razón del Descarte</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {report.rejectedLeads.map((item, index) => (
-                                    <TableRow key={index}>
-                                        <TableCell className="font-medium">{item.companyName}</TableCell>
-                                        <TableCell>
-                                            <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                    <span className="cursor-pointer hover:underline flex items-center gap-1">
-                                                        {item.reason}
-                                                        {item.details && <Info className="w-3.5 h-3.5 text-muted-foreground" />}
-                                                    </span>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Detalle del Error: {item.reason}</AlertDialogTitle>
-                                                        <AlertDialogDescription>
-                                                        Este es el error técnico completo devuelto por el sistema. Esta información es útil para depurar el problema.
-                                                        </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <div className="bg-secondary p-3 rounded-md text-xs text-foreground font-mono max-h-60 overflow-auto">
-                                                        <pre className='whitespace-pre-wrap'>{item.details || 'No hay detalles adicionales.'}</pre>
-                                                    </div>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cerrar</AlertDialogCancel>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                </div>
-            )}
+    return (
+        <div className='w-full'>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-4">Resumen de Ejecución</h2>
+            <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4'>
+                {summaryItems.map((item) => (
+                    <Card key={item.title} className="p-4 flex items-start gap-4">
+                        <item.icon className={cn("w-8 h-8", item.color)} />
+                        <div>
+                            <p className="text-2xl font-bold text-foreground">{item.value}</p>
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{item.title}</p>
+                            <p className="text-xs text-muted-foreground">{item.subtitle}</p>
+                        </div>
+                    </Card>
+                ))}
+            </div>
         </div>
     )
 }
+
+const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, onSelect: () => void }) => {
+    
+    const statusConfig = {
+        'Cualificado': 'emerald',
+        'Dudoso': 'amber',
+        'Descartado': 'zinc',
+    };
+    
+    const color = statusConfig[candidate.status];
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            onClick={onSelect}
+            className="bg-card border rounded-2xl p-5 cursor-pointer transition-all duration-300 group relative shadow-md hover:shadow-xl hover:border-primary/30"
+        >
+            <div className={cn(
+                "absolute top-4 right-4 w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg border-2",
+                `bg-${color}-500/10 text-${color}-600 border-${color}-500/50`
+            )}>
+                {candidate.preliminaryScore}
+            </div>
+
+            <div className='pr-16'>
+                <h3 className="font-bold text-lg text-foreground truncate">{candidate.empresa}</h3>
+                {candidate.address && <p className="text-xs text-muted-foreground mt-0.5 truncate">{candidate.address}</p>}
+            </div>
+
+            <p className="text-sm text-muted-foreground mt-3 h-10 line-clamp-2">
+                {candidate.analysis.why_this_lead}
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+                 <Badge variant="outline" className={cn(`border-${color}-500/50 bg-${color}-500/10 text-${color}-600`)}>
+                    {candidate.status}
+                </Badge>
+                {candidate.analysis.top_signals.slice(0, 2).map((signal, i) => (
+                    <Badge key={i} variant="secondary">{signal}</Badge>
+                ))}
+            </div>
+        </motion.div>
+    );
+};
+
 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
@@ -318,7 +321,7 @@ export default function SearchPage() {
     setSavingStates(prev => ({...prev, [candidate.id]: true}));
 
     const newLead: Lead = {
-        id: candidate.id, // Use Place ID as Firestore document ID
+        id: candidate.id,
         empresa: candidate.empresa,
         web: candidate.web || undefined,
         sector: candidate.types ? candidate.types.join(', ') : 'Desconocido',
@@ -336,6 +339,14 @@ export default function SearchPage() {
         decision: {
             razon: candidate.analysis.why_this_lead,
             confianza: 'Media',
+        },
+        resumen: {
+            que_hace: 'Análisis preliminar de la IA.',
+            por_que_encaja: candidate.analysis.why_this_lead,
+            riesgos: 'No se han evaluado riesgos profundos.'
+        },
+        logistica: {
+            volumen_estimado_tier: { value: candidate.analysis.volumen_proxy_tier }
         }
     };
 
@@ -371,7 +382,7 @@ export default function SearchPage() {
             <div className="relative flex flex-col items-center justify-start min-h-[calc(100vh-140px)] w-full overflow-hidden p-4 md:p-8 pt-8 md:pt-16">
             <SearchBackground />
             <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
-                <div className="w-full max-w-4xl">
+                <div className="w-full max-w-5xl">
                 {!showResults && !isSearching && !searchError && (
                     <motion.div
                     key="search-input"
@@ -406,30 +417,29 @@ export default function SearchPage() {
                         transition={{ duration: 0.5 }}
                         className="w-full"
                     >
-                        <div className='text-center mb-8'>
-                            <h2 className='text-2xl font-bold'>Resultados de la Prospección</h2>
-                            <p className='text-muted-foreground'>"{searchQuery?.query}" en {searchQuery?.region}</p>
+                        <DiagnosticsSummary report={report || null} />
+
+                        <div className="mt-8">
+                            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-4">
+                                Oportunidades Encontradas ({candidates?.length || 0})
+                            </h2>
+                            {showNoResultsMessage ? (
+                                <div className="w-full text-center bg-card/50 border rounded-lg p-8">
+                                    <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron resultados cualificados</p>
+                                    <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que pasara los filtros. Revisa el resumen de ejecución para más detalles.</p>
+                                </div>
+                            ) : (
+                                candidates && <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'>
+                                    {candidates.map(candidate => (
+                                        <CandidateCard 
+                                            key={candidate.id} 
+                                            candidate={candidate} 
+                                            onSelect={() => setSelectedCandidate(candidate)}
+                                        />
+                                    ))}
+                                </div>
+                            )}
                         </div>
-                        
-                        {showNoResultsMessage ? (
-                            <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-card/50 border rounded-lg p-8">
-                                <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron resultados cualificados</p>
-                                <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que pasara todos los filtros. Revisa el panel de diagnóstico para más detalles.</p>
-                            </div>
-                        ) : (
-                            candidates && <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'>
-                                {candidates.map(candidate => (
-                                    <CandidateCard 
-                                        key={candidate.id} 
-                                        candidate={candidate} 
-                                        onSelect={() => setSelectedCandidate(candidate)}
-                                        isSelected={selectedCandidate?.id === candidate.id}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                        
-                        <DiagnosticsPanel report={report || null} />
                         
                         <div className='text-center mt-8'>
                             <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); setSelectedCandidate(null)}}>
