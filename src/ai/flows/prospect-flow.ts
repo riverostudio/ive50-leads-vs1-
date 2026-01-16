@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -11,6 +12,52 @@ const ProspectInputSchema = z.object({
 });
 export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
+
+// --- Advanced Filter Lists ---
+
+const institutionalWebsiteHosts = [
+  '.gob.es', '.madrid', 'comunidad.madrid', 'madrid.es', 'boe.es', 
+  'seg-social.es', 'agencia-tributaria.es', 'red.es', 'camara.es', 
+  'mineco.gob.es', 'sepe.es'
+];
+
+const institutionalNameKeywords = [
+  'confederación', 'asociación', 'federación', 'fundación', 
+  'cámara de comercio', 'ayuntamiento', 'comunidad de madrid', 'ministerio',
+  'programa', 'ayudas', 'subvenciones', 'kit digital', 'acelerapyme', 
+  'cepyme', 'emprende', 'emprendimiento', 'oficina', 'organismo'
+];
+
+const b2bServiceNameKeywords = [
+  'marketing', 'agencia', 'publicidad', 'consultoría', 'consultores',
+  'asesoría', 'gestoría', 'abogado', 'legal', 'informática', 'software',
+  'desarrollo web', 'formación', 'academia', 'recursos humanos', 'rrhh',
+  'coworking', 'inmobiliaria'
+];
+
+const typeBlacklist = {
+  institutional: [
+    'government_office', 'local_government_office', 'city_hall', 'embassy',
+    'police', 'courthouse', 'post_office', 'nonprofit_organization',
+    'association', 'organization', 'political_party'
+  ],
+  b2b: [
+    'advertising_agency', 'marketing_agency', 'consultant', 'accounting',
+    'law_firm', 'insurance_agency', 'real_estate_agency', 'employment_agency',
+    'travel_agency', 'financial_institution', 'bank',
+    'freight_forwarding_agency', 'moving_company', 'trucking_company', 'shipping_and_mailing_service'
+  ],
+  noTarget: [
+    'school', 'university', 'hospital', 'doctor', 'pharmacy', 'gym',
+    'restaurant', 'bar', 'cafe', 'night_club', 'tourist_attraction'
+  ]
+};
+
+const typeWhitelist = [
+  'warehouse', 'wholesaler', 'manufacturer', 'distribution_service', 'storage', 'ecommerce_service'
+];
+
+
 const preliminaryAnalysisPrompt = ai.definePrompt({
   name: 'preliminaryAnalysisPrompt',
   model: 'googleai/gemini-2.5-pro',
@@ -19,7 +66,7 @@ const preliminaryAnalysisPrompt = ai.definePrompt({
     schema: z.object({
         companyName: z.string(),
         websiteContent: z.string(),
-        companyTypes: z.array(z.string()),
+        companyTypes: z.string(), // FIX: Changed to string to fix jsonStringify error
     }),
   },
   output: {
@@ -33,7 +80,7 @@ const preliminaryAnalysisPrompt = ai.definePrompt({
   prompt: `Eres un analista de negocio para una empresa de logística. Tu única tarea es realizar un análisis preliminar y rápido del contenido de la web de una empresa y sus tipos de negocio para responder a 3 preguntas clave.
 
 Empresa Candidata: {{companyName}}
-Tipos de Negocio: {{jsonStringify companyTypes}}
+Tipos de Negocio: {{companyTypes}}
 Contenido de su Web:
 """
 {{websiteContent}}
@@ -82,10 +129,6 @@ function getCandidateStatus(score: number, ko: boolean): 'Cualificado' | 'Dudoso
     return 'Descartado';
 }
 
-const exclusionTypes = [
-    'freight_forwarding_agency', 'moving_company', 'storage', 
-    'trucking_company', 'shipping_and_mailing_service'
-];
 
 const prospectLeadsFlow = ai.defineFlow(
   {
@@ -94,48 +137,96 @@ const prospectLeadsFlow = ai.defineFlow(
     outputSchema: ProspectOutputSchema,
   },
   async (input) => {
-    // Stage 1: Discovery - Find initial candidates using Google Places
-    const refinedQuery = `pymes y empresas de ${input.query}`;
+    // Stage 1: Discovery - Use clean query, no "pymes" prefix
     const initialCandidates = await findCompaniesTool({
-        query: refinedQuery,
+        query: input.query,
         region: input.region,
     });
 
     let candidates: ProspectCandidate[] = [];
     let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
 
-    // Stage 2: Preliminary Analysis
+    // Stage 2: Filtering and Preliminary Analysis
     for (const candidate of initialCandidates) {
         try {
-            // 2.1: Determine Madrid operativo deterministically
+            let rejectionReason: string | null = null;
+            let rejectionDetails: string | null = null;
+
+            // Filter A (Website Domain)
+            if (candidate.website) {
+                try {
+                    const url = new URL(candidate.website);
+                    if (institutionalWebsiteHosts.some(host => url.hostname.includes(host))) {
+                        rejectionReason = "INSTITUCIONAL";
+                        rejectionDetails = `Dominio institucional detectado: ${url.hostname}`;
+                    }
+                } catch(e) {
+                    // ignore invalid url, handled by the tool
+                }
+            }
+            
+            // Filter B (Name) - Spanish context
+            if (!rejectionReason) {
+                const lowerCaseName = candidate.name.toLowerCase();
+                if (institutionalNameKeywords.some(keyword => lowerCaseName.includes(keyword))) {
+                    rejectionReason = "INSTITUCIONAL_O_ASOCIACION";
+                    rejectionDetails = `Palabra clave institucional en el nombre: "${candidate.name}"`;
+                } else if (b2bServiceNameKeywords.some(keyword => lowerCaseName.includes(keyword))) {
+                    rejectionReason = "SERVICIO_B2B_NO_ENVIOS";
+                    rejectionDetails = `Palabra clave de servicio B2B en el nombre: "${candidate.name}"`;
+                }
+            }
+
+            // Filter C (Types)
+            if (!rejectionReason) {
+                const isWhitelisted = candidate.types.some(type => typeWhitelist.includes(type));
+                if (!isWhitelisted) {
+                    if (candidate.types.some(type => typeBlacklist.institutional.includes(type))) {
+                        rejectionReason = "TYPE_INSTITUCIONAL";
+                        rejectionDetails = `Tipo de negocio institucional: ${candidate.types.join(', ')}`;
+                    } else if (candidate.types.some(type => typeBlacklist.b2b.includes(type))) {
+                        rejectionReason = "TYPE_SERVICIO_B2B";
+                        rejectionDetails = `Tipo de negocio de servicio: ${candidate.types.join(', ')}`;
+                    } else if (candidate.types.some(type => typeBlacklist.noTarget.includes(type))) {
+                        rejectionReason = "TYPE_NO_TARGET";
+                        rejectionDetails = `Tipo de negocio fuera de objetivo: ${candidate.types.join(', ')}`;
+                    }
+                }
+            }
+
+            if (rejectionReason) {
+                rejectedLeads.push({
+                    companyName: candidate.name,
+                    websiteUrl: candidate.website || undefined,
+                    reason: rejectionReason,
+                    details: `Name: ${candidate.name} | Website: ${candidate.website || 'N/A'} | Types: ${candidate.types.join(', ')} | Details: ${rejectionDetails}`,
+                });
+                continue; // Skip to next candidate
+            }
+
+            // If candidate survives filters, proceed with analysis
             let madrid_operativo: 'true' | 'false' | 'unknown' = 'unknown';
             if (candidate.address) {
                 madrid_operativo = candidate.address.toLowerCase().includes('madrid') ? 'true' : 'false';
             }
-
-            // 2.2: First pass on exclusions from Places types
-            let ko_from_types = candidate.types.some(type => exclusionTypes.includes(type));
-
+            
             let analysis: PreliminaryAnalysis;
 
-            // 2.3: Website-based analysis (if website exists)
             if (candidate.website) {
                 const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
 
                 if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
-                    // Website content is invalid, rely only on deterministic data
                      analysis = {
                         madrid_operativo,
                         parcel_fit: 'unknown',
                         internacional: 'unknown',
-                        exclusiones_detectadas: ko_from_types,
+                        exclusiones_detectadas: false,
                      };
                 } else {
-                    // Website content is valid, run AI analysis
                     const aiAnalysisResult = await preliminaryAnalysisPrompt({
                         companyName: candidate.name,
                         websiteContent: websiteContent,
-                        companyTypes: candidate.types
+                        companyTypes: JSON.stringify(candidate.types) // FIX: Pass stringified JSON
                     });
 
                     const aiOutput = aiAnalysisResult.output();
@@ -147,16 +238,15 @@ const prospectLeadsFlow = ai.defineFlow(
                         madrid_operativo,
                         parcel_fit: aiOutput.parcel_fit,
                         internacional: aiOutput.internacional,
-                        exclusiones_detectadas: ko_from_types || aiOutput.exclusiones_detectadas,
+                        exclusiones_detectadas: aiOutput.exclusiones_detectadas,
                     };
                 }
             } else {
-                 // No website, rely only on deterministic data
                  analysis = {
                     madrid_operativo,
                     parcel_fit: 'unknown',
                     internacional: 'unknown',
-                    exclusiones_detectadas: ko_from_types,
+                    exclusiones_detectadas: false,
                  };
             }
             
@@ -164,7 +254,7 @@ const prospectLeadsFlow = ai.defineFlow(
             const status = getCandidateStatus(preliminaryScore, analysis.exclusiones_detectadas);
 
             const prospectCandidate: ProspectCandidate = {
-              id: candidate.id, // Use Place ID as the unique ID
+              id: candidate.id,
               empresa: candidate.name,
               web: candidate.website,
               preliminaryScore,
@@ -183,7 +273,7 @@ const prospectLeadsFlow = ai.defineFlow(
                  rejectedLeads.push({
                     companyName: candidate.name,
                     websiteUrl: candidate.website || undefined,
-                    reason: analysis.exclusiones_detectadas ? 'Criterio de Exclusión Detectado' : `Score bajo (${preliminaryScore})`,
+                    reason: analysis.exclusiones_detectadas ? 'Criterio de Exclusión (IA)' : `Score bajo (${preliminaryScore})`,
                     details: `Score: ${preliminaryScore}. Madrid: ${analysis.madrid_operativo}, Parcel Fit: ${analysis.parcel_fit}, Internacional: ${analysis.internacional}, Exclusiones: ${analysis.exclusiones_detectadas}`,
                 });
             } else {

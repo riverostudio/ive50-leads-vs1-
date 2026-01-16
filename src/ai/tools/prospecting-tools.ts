@@ -1,3 +1,4 @@
+
 'use server';
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
@@ -75,7 +76,10 @@ export const findCompaniesTool = ai.defineTool(
         return [];
       }
       
-      const socialMediaDomains = ['instagram.com', 'facebook.com', 'linkedin.com', 'twitter.com', 'tiktok.com'];
+      const socialMediaDomains = [
+          'instagram.com', 'facebook.com', 'linkedin.com', 'twitter.com', 'tiktok.com',
+          'youtube.com', 'x.com', 'linktr.ee', 'bit.ly', 'tinyurl.com'
+      ];
 
       const mappedCandidates = data.places.map((place: any) => {
         let website = place.websiteUri || null;
