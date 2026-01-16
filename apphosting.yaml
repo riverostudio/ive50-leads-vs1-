@@ -5,3 +5,6 @@ runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 1
+  # Increase the request timeout to allow longer-running server actions,
+  # like AI prospecting, to complete without timing out.
+  timeoutSeconds: 120
