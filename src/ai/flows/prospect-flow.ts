@@ -114,7 +114,10 @@ const prospectLeadsFlow = ai.defineFlow(
                 web: candidate.website,
                 etapa: 'Nuevo',
                 score: analysisOutput.score,
-                decision: analysisOutput.decision,
+                decision: {
+                  razon: analysisOutput.decision.razon,
+                  confianza: 'Media', // Default confidence
+                },
                 resumen: analysisOutput.resumen,
                 icpFit: {
                   madrid_operativo: { value: analysisOutput.icpFit.madrid_operativo },
