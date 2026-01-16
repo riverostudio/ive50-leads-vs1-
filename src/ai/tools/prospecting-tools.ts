@@ -92,7 +92,7 @@ export const findCompaniesTool = ai.defineTool(
 
         return {
           id: place.id,
-          name: place.displayName,
+          name: place.displayName?.text,
           website: website,
           address: place.formattedAddress || null,
           phone: place.internationalPhoneNumber || null,
@@ -102,7 +102,7 @@ export const findCompaniesTool = ai.defineTool(
           rating: place.rating || null,
           userRatingCount: place.userRatingCount || null,
         }
-      });
+      }).filter((p: any) => p.name);
       
       // Separate candidates with and without a valid website
       const withWebsite = mappedCandidates.filter((p: any) => p.website);
