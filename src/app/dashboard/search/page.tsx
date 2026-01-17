@@ -124,6 +124,27 @@ const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.Elem
     );
 }
 
+const ContactItem = ({ item, type }: { item: { value: string; source: string }; type: 'email' | 'phone' }) => {
+    const formatPhoneNumber = (phone: string) => {
+        if (phone.length !== 9) return phone;
+        return `+34 ${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 9)}`;
+    };
+
+    const href = type === 'email' ? `mailto:${item.value}` : `tel:+34${item.value}`;
+    const displayValue = type === 'phone' ? formatPhoneNumber(item.value) : item.value;
+    const Icon = type === 'email' ? Mail : Phone;
+
+    return (
+        <div className="flex items-center justify-between p-2 rounded-md bg-secondary/50">
+            <a href={href} className="flex items-center gap-2 text-sm font-mono text-foreground hover:text-primary transition-colors">
+                <Icon className="w-4 h-4 text-muted-foreground" />
+                {displayValue}
+            </a>
+            <Badge variant="outline" className="text-xs">{item.source}</Badge>
+        </div>
+    );
+};
+
 const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: { 
     candidate: ProspectCandidate | null; 
     onSave: (coords?: Coordenadas, contact?: FindContactOutput) => void; 
@@ -373,7 +394,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                             <p className="text-sm">La IA y el escáner de código están analizando la web.</p>
                         </div>
                     ) : contact ? (
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                             {contact.contacto_sugerido && (
                                 <Card className="p-4 bg-card">
                                     <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><User className="w-5 h-5 text-primary"/>Contacto Sugerido por IA</h3>
@@ -382,28 +403,28 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                                 </Card>
                             )}
 
-                            {contact.emails && contact.emails.length > 0 && (
+                            {(contact.emails && contact.emails.length > 0) && (
                                 <Card className="p-4 bg-card">
-                                    <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Mail className="w-5 h-5 text-primary"/>Emails Encontrados</h3>
-                                    <div className="space-y-1">
-                                        {contact.emails.map(email => (
-                                            <a href={`mailto:${email}`} key={email} className="text-sm font-mono text-muted-foreground hover:text-primary transition-colors block">{email}</a>
+                                    <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2"><Mail className="w-5 h-5 text-primary"/>Emails Encontrados</h3>
+                                    <div className="space-y-2">
+                                        {contact.emails.sort((a,b) => a.source.localeCompare(b.source) * -1).map(email => (
+                                            <ContactItem key={email.value} item={email} type="email" />
                                         ))}
                                     </div>
                                 </Card>
                             )}
 
-                            {contact.telefonos && contact.telefonos.length > 0 && (
+                            {(contact.telefonos && contact.telefonos.length > 0) && (
                                 <Card className="p-4 bg-card">
-                                    <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Phone className="w-5 h-5 text-primary"/>Teléfonos Encontrados</h3>
-                                    <div className="space-y-1">
-                                        {contact.telefonos.map(telefono => (
-                                            <a href={`tel:${telefono}`} key={telefono} className="text-sm font-mono text-muted-foreground hover:text-primary transition-colors block">{telefono}</a>
+                                    <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2"><Phone className="w-5 h-5 text-primary"/>Teléfonos Encontrados</h3>
+                                    <div className="space-y-2">
+                                        {contact.telefonos.sort((a,b) => a.source.localeCompare(b.source) * -1).map(telefono => (
+                                            <ContactItem key={telefono.value} item={telefono} type="phone" />
                                         ))}
                                     </div>
                                 </Card>
                             )}
-
+                            
                             {!contact.contacto_sugerido && (!contact.emails || contact.emails.length === 0) && (!contact.telefonos || contact.telefonos.length === 0) && (
                                 <div className="text-center text-muted-foreground py-10">
                                     <User className="w-8 h-8 mx-auto mb-2" />

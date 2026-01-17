@@ -6,6 +6,31 @@ import { z } from 'zod';
 import { FindContactInputSchema, type FindContactInput, FindContactOutputSchema, type FindContactOutput } from '@/lib/types';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 
+const findKeyPages = (html: string, baseUrl: string): { contactUrl?: string; } => {
+    const linkRegex = /<a\s+(?:[^>]*?\s+)?href=(["'])(.*?)\1[^>]*?>(.*?)<\/a>/gi;
+    let match;
+    const links = [];
+    while ((match = linkRegex.exec(html)) !== null) {
+        links.push({ href: match[2], text: match[3] });
+    }
+
+    const contactKeywords = ['contact', 'contacto', 'contacta', 'contactanos'];
+    
+    let contactUrl: string | undefined;
+
+    for (const link of links) {
+        const lowerLink = (link.href + link.text).toLowerCase();
+        if (!contactUrl && contactKeywords.some(kw => lowerLink.includes(kw))) {
+            try {
+                contactUrl = new URL(link.href, baseUrl).href;
+            } catch (e) { /* ignore invalid urls */ }
+        }
+        if (contactUrl) break;
+    }
+    
+    return { contactUrl };
+};
+
 const findContactPrompt = ai.definePrompt({
   name: 'findContactPrompt',
   model: 'googleai/gemini-2.5-pro',
@@ -31,12 +56,10 @@ const extractEmails = (text: string): string[] => {
 }
 
 const extractSpanishPhones = (text: string): string[] => {
-    // 1. Broadly find potential phone numbers that look like Spanish ones.
     // This regex looks for sequences that might be Spanish numbers, including country code and various separators.
-    const phoneRegex = /(?:(?:\+|00)34[\s.-]?)?(\s*[6-9](?:\s*\d\s*){8})/g;
+    const phoneRegex = /(?:(?:\+|00)34[\s.-]?)?(\s*[679](?:\s*\d\s*){8})\b/g;
     const potentialMatches = text.match(phoneRegex) || [];
 
-    // 2. Normalize and validate each potential match.
     const validPhones = potentialMatches.map(phone => {
         // Remove all non-digit characters to get a clean sequence.
         let digits = phone.replace(/\D/g, '');
@@ -46,11 +69,11 @@ const extractSpanishPhones = (text: string): string[] => {
         }
         return digits;
     }).filter(digits => 
-        // 3. Final validation: Must be exactly 9 digits and start with a valid Spanish prefix.
-        digits.length === 9 && /^[6789]/.test(digits)
+        // Final validation: Must be exactly 9 digits and start with a valid Spanish mobile or landline prefix.
+        digits.length === 9 && /^[679]/.test(digits)
     );
     
-    // 4. Return only the unique, valid phone numbers.
+    // Return only the unique, valid phone numbers.
     return [...new Set(validPhones)];
 }
 
@@ -63,30 +86,53 @@ const findContactFlow = ai.defineFlow(
   },
   async (input) => {
     if (!input.companyWebsite) {
-      return { contacto_sugerido: undefined, razon: "No hay sitio web para analizar.", emails: [], telefonos: [] };
+      return { emails: [], telefonos: [] };
     }
 
-    const websiteContent = await getCompanyWebsiteContentTool({ url: input.companyWebsite });
-    if (websiteContent.rawHtml.length < 150 || websiteContent.textContent.startsWith('Error:')) {
-      return { contacto_sugerido: undefined, razon: "No se pudo obtener contenido de la web.", emails: [], telefonos: [] };
+    // 1. Scrape Homepage
+    const homepageResult = await getCompanyWebsiteContentTool({ url: input.companyWebsite });
+    if (homepageResult.textContent.startsWith('Error:')) {
+        return { razon: `No se pudo obtener contenido de ${input.companyWebsite}.`, emails: [], telefonos: [] };
     }
 
-    // 1. Extract emails and phones with robust code-based methods.
-    const emails = [...new Set(extractEmails(websiteContent.rawHtml))];
-    const telefonos = extractSpanishPhones(websiteContent.rawHtml);
+    let allEmails: { value: string; source: string }[] = [];
+    let allPhones: { value: string; source: string }[] = [];
+    let combinedTextContent = homepageResult.textContent;
 
-    // 2. Analyze with AI for a suggested role (on clean text).
-    const result = await findContactPrompt({ websiteContent: websiteContent.textContent });
+    // Extract from Homepage
+    allEmails.push(...extractEmails(homepageResult.rawHtml).map(value => ({ value, source: 'Homepage' })));
+    allPhones.push(...extractSpanishPhones(homepageResult.rawHtml).map(value => ({ value, source: 'Homepage' })));
+
+    // 2. Find and Scrape Contact Page
+    const { contactUrl } = findKeyPages(homepageResult.rawHtml, input.companyWebsite);
+    
+    if (contactUrl) {
+        const contactPageResult = await getCompanyWebsiteContentTool({ url: contactUrl });
+        if (!contactPageResult.textContent.startsWith('Error:')) {
+            combinedTextContent += `\n\n--- Contenido de la página de contacto ---\n\n${contactPageResult.textContent}`;
+            
+            // Extract from Contact Page
+            allEmails.push(...extractEmails(contactPageResult.rawHtml).map(value => ({ value, source: 'Página de Contacto' })));
+            allPhones.push(...extractSpanishPhones(contactPageResult.rawHtml).map(value => ({ value, source: 'Página de Contacto' })));
+        }
+    }
+
+
+    // 3. Analyze with AI for a suggested role (on combined clean text).
+    const result = await findContactPrompt({ websiteContent: combinedTextContent });
     const aiOutput = result.output;
     if (!aiOutput) {
       throw new Error('AI model did not return a valid contact suggestion.');
     }
+    
+    // 4. Deduplicate and combine results
+    const uniqueEmails = Array.from(new Map(allEmails.map(e => [e.value, e])).values());
+    const uniquePhones = Array.from(new Map(allPhones.map(p => [p.value, p])).values());
 
-    // 3. Combine results from both methods.
     return {
         ...aiOutput,
-        emails,
-        telefonos,
+        emails: uniqueEmails,
+        telefonos: uniquePhones,
     };
   }
 );
