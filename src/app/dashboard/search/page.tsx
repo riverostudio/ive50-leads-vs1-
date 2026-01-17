@@ -430,11 +430,11 @@ export default function SearchPage() {
     const newLead: Lead = {
         id: candidate.id,
         empresa: candidate.empresa,
-        web: candidate.web || undefined,
+        web: candidate.web || null,
         sector: candidate.types ? candidate.types.join(', ') : 'Desconocido',
         zona: 'Por determinar',
-        direccion: candidate.address || undefined,
-        coordenadas: coords,
+        direccion: candidate.address || null,
+        coordenadas: coords || null,
         etapa: 'Nuevo',
         score: candidate.preliminaryScore,
         icpFit: {

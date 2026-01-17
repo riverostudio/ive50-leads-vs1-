@@ -105,14 +105,14 @@ export type LeadEnrichment = z.infer<typeof LeadEnrichmentSchema>;
 export const LeadSchema = z.object({
   id: z.string(),
   empresa: z.string(),
-  web: z.string().optional(),
+  web: z.string().nullable().optional(),
   sector: z.string().optional(),
   zona: z.string().optional(),
-  direccion: z.string().optional(),
+  direccion: z.string().nullable().optional(),
   coordenadas: z.object({
     lat: z.number(),
     lng: z.number(),
-  }).optional(),
+  }).nullable().optional(),
   cif: z.string().optional(),
   facturacionAnual: z.number().optional(),
   rangoEmpleados: z.string().optional(),
