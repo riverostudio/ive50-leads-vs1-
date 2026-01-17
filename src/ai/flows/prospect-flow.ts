@@ -1,4 +1,3 @@
-
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -152,9 +151,9 @@ const preliminaryAnalysisPrompt = ai.definePrompt({
 {{/if}}
 
 **PRE-EXTRACTED DATA**
-- Found Emails: {{#if foundEmails}} {{join foundEmails ", "}} {{else}}None{{/if}}
-- Found Phones: {{#if foundPhones}} {{join foundPhones ", "}} {{else}}None{{/if}}
-- Detected Exclusion Keywords: {{#if detectedKeywords}} {{join detectedKeywords ", "}} {{else}}None{{/if}}
+- Found Emails: {{#if foundEmails}}{{#each foundEmails}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}None{{/if}}
+- Found Phones: {{#if foundPhones}}{{#each foundPhones}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}None{{/if}}
+- Detected Exclusion Keywords: {{#if detectedKeywords}}{{#each detectedKeywords}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}None{{/if}}
 
 **YOUR TASK**
 Based ONLY on the provided context and data, fill out ALL fields in the JSON schema.
