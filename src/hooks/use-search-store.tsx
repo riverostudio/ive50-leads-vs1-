@@ -54,12 +54,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         if (res.candidates.length > 0) {
             setHasUnseenResults(true);
         }
-        setCanProspectMore(res.candidates.length > 0);
     } catch (e: any) {
         console.error("Search failed:", e);
         setSearchError(e.message || "An unexpected error occurred during the search.");
     } finally {
         setIsSearching(false);
+        setCanProspectMore(true);
     }
   }, []);
 

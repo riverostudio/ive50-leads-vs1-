@@ -55,7 +55,7 @@ export const findCompaniesTool = ai.defineTool(
         },
         body: JSON.stringify({
           textQuery: searchQuery,
-          maxResultCount: 10, // Ask for 10 to have a buffer for filtering
+          maxResultCount: 5,
           locationRestriction: {
             "rectangle": {
               "low": { "latitude": 40.0, "longitude": -4.6 },
@@ -116,11 +116,10 @@ export const findCompaniesTool = ai.defineTool(
         ? mappedCandidates.filter((p: any) => !input.excludedIds!.includes(p.id))
         : mappedCandidates;
       
-      // Prioritize candidates with a website, then fill with others up to 5
       const withWebsite = filteredCandidates.filter((p: any) => p.website);
       const withoutWebsite = filteredCandidates.filter((p: any) => !p.website);
 
-      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 5);
+      const finalCandidates = [...withWebsite, ...withoutWebsite];
 
       return findCompaniesOutputSchema.parse(finalCandidates);
 
