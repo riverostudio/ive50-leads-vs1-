@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -6,6 +7,7 @@ import { FindSourcesInputSchema, type FindSourcesInput, FindSourcesOutputSchema,
 
 const findSourcesPrompt = ai.definePrompt({
   name: 'findSourcesPrompt',
+  model: 'googleai/gemini-2.5-pro',
   input: { schema: FindSourcesInputSchema },
   output: { schema: FindSourcesOutputSchema },
   prompt: `You are a business research assistant. Your task is to find key online sources for a company.

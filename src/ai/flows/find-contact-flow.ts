@@ -8,6 +8,7 @@ import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 
 const findContactPrompt = ai.definePrompt({
   name: 'findContactPrompt',
+  model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ websiteContent: z.string() }) },
   output: { schema: FindContactOutputSchema },
   prompt: `Eres un asistente de investigación de ventas para una empresa de logística.
