@@ -48,6 +48,12 @@ import { Badge } from '@/components/ui/badge';
 import { geocodeAddress } from '../actions';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 
 import {
@@ -514,7 +520,7 @@ export default function SearchPage() {
                             transition={{ delay: 0.5, duration: 0.5 }}
                             className="text-muted-foreground mb-6 text-sm max-w-xs"
                         >
-                          La IA está buscando y analizando hasta 5 empresas. Este proceso puede tardar unos minutos.
+                          La IA está buscando y analizando 5 empresas. Este proceso puede tardar unos minutos.
                         </motion.p>
                         <LoadingLines />
                     </div>
@@ -550,6 +556,37 @@ export default function SearchPage() {
                                 </div>
                             )}
                         </div>
+
+                        {report && report.rejectedLeads && report.rejectedLeads.length > 0 && (
+                            <div className="mt-8">
+                                <Accordion type="single" collapsible className="w-full bg-card/50 border rounded-xl">
+                                    <AccordionItem value="item-1" className="border-b-0">
+                                        <AccordionTrigger className="text-muted-foreground hover:text-foreground hover:no-underline px-4 py-3">
+                                            <div className="flex items-center gap-2">
+                                                <XCircle className="w-5 h-5" />
+                                                <span className="font-semibold">Ver {report.rejectedCount} leads descartados por la IA</span>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="p-4 pt-0">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                                {report.rejectedLeads.map((rejected, index) => (
+                                                    <Card key={index} className="p-3 bg-secondary/50">
+                                                        <h4 className="font-bold text-sm text-foreground truncate">{rejected.companyName}</h4>
+                                                        <Badge variant="outline" className="mt-1 text-xs bg-zinc-500/10 border-zinc-500/20 text-zinc-400 font-mono">{rejected.reason}</Badge>
+                                                        <p className="text-xs text-muted-foreground mt-2 line-clamp-3">{rejected.details}</p>
+                                                        {rejected.websiteUrl && (
+                                                            <a href={rejected.websiteUrl.startsWith('http') ? rejected.websiteUrl : `https://${rejected.websiteUrl}`} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline mt-2 inline-block">
+                                                                Visitar web <ChevronRight className="w-3 h-3 inline"/>
+                                                            </a>
+                                                        )}
+                                                    </Card>
+                                                ))}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                </Accordion>
+                            </div>
+                        )}
                         
                         <div className='text-center mt-8 space-y-4'>
                             <div className='flex items-center justify-center gap-4'>
