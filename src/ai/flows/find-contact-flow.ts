@@ -37,11 +37,11 @@ const findContactFlow = ai.defineFlow(
     }
 
     const websiteContent = await getCompanyWebsiteContentTool({ url: input.companyWebsite });
-    if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
+    if (websiteContent.textContent.length < 150 || websiteContent.textContent.startsWith('Error:')) {
       return { contacto_sugerido: undefined, razon: "No se pudo obtener contenido de la web." };
     }
 
-    const result = await findContactPrompt({ websiteContent });
+    const result = await findContactPrompt({ websiteContent: websiteContent.textContent });
     const output = result.output;
     if (!output) {
       throw new Error('AI model did not return a valid contact suggestion.');
