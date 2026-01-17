@@ -31,6 +31,7 @@ import {
   Loader2,
   MapPin,
   User,
+  Link,
 } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type {
@@ -65,6 +66,8 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { FindSourcesOutput } from '@/ai/flows/find-sources-flow';
+import { getSourcesForCandidate } from './actions';
 
 
 const Header = () => (
@@ -130,8 +133,15 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     const { userLocation } = useUserLocation();
     const { toast } = useToast();
 
+    const [sources, setSources] = useState<FindSourcesOutput['sources'] | null>(null);
+    const [isFetchingSources, setIsFetchingSources] = useState(false);
+    const [sourcesError, setSourcesError] = useState<string | null>(null);
+
     useEffect(() => {
         setLeadCoords(null);
+        setSources(null);
+        setIsFetchingSources(false);
+        setSourcesError(null);
     }, [candidate]);
     
     const handleTabChange = async (tab: string) => {
@@ -149,6 +159,28 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
             }
             setIsGeocoding(false);
         }
+    };
+
+    const handleFetchSources = async () => {
+        if (!candidate) return;
+        setIsFetchingSources(true);
+        setSourcesError(null);
+        const result = await getSourcesForCandidate({
+            companyName: candidate.empresa,
+            companyWebsite: candidate.web || undefined,
+        });
+        if (result.data) {
+            setSources(result.data.sources);
+        } else {
+            const errorMsg = result.error || 'Failed to fetch sources.';
+            setSourcesError(errorMsg);
+            toast({
+                variant: "destructive",
+                title: "Error al buscar fuentes",
+                description: errorMsg,
+            });
+        }
+        setIsFetchingSources(false);
     };
 
     if (!candidate) {
@@ -174,9 +206,10 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     </a>
                 )}
                  <div className="pt-2">
-                    <TabsList className="grid w-full grid-cols-2">
+                    <TabsList className="grid w-full grid-cols-3">
                         <TabsTrigger value="analisis"><Sparkles className="w-4 h-4 mr-2" />Análisis</TabsTrigger>
                         <TabsTrigger value="ubicacion"><MapPin className="w-4 h-4 mr-2" />Ubicación</TabsTrigger>
+                        <TabsTrigger value="fuentes"><Link className="w-4 h-4 mr-2" />Fuentes</TabsTrigger>
                     </TabsList>
                 </div>
             </SheetHeader>
@@ -196,7 +229,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                         <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
                         <div className="space-y-2">
                             <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Mide si la empresa muestra señales de envíos internacionales, un indicador clave para la expansión." />
-                            <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier || 'unknown'} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
+                            <SignalDisplay icon={Building} label="Volumen Estimado" value={'unknown'} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
                             <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Verifica si el producto es compatible con paquetería estándar (menos de 25kg), un requisito para nuestras operaciones." />
                         </div>
                     </div>
@@ -258,6 +291,46 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     ) : (
                         <div className="flex items-center justify-center h-full bg-card rounded-lg text-muted-foreground text-center p-4">
                             {!candidate.address ? "Este lead no tiene una dirección registrada." : "No se ha podido encontrar la dirección."}
+                        </div>
+                    )}
+                </TabsContent>
+                <TabsContent value="fuentes" className="p-4 space-y-4 m-0">
+                    {isFetchingSources ? (
+                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-center">
+                            <Loader2 className="w-8 h-8 animate-spin mb-4" />
+                            <p className="font-semibold">Buscando fuentes...</p>
+                            <p className="text-sm">La IA está rastreando la web.</p>
+                        </div>
+                    ) : sources ? (
+                        <div className="space-y-3">
+                            {sources.length > 0 ? (
+                                sources.map((source, index) => (
+                                <Card key={index} className="p-3 bg-card hover:bg-secondary transition-colors">
+                                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline truncate block text-sm">{source.name}</a>
+                                    <p className="text-xs text-muted-foreground truncate">{source.url}</p>
+                                </Card>
+                                ))
+                            ) : (
+                                <div className="text-center text-muted-foreground py-10">
+                                    <FileText className="w-8 h-8 mx-auto mb-2" />
+                                    <p className="font-semibold">No se encontraron fuentes adicionales.</p>
+                                    <p className="text-sm">La IA no encontró más información relevante para este lead.</p>
+                                </div>
+                            )}
+                        </div>
+                    ) : sourcesError ? (
+                        <div className="text-center text-destructive py-10">
+                            <AlertTriangle className="w-8 h-8 mx-auto mb-2" />
+                            <p className="font-semibold">Error al buscar fuentes</p>
+                            <p className="text-sm">{sourcesError}</p>
+                            <Button onClick={handleFetchSources} variant="secondary" className="mt-4">Reintentar</Button>
+                        </div>
+                    ) : (
+                        <div className="text-center pt-10">
+                            <Button onClick={handleFetchSources} disabled={isFetchingSources} size="lg">
+                                <SearchIcon className="w-4 h-4 mr-2" /> Ver todas las fuentes
+                            </Button>
+                            <p className="text-xs text-muted-foreground mt-3">Busca en la web para encontrar perfiles, noticias y más.</p>
                         </div>
                     )}
                 </TabsContent>
@@ -366,7 +439,7 @@ const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, 
                     <Badge variant="destructive" className="border-red-500/50 bg-red-500/10 text-red-600">Gigante Obvio</Badge>
                 )}
                 <Badge variant="secondary">{candidate.analysis.international_shipping_signal === 'true' ? 'Internacional' : 'Nacional'}</Badge>
-                <Badge variant="secondary">Vol: {candidate.analysis.volumen_proxy_tier}</Badge>
+                <Badge variant="secondary">Vol: unknown</Badge>
             </div>
         </motion.div>
     );
@@ -437,6 +510,7 @@ export default function SearchPage() {
         coordenadas: coords || null,
         etapa: 'Nuevo',
         score: candidate.preliminaryScore,
+        enrichmentStatus: 'idle',
         icpFit: {
             madrid_operativo: { value: candidate.analysis.madrid_operativo },
             internacional: { value: candidate.analysis.international_shipping_signal },
@@ -454,7 +528,7 @@ export default function SearchPage() {
             riesgos: 'No se han evaluado riesgos profundos.'
         },
         logistica: {
-            volumen_estimado_tier: { value: candidate.analysis.volumen_proxy_tier }
+            volumen_estimado_tier: { value: 'unknown' }
         }
     };
 
@@ -644,3 +718,4 @@ export default function SearchPage() {
     </Sheet>
   );
 }
+
