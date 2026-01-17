@@ -9,6 +9,7 @@ import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospe
 const ProspectInputSchema = z.object({
   query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
   region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
+  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
 });
 export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
@@ -165,6 +166,7 @@ const prospectLeadsFlow = ai.defineFlow(
     const initialCandidates = await findCompaniesTool({
         query: input.query,
         region: input.region,
+        excludedIds: input.excludedIds,
     });
 
     let candidates: ProspectCandidate[] = [];

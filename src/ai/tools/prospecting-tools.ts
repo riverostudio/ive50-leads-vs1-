@@ -27,6 +27,7 @@ export const findCompaniesTool = ai.defineTool(
     inputSchema: z.object({
       query: z.string().describe("The user\'s description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
+      excludedIds: z.array(z.string()).optional().describe('An array of Google Place IDs to exclude from the search results.'),
     }),
     outputSchema: findCompaniesOutputSchema,
   },
@@ -107,10 +108,14 @@ export const findCompaniesTool = ai.defineTool(
           userRatingCount: place.userRatingCount || null,
         }
       }).filter((p: any) => p.name);
+
+      const filteredCandidates = input.excludedIds
+        ? mappedCandidates.filter((p: any) => !input.excludedIds!.includes(p.id))
+        : mappedCandidates;
       
       // Separate candidates with and without a valid website
-      const withWebsite = mappedCandidates.filter((p: any) => p.website);
-      const withoutWebsite = mappedCandidates.filter((p: any) => !p.website);
+      const withWebsite = filteredCandidates.filter((p: any) => p.website);
+      const withoutWebsite = filteredCandidates.filter((p: any) => !p.website);
 
       // Prioritize candidates with a website, then fill with others up to 5
       const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 5);
@@ -165,7 +170,7 @@ export const getCompanyWebsiteContentTool = ai.defineTool(
       const textContent = stripHtml(html);
       
       // Return a substantial chunk of text for analysis
-      return textContent.substring(0, 15000); 
+      return textContent.substring(0, 10000); 
 
     } catch (error: any) {
         console.error(`[getCompanyWebsiteContentTool] Failed to fetch or process ${url}:`, error);

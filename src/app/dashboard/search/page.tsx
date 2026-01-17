@@ -373,7 +373,18 @@ export default function SearchPage() {
   const [savingStates, setSavingStates] = useState<Record<string, boolean>>({});
   const [selectedCandidate, setSelectedCandidate] = useState<ProspectCandidate | null>(null);
 
-  const { isSearching, searchQuery, searchResult, searchError, startSearch, clearSearch, clearSearchNotification } = useSearch();
+  const { 
+    isSearching, 
+    isProspectingMore,
+    searchQuery, 
+    searchResult, 
+    searchError, 
+    startSearch, 
+    prospectMore,
+    canProspectMore,
+    clearSearch,
+    clearSearchNotification 
+  } = useSearch();
 
   const { toast } = useToast();
   const firestore = useFirestore();
@@ -503,7 +514,7 @@ export default function SearchPage() {
                             transition={{ delay: 0.5, duration: 0.5 }}
                             className="text-muted-foreground mb-6 text-sm max-w-xs"
                         >
-                            La IA está buscando y analizando hasta 5 empresas. <br/> Este proceso puede tardar unos minutos.
+                          La IA está buscando y analizando hasta 5 empresas. Este proceso puede tardar unos minutos.
                         </motion.p>
                         <LoadingLines />
                     </div>
@@ -540,10 +551,27 @@ export default function SearchPage() {
                             )}
                         </div>
                         
-                        <div className='text-center mt-8'>
-                            <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); setSelectedCandidate(null)}}>
-                                Nueva Búsqueda
-                            </Button>
+                        <div className='text-center mt-8 space-y-4'>
+                            <div className='flex items-center justify-center gap-4'>
+                                <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); setSelectedCandidate(null)}}>
+                                    Nueva Búsqueda
+                                </Button>
+                                {canProspectMore && !isSearching && (
+                                    <Button onClick={prospectMore} disabled={isProspectingMore}>
+                                        <Sparkles className="w-4 h-4 mr-2" /> Prospectar Más
+                                    </Button>
+                                )}
+                            </div>
+                             {isProspectingMore && (
+                                <motion.div 
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="flex items-center justify-center text-sm text-muted-foreground"
+                                >
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    Buscando más prospectos...
+                                </motion.div>
+                            )}
                         </div>
                     </motion.div>
                 )}
