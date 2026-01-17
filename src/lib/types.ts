@@ -264,6 +264,14 @@ export type Metric<T> = {
     updatedAt?: string;
 };
 
+// From prospect-flow.ts
+export const ProspectInputSchema = z.object({
+  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
+  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
+  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
+});
+export type ProspectInput = z.infer<typeof ProspectInputSchema>;
+
 // From find-sources-flow.ts
 export const FindSourcesInputSchema = z.object({
   companyName: z.string(),
@@ -279,14 +287,18 @@ export const FindSourcesOutputSchema = z.object({
 });
 export type FindSourcesOutput = z.infer<typeof FindSourcesOutputSchema>;
 
-
-// From prospect-flow.ts
-export const ProspectInputSchema = z.object({
-  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
-  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
-  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
+// From find-contact-flow.ts
+export const FindContactInputSchema = z.object({
+  companyName: z.string(),
+  companyWebsite: z.string().url().optional(),
 });
-export type ProspectInput = z.infer<typeof ProspectInputSchema>;
+export type FindContactInput = z.infer<typeof FindContactInputSchema>;
+
+export const FindContactOutputSchema = z.object({
+    contacto_sugerido: z.string().optional().describe("El puesto o rol sugerido para contactar (ej: 'Director de Logística')."),
+    razon: z.string().optional().describe("Una breve justificación de por qué se sugiere este contacto."),
+});
+export type FindContactOutput = z.infer<typeof FindContactOutputSchema>;
 
 
 // From enrich-lead-flow.ts

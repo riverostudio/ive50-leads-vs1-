@@ -31,7 +31,7 @@ import {
   Loader2,
   MapPin,
   User,
-  Link,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type {
@@ -39,6 +39,8 @@ import type {
   ProspectCandidate,
   ProspectOutput,
   Coordenadas,
+  FindSourcesOutput,
+  FindContactOutput,
 } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -66,8 +68,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { FindSourcesOutput } from '@/ai/flows/find-sources-flow';
-import { getSourcesForCandidate } from './actions';
+import { getSourcesForCandidate, getContactForCandidate } from './actions';
 
 
 const Header = () => (
@@ -124,7 +125,7 @@ const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.Elem
 
 const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: { 
     candidate: ProspectCandidate | null; 
-    onSave: (coords?: Coordenadas) => void; 
+    onSave: (coords?: Coordenadas, contact?: FindContactOutput) => void; 
     isSaving: boolean; 
     isSaved: boolean; 
 }) => {
@@ -137,11 +138,18 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     const [isFetchingSources, setIsFetchingSources] = useState(false);
     const [sourcesError, setSourcesError] = useState<string | null>(null);
 
+    const [contact, setContact] = useState<FindContactOutput | null>(null);
+    const [isFetchingContact, setIsFetchingContact] = useState(false);
+    const [contactError, setContactError] = useState<string | null>(null);
+
     useEffect(() => {
         setLeadCoords(null);
         setSources(null);
         setIsFetchingSources(false);
         setSourcesError(null);
+        setContact(null);
+        setIsFetchingContact(false);
+        setContactError(null);
     }, [candidate]);
     
     const handleTabChange = async (tab: string) => {
@@ -183,6 +191,28 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
         setIsFetchingSources(false);
     };
 
+    const handleFetchContact = async () => {
+        if (!candidate) return;
+        setIsFetchingContact(true);
+        setContactError(null);
+        const result = await getContactForCandidate({
+            companyName: candidate.empresa,
+            companyWebsite: candidate.web || undefined,
+        });
+        if (result.data) {
+            setContact(result.data);
+        } else {
+            const errorMsg = result.error || 'Failed to fetch contact.';
+            setContactError(errorMsg);
+            toast({
+                variant: "destructive",
+                title: "Error al buscar contacto",
+                description: errorMsg,
+            });
+        }
+        setIsFetchingContact(false);
+    };
+
     if (!candidate) {
         return null;
     }
@@ -206,10 +236,11 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     </a>
                 )}
                  <div className="pt-2">
-                    <TabsList className="grid w-full grid-cols-3">
+                    <TabsList className="grid w-full grid-cols-4">
                         <TabsTrigger value="analisis"><Sparkles className="w-4 h-4 mr-2" />Análisis</TabsTrigger>
                         <TabsTrigger value="ubicacion"><MapPin className="w-4 h-4 mr-2" />Ubicación</TabsTrigger>
-                        <TabsTrigger value="fuentes"><Link className="w-4 h-4 mr-2" />Fuentes</TabsTrigger>
+                        <TabsTrigger value="fuentes"><LinkIcon className="w-4 h-4 mr-2" />Fuentes</TabsTrigger>
+                        <TabsTrigger value="contacto"><User className="w-4 h-4 mr-2" />Contacto</TabsTrigger>
                     </TabsList>
                 </div>
             </SheetHeader>
@@ -334,9 +365,46 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                         </div>
                     )}
                 </TabsContent>
+                 <TabsContent value="contacto" className="p-4 space-y-4 m-0">
+                    {isFetchingContact ? (
+                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-center">
+                            <Loader2 className="w-8 h-8 animate-spin mb-4" />
+                            <p className="font-semibold">Buscando contacto...</p>
+                            <p className="text-sm">La IA está analizando la web en busca de un rol.</p>
+                        </div>
+                    ) : contact ? (
+                        contact.contacto_sugerido ? (
+                            <Card className="p-4 bg-card">
+                                <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><User className="w-5 h-5 text-primary"/>Contacto Sugerido</h3>
+                                <p className="text-lg font-bold text-primary">{contact.contacto_sugerido}</p>
+                                {contact.razon && <p className="text-sm text-muted-foreground mt-1 italic">"{contact.razon}"</p>}
+                            </Card>
+                        ) : (
+                            <div className="text-center text-muted-foreground py-10">
+                                <User className="w-8 h-8 mx-auto mb-2" />
+                                <p className="font-semibold">No se encontró un contacto claro.</p>
+                                <p className="text-sm">La IA no pudo identificar un puesto de contacto relevante.</p>
+                            </div>
+                        )
+                    ) : contactError ? (
+                        <div className="text-center text-destructive py-10">
+                            <AlertTriangle className="w-8 h-8 mx-auto mb-2" />
+                            <p className="font-semibold">Error al buscar contacto</p>
+                            <p className="text-sm">{contactError}</p>
+                            <Button onClick={handleFetchContact} variant="secondary" className="mt-4">Reintentar</Button>
+                        </div>
+                    ) : (
+                        <div className="text-center pt-10">
+                            <Button onClick={handleFetchContact} disabled={isFetchingContact} size="lg">
+                                <SearchIcon className="w-4 h-4 mr-2" /> Buscar Contacto
+                            </Button>
+                            <p className="text-xs text-muted-foreground mt-3">Intenta encontrar un puesto relevante para contactar.</p>
+                        </div>
+                    )}
+                </TabsContent>
             </div>
             <div className="p-4 border-t bg-card">
-                 <Button size="lg" onClick={() => onSave(leadCoords || undefined)} disabled={isSaving || isSaved} className="w-full">
+                 <Button size="lg" onClick={() => onSave(leadCoords || undefined, contact || undefined)} disabled={isSaving || isSaved} className="w-full">
                     {isSaving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
                 </Button>
             </div>
@@ -488,7 +556,7 @@ export default function SearchPage() {
     startSearch({ query, region: 'Madrid' });
   };
 
-  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas) => {
+  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput) => {
     if (!firestore) {
       toast({
         variant: 'destructive',
@@ -529,6 +597,9 @@ export default function SearchPage() {
         },
         logistica: {
             volumen_estimado_tier: { value: 'unknown' }
+        },
+        callPrep: {
+            contacto_sugerido: contact?.contacto_sugerido,
         }
     };
 
@@ -710,7 +781,7 @@ export default function SearchPage() {
         <SheetContent className="w-full sm:max-w-md p-0 border-l overflow-hidden">
             <CandidateDetailPanel 
                 candidate={selectedCandidate}
-                onSave={(coords) => selectedCandidate && handleSaveLead(selectedCandidate, coords)}
+                onSave={(coords, contact) => selectedCandidate && handleSaveLead(selectedCandidate, coords, contact)}
                 isSaving={selectedCandidate ? !!savingStates[selectedCandidate.id] : false}
                 isSaved={selectedCandidate ? savedLeads.includes(selectedCandidate.id) : false}
             />
@@ -718,4 +789,3 @@ export default function SearchPage() {
     </Sheet>
   );
 }
-
