@@ -104,6 +104,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useIsMobile } from '@/hooks/use-mobile';
 import { runLeadEnrichment } from './actions';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -282,6 +283,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
           zona: zona || 'Otro',
           etapa: 'Nuevo',
           score: 0, // Starts with 0 score, needs enrichment
+          enrichmentStatus: 'idle',
       };
 
       const leadsCollection = collection(firestore, 'leads');
@@ -559,26 +561,23 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         );
     }
 
-    const isEnriched = !!lead.enriquecidoEn;
+    const isEnriched = lead.enrichmentStatus === 'done';
+    const isEnrichingNow = lead.enrichmentStatus === 'running';
+    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle' || lead.enrichmentStatus === 'error';
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = () => {
         startEnrichment(async () => {
             toast({
                 title: 'Iniciando Investigación...',
-                description: 'La IA está analizando el lead. Esto puede tardar unos segundos.',
+                description: 'La IA está analizando el lead. Este proceso se ejecuta en segundo plano.',
             });
             const result = await runLeadEnrichment(lead.id);
             if (result.error) {
                 toast({
                     variant: 'destructive',
-                    title: 'Error al Investigar',
+                    title: 'Error al Iniciar la Investigación',
                     description: result.error,
-                });
-            } else {
-                toast({
-                    title: '¡Lead Enriquecido!',
-                    description: `${lead.empresa} ha sido actualizado con nueva inteligencia. Los datos se refrescarán automáticamente.`,
                 });
             }
         });
@@ -645,7 +644,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
               {lead.empresa}
             </h2>
             <a
-              href={lead.web && !lead.web.startsWith('http') ? `https://${lead.web}`: lead.web}
+              href={lead.web && !lead.web.startsWith('http') ? `https://${lead.web}`: lead.web || '#'}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-primary hover:underline flex items-center gap-1"
@@ -685,11 +684,11 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     {lead.zona}
                 </span>
            </div>
-           {!isEnriched && (
+           {needsEnrichment && (
               <div className="text-right">
-                  <Button onClick={handleEnrich} disabled={isEnriching}>
-                      {isEnriching ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
-                      Investigar Lead
+                  <Button onClick={handleEnrich} disabled={isEnriching || isEnrichingNow}>
+                      {isEnriching || isEnrichingNow ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
+                      {isEnrichingNow ? 'Investigando...' : 'Investigación Completa'}
                   </Button>
                   <p className="text-xs text-muted-foreground mt-1 pr-1">Genera la ficha completa y evidencias</p>
               </div>
@@ -700,13 +699,44 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4 md:space-y-6">
         
-        {!isEnriched ? (
+        {isEnrichingNow && (
+            <InfoCard icon={Bot} title="Investigación en Progreso...">
+                <div className='flex items-center gap-4 mb-4'>
+                    <Progress value={lead.enrichmentProgress || 0} className='h-2' />
+                    <span className='font-bold text-lg text-primary'>{lead.enrichmentProgress || 0}%</span>
+                </div>
+                <div className='space-y-2 max-h-40 overflow-y-auto custom-scrollbar p-2 bg-secondary/50 rounded-md border'>
+                {(lead.enrichmentLog || []).map((log, index) => (
+                    <div key={index} className='flex items-center gap-2 text-xs'>
+                    {log.error ? <XCircle className='w-4 h-4 text-red-500 shrink-0' /> : <CheckCircle className='w-4 h-4 text-emerald-500 shrink-0' />}
+                    <span className='font-semibold'>{log.step}:</span>
+                    <span className='text-muted-foreground'>{log.summary}</span>
+                    </div>
+                ))}
+                </div>
+                {lead.enrichmentStatus === 'error' && (
+                <Button onClick={handleEnrich} className='w-full mt-4'>
+                    Reintentar Investigación
+                </Button>
+                )}
+            </InfoCard>
+        )}
+
+        {needsEnrichment && !isEnrichingNow && (
             <div className='text-center text-muted-foreground p-8 bg-card rounded-lg border border-dashed'>
                 <Bot className='w-12 h-12 mx-auto mb-2 text-primary/50' />
-                <h3 className='font-semibold text-lg text-foreground'>Lead sin Enriquecer</h3>
-                <p className='text-sm mt-1 max-w-sm mx-auto'>Este es un lead preliminar. Haz clic en "Investigar Lead" para obtener el análisis completo, el score definitivo y la inteligencia comercial.</p>
+                <h3 className='font-semibold text-lg text-foreground'>Ficha Preliminar</h3>
+                <p className='text-sm mt-1 max-w-sm mx-auto'>Este es un lead prospectado. Haz clic en "Investigación Completa" para obtener el análisis profundo y el score definitivo.</p>
+                {lead.decision?.razon && (
+                <div className='mt-4 p-3 bg-secondary/50 rounded-md border text-left'>
+                    <p className='text-sm font-semibold text-foreground'>Justificación Preliminar de la IA:</p>
+                    <p className='text-sm italic text-muted-foreground'>"{lead.decision.razon}"</p>
+                </div>
+                )}
             </div>
-        ) : (
+        )}
+
+        {isEnriched && (
         <>
             {lead.scoreBreakdown && lead.scoreBreakdown.length > 0 && (
                 <InfoCard icon={GitBranch} title="Desglose del Score">
@@ -931,7 +961,7 @@ const FilterPanel = ({ filters, setFilters, onClear }: { filters: any, setFilter
           </div>
         </AccordionTrigger>
         <AccordionContent className="pb-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6">
             
             {/* Filtro Rango Score */}
             <div className='space-y-2'>
@@ -1113,7 +1143,7 @@ function RegistrosPage() {
               </div>
             )}
             {filteredLeads.map((lead) => {
-              const isEnriched = !!lead.enriquecidoEn;
+              const isEnriched = lead.enrichmentStatus === 'done';
               const scoreColor =
                 lead.score >= 90
                   ? 'emerald'
@@ -1148,14 +1178,16 @@ function RegistrosPage() {
                     <span
                       className={cn(
                         'font-bold text-lg',
-                         isEnriched ? `text-${scoreColor}-500` : 'text-muted-foreground'
+                         isEnriched || lead.score > 0 ? `text-${scoreColor}-500` : 'text-muted-foreground'
                       )}
                     >
                       {lead.score}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">{lead.sector}</p>
-                   {!isEnriched && <Badge variant="outline" className='mt-1 text-xs border-amber-500/50 text-amber-600 bg-amber-500/10'>Sin Enriquecer</Badge>}
+                   {(!lead.enrichmentStatus || lead.enrichmentStatus === 'idle') && <Badge variant="outline" className='mt-1 text-xs border-amber-500/50 text-amber-600 bg-amber-500/10'>Sin Enriquecer</Badge>}
+                   {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
+                   {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
                       <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">

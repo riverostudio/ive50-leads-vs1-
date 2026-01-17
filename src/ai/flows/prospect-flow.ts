@@ -70,18 +70,9 @@ const preliminaryAnalysisPrompt = ai.definePrompt({
   },
   output: {
     format: 'json',
-    schema: PreliminaryAnalysisSchema.pick({
-        parcel_fit: true,
-        exclusiones_detectadas: true,
-        volumen_proxy_tier: true,
-        international_shipping_signal: true,
-        gigante_obvio: true,
-        why_this_lead: true,
-        top_signals: true,
-        giant_reason: true
-    }),
+    schema: PreliminaryAnalysisSchema.omit({ madrid_operativo: true }),
   },
-  prompt: `Eres un analista de negocio para una empresa de logística. Tu tarea es analizar el contenido de la web de una empresa y rellenar un esquema JSON. Sé muy estricto y preciso.
+  prompt: `Eres un analista de negocio para una empresa de logística. Tu tarea es analizar el contenido de la web de una empresa y rellenar un esquema JSON con señales muy básicas. Sé muy estricto y preciso.
 
 Empresa Candidata: {{companyName}}
 Contenido de su Web:
@@ -92,13 +83,9 @@ Contenido de su Web:
 Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON.
 
 - parcel_fit: ¿El producto que venden parece compatible con paquetería estándar (menos de 25kg, no industrial, no palets)? Responde 'true', 'false', o 'unknown'.
-- exclusiones_detectadas: Basado en el CONTENIDO de la web, ¿detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo con el valor booleano JSON \`true\` o \`false\` (sin comillas).
-- volumen_proxy_tier: Basado en señales indirectas (tamaño de la empresa, ofertas de empleo de almacén, "somos fabricantes", etc.), estima el volumen de envíos. Responde 'high' (parece +50/día), 'medium' (parece 10-50/día), 'low' (parece <10/día), o 'unknown'.
+- exclusiones_detectadas: Basado en el CONTENIDO de la web, ¿detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo con el valor booleano JSON \`true\` o \`false\`.
 - international_shipping_signal: ¿Hay señales claras de envíos internacionales (múltiples idiomas, políticas de envío a otros países, selector de país/moneda)? Responde 'true', 'false', o 'unknown'.
-- gigante_obvio: ¿Es esta empresa un gigante minorista ultra-conocido (ej. Amazon, El Corte Inglés, Zalando, Ikea, Decathlon, Media Markt) que probablemente ya está saturado? Responde solo con el valor booleano JSON \`true\` o \`false\`.
-- why_this_lead: En una sola frase concisa en español, justifica por qué este es un buen lead para una empresa de paquetería (ej. "Mayorista de moda con posible venta online.").
-- top_signals: Devuelve un array de MÁXIMO 3 strings, con las señales clave más importantes que respaldan tu análisis (ej. ["Venta de moda online", "Tienen página de 'Envíos y Devoluciones'", "Mencionan exportación a Europa."]).
-- giant_reason: Si 'gigante_obvio' es true, explica brevemente por qué. Si no, deja este campo vacío.
+- why_this_lead: En una sola frase concisa en español, justifica por qué este podría ser un buen lead para una empresa de paquetería (ej. "Mayorista de moda con posible venta online.").
 
 Genera una respuesta JSON válida.`,
 });
@@ -122,14 +109,6 @@ function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
     } else if (analysis.international_shipping_signal === 'unknown') {
         score += 10;
     }
-
-    // Tier de Volumen: +35
-    switch (analysis.volumen_proxy_tier) {
-        case 'high': score += 35; break;
-        case 'medium': score += 20; break;
-        case 'low': score += 5; break;
-        case 'unknown': score += 10; break;
-    }
     
     // Parcel Fit: +20
     if (analysis.parcel_fit === 'true') {
@@ -138,12 +117,8 @@ function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
         score += 10;
     }
 
-    // Penalización por Gigante Obvio: -30
-    if (analysis.gigante_obvio) {
-        score -= 30;
-    }
-
-    return Math.max(0, Math.min(score, 100)); // Cap score entre 0 y 100
+    // Escala la puntuación para que sea más representativa en un rango de 0-100
+    return Math.max(0, Math.min(Math.floor(score * 1.5), 100));
 }
 
 
@@ -243,11 +218,8 @@ const prospectLeadsFlow = ai.defineFlow(
                         madrid_operativo,
                         parcel_fit: 'unknown',
                         exclusiones_detectadas: false,
-                        volumen_proxy_tier: "unknown",
                         international_shipping_signal: 'unknown',
-                        gigante_obvio: false,
                         why_this_lead: "No se pudo analizar la web.",
-                        top_signals: [],
                      };
                 } else {
                     const aiAnalysisResult = await preliminaryAnalysisPrompt({
@@ -270,11 +242,8 @@ const prospectLeadsFlow = ai.defineFlow(
                     madrid_operativo,
                     parcel_fit: 'unknown',
                     exclusiones_detectadas: false,
-                    volumen_proxy_tier: "unknown",
                     international_shipping_signal: 'unknown',
-                    gigante_obvio: false,
                     why_this_lead: "Sin web para analizar.",
-                    top_signals: [],
                  };
             }
             
@@ -302,7 +271,7 @@ const prospectLeadsFlow = ai.defineFlow(
                     companyName: candidate.name,
                     websiteUrl: candidate.website || undefined,
                     reason: analysis.exclusiones_detectadas ? 'Criterio de Exclusión (IA)' : `Score bajo (${preliminaryScore})`,
-                    details: `Score: ${preliminaryScore}. Madrid: ${analysis.madrid_operativo}, Parcel Fit: ${analysis.parcel_fit}, Internacional: ${analysis.international_shipping_signal}, Volumen: ${analysis.volumen_proxy_tier}`,
+                    details: `Score: ${preliminaryScore}. Madrid: ${analysis.madrid_operativo}, Parcel Fit: ${analysis.parcel_fit}, Internacional: ${analysis.international_shipping_signal}`,
                 });
             } else {
               candidates.push(prospectCandidate);

@@ -34,14 +34,8 @@ export const PreliminaryAnalysisSchema = z.object({
   madrid_operativo: BoolOrUnknownString.describe("¿La empresa opera en Madrid? Responde 'true', 'false', o 'unknown'."),
   parcel_fit: BoolOrUnknownString.describe("¿El producto parece compatible con paquetería estándar (<25kg)? Responde 'true', 'false', o 'unknown'."),
   exclusiones_detectadas: z.boolean().describe("¿Se ha detectado alguna señal clara de exclusión (ADR, mercancía peligrosa, etc)?"),
-  
-  // New fields from proposal
-  volumen_proxy_tier: z.enum(["high", "medium", "low", "unknown"]).describe("Estima el volumen de envíos (high, medium, low, unknown) basado en señales indirectas como el tamaño de la empresa, tráfico web, o menciones a volumen."),
   international_shipping_signal: BoolOrUnknownString.describe("¿Hay señales claras de envíos internacionales (idiomas, política de envíos, divisas)? Responde 'true', 'false', o 'unknown'."),
-  gigante_obvio: z.boolean().describe("¿Es este un gigante minorista ultra-conocido (ej. Amazon, El Corte Inglés) que probablemente ya está saturado de ofertas?"),
   why_this_lead: z.string().describe("Una sola frase concisa en español que justifique por qué este es un buen lead para una empresa de paquetería."),
-  top_signals: z.array(z.string()).describe("Una lista de MÁXIMO 3 señales clave (bullet points cortos) que respalden la cualificación. Ej: 'Venta de moda online', 'Buscan personal de almacén'."),
-  giant_reason: z.string().optional().describe("Si 'gigante_obvio' es true, explica brevemente por qué. Ej: 'Retailer multinacional masivo'.")
 });
 export type PreliminaryAnalysis = z.infer<typeof PreliminaryAnalysisSchema>;
 
@@ -119,6 +113,18 @@ export const LeadSchema = z.object({
   score: z.number(),
   etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"]),
   enriquecidoEn: z.string().optional(),
+  
+  // New fields for phased enrichment
+  enrichmentStatus: z.enum(['idle', 'running', 'done', 'error']).optional(),
+  enrichmentStep: z.string().optional(),
+  enrichmentProgress: z.number().optional(),
+  enrichmentLog: z.array(z.object({
+    timestamp: z.string(),
+    step: z.string(),
+    summary: z.string(),
+    error: z.boolean().optional(),
+  })).optional(),
+
   reporteIA: z.string().optional(),
   decision: z.object({
     razon: z.string(),

@@ -57,45 +57,91 @@ const enrichLeadFlow = ai.defineFlow(
   async ({ leadId }) => {
     const { firestore } = initializeServerApp();
     const leadRef = doc(firestore, 'leads', leadId);
-    
-    const leadSnap = await getDoc(leadRef);
-    if (!leadSnap.exists()) {
-        throw new Error(`Lead with ID ${leadId} not found.`);
-    }
 
-    const lead = leadSnap.data() as Lead;
-    if (!lead.web) {
-        throw new Error(`Lead ${leadId} does not have a website to analyze.`);
-    }
-
-    const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
-     if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
-        throw new Error(`Could not retrieve valid content from ${lead.web}.`);
-    }
-
-    const enrichmentResult = await enrichLeadPrompt({
-        companyName: lead.empresa,
-        websiteContent: websiteContent,
-    });
-
-    const enrichmentOutput = enrichmentResult.output;
-    if (!enrichmentOutput) {
-        throw new Error('El modelo de IA no devolvió una respuesta de enriquecimiento válida.');
-    }
-
-    const updatedData = {
-        score: enrichmentOutput.score,
-        decision: enrichmentOutput.decision,
-        resumen: enrichmentOutput.resumen,
-        callPrep: enrichmentOutput.callPrep,
-        enriquecidoEn: new Date().toISOString(),
+    const logEvent = async (step: string, summary: string, progress: number, error?: boolean) => {
+        const logEntry = { timestamp: new Date().toISOString(), step, summary, error: !!error };
+        const currentSnap = await getDoc(leadRef);
+        const currentLog = currentSnap.data()?.enrichmentLog || [];
+        await updateDoc(leadRef, {
+            enrichmentLog: [...currentLog, logEntry],
+            enrichmentProgress: progress,
+            enrichmentStep: step,
+        });
     };
 
-    await updateDoc(leadRef, updatedData);
+    try {
+        // Step 0: Preparation
+        await updateDoc(leadRef, {
+            enrichmentStatus: 'running',
+            enrichmentProgress: 0,
+            enrichmentLog: [],
+        });
+        await logEvent("Preparación", "Iniciando proceso de investigación.", 5);
+
+        const leadSnap = await getDoc(leadRef);
+        if (!leadSnap.exists()) {
+            throw new Error(`Lead with ID ${leadId} not found.`);
+        }
+        const lead = leadSnap.data() as Lead;
+
+        if (!lead.web) {
+            throw new Error(`Lead ${leadId} no tiene una web para analizar.`);
+        }
+        await logEvent("Análisis Web", "Obteniendo contenido de la página web.", 20);
+
+        // Step 1: Get Website Content
+        const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
+        if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
+            throw new Error(`No se pudo obtener contenido válido de ${lead.web}. Contenido: ${websiteContent}`);
+        }
+        await logEvent("Análisis Web", "Contenido web obtenido con éxito.", 40);
+
+        // Step 2: AI Analysis (The big one for now)
+        await logEvent("Análisis IA", "La IA está procesando el contenido.", 60);
+        const enrichmentResult = await enrichLeadPrompt({
+            companyName: lead.empresa,
+            websiteContent: websiteContent,
+        });
+
+        const enrichmentOutput = enrichmentResult.output;
+        if (!enrichmentOutput) {
+            throw new Error('El modelo de IA no devolvió una respuesta de enriquecimiento válida.');
+        }
+        await logEvent("Análisis IA", "Análisis de IA completado.", 80);
+
+        // Step 3: Save results
+        const updatedData = {
+            // From enrichmentOutput
+            score: enrichmentOutput.score,
+            decision: enrichmentOutput.decision,
+            resumen: enrichmentOutput.resumen,
+            callPrep: enrichmentOutput.callPrep,
+            // Status fields
+            enriquecidoEn: new Date().toISOString(),
+            enrichmentStatus: 'done' as const,
+            enrichmentProgress: 100,
+            enrichmentStep: 'Completado',
+        };
+
+        await updateDoc(leadRef, updatedData);
+        await logEvent("Finalizado", "Todos los datos han sido guardados.", 100);
+
+    } catch (e: any) {
+        await logEvent("Error", e.message, 100, true);
+        await updateDoc(leadRef, {
+            enrichmentStatus: 'error',
+            enrichmentStep: 'Error',
+        });
+        console.error(`[enrichLeadFlow] Error processing lead ${leadId}:`, e);
+        // Let Genkit handle the error propagation, which will be caught by the client.
+        throw e;
+    }
   }
 );
 
 
 export async function runLeadEnrichment(input: EnrichLeadInput): Promise<void> {
-    return await enrichLeadFlow(input);
+    // This wrapper remains non-blocking for the client. The client will get an
+    // immediate response, and the flow will run in the background.
+    enrichLeadFlow(input);
 }
