@@ -23,7 +23,7 @@ const findCompaniesOutputSchema = z.array(
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 10 results.',
+    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 5 results.',
     inputSchema: z.object({
       query: z.string().describe("The user's description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
@@ -55,7 +55,7 @@ export const findCompaniesTool = ai.defineTool(
         },
         body: JSON.stringify({
           textQuery: searchQuery,
-          maxResultCount: 20, // Ask for more results to filter down
+          maxResultCount: 10, // Ask for 10 to have a buffer for filtering
           locationRestriction: {
             "rectangle": {
               "low": { "latitude": 40.0, "longitude": -4.6 },
@@ -116,11 +116,10 @@ export const findCompaniesTool = ai.defineTool(
         ? mappedCandidates.filter((p: any) => !input.excludedIds!.includes(p.id))
         : mappedCandidates;
       
-      // Separate candidates with and without a valid website
+      // Prioritize candidates with a website, then fill with others up to 5
       const withWebsite = filteredCandidates.filter((p: any) => p.website);
       const withoutWebsite = filteredCandidates.filter((p: any) => !p.website);
 
-      // Prioritize candidates with a website, then fill with others up to 5
       const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 5);
 
       return findCompaniesOutputSchema.parse(finalCandidates);
@@ -150,11 +149,14 @@ const stripHtml = (html: string) => {
 export const getCompanyWebsiteContentTool = ai.defineTool(
   {
     name: 'getCompanyWebsiteContent',
-    description: 'Fetches and extracts the clean text content of a given website URL.',
+    description: 'Fetches and extracts the clean text and raw HTML of a given website URL.',
     inputSchema: z.object({
       url: z.string().url().describe('The URL of the company website to scrape.'),
     }),
-    outputSchema: z.string(),
+    outputSchema: z.object({
+        textContent: z.string(),
+        rawHtml: z.string(),
+    }),
   },
   async ({ url }) => {
     try {
@@ -165,20 +167,18 @@ export const getCompanyWebsiteContentTool = ai.defineTool(
         signal: AbortSignal.timeout(5000), // 5-second timeout
       });
 
-      if (!response.ok) {
-        throw new Error(`Failed to fetch URL ${url}. Status: ${response.status}`);
+      if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
+        throw new Error(`Failed to fetch URL ${url}. Status: ${response.status}, Content-Type: ${response.headers.get('content-type')}`);
       }
       
       const html = await response.text();
       const textContent = stripHtml(html);
       
-      // Return a substantial chunk of text for analysis
-      return textContent.substring(0, 10000); 
+      return { textContent, rawHtml: html }; 
 
     } catch (error: any) {
         console.error(`[getCompanyWebsiteContentTool] Failed to fetch or process ${url}:`, error);
-        // Return a clear error message instead of throwing, so the flow can decide how to handle it.
-        return `Error: Could not retrieve content from ${url}. Reason: ${error.message}`;
+        return { textContent: `Error: Could not retrieve content from ${url}. Reason: ${error.message}`, rawHtml: '' };
     }
   }
 );

@@ -1,3 +1,4 @@
+
 import { z } from 'zod';
 
 export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
@@ -29,17 +30,24 @@ export const ScoreBreakdownFactorSchema = z.object({
     tooltip: z.string(),
 });
 
+export const PreliminaryAnalysisEvidenceSchema = z.object({
+  url: z.string().describe("The source URL for the evidence.").optional(),
+  snippet: z.string().describe("The exact quote or text snippet from the source.").optional(),
+}).optional();
+
+
 // Schema for the lightweight, preliminary analysis during prospecting
 export const PreliminaryAnalysisSchema = z.object({
-  madrid_operativo: BoolOrUnknownString.describe("¿La empresa opera en Madrid? Responde 'true', 'false', o 'unknown'."),
-  parcel_fit: BoolOrUnknownString.describe("¿El producto parece compatible con paquetería estándar (<25kg)? Responde 'true', 'false', o 'unknown'."),
-  exclusiones_detectadas: z.boolean().describe("¿Se ha detectado alguna señal clara de exclusión (ADR, mercancía peligrosa, etc)?"),
-  international_shipping_signal: BoolOrUnknownString.describe("¿Hay señales claras de envíos internacionales (idiomas, política de envíos, divisas)? Responde 'true', 'false', o 'unknown'."),
-  why_this_lead: z.string().describe("Una sola frase concisa en español que justifique por qué este es un buen lead para una empresa de paquetería."),
-  // New fields for the light analysis
-  top_signals: z.array(z.string()).optional().describe("Una lista de 2-3 señales positivas clave encontradas en la web (ej: 'Venta al por mayor', 'Sección de exportación')."),
-  gigante_obvio: z.boolean().optional().describe("¿Es esta una empresa gigante y ultra conocida (ej: Amazon, Inditex, Coca-Cola) que probablemente ya esté saturada?"),
-  giant_reason: z.string().optional().describe("Si es un gigante obvio, una breve explicación.")
+  madrid_operativo: BoolOrUnknownString.describe("Is the company operating in Madrid?"),
+  parcel_fit: BoolOrUnknownString.describe("Is the product compatible with standard parcel shipping (<25kg)?"),
+  exclusiones_detectadas: z.boolean().describe("Are any exclusion criteria detected?"),
+  international_shipping_signal: BoolOrUnknownString.describe("Are there clear signs of international shipping?"),
+  contactabilidad: z.boolean().describe("Were any email or phone contacts found?"),
+  volumen_estimado_tier: z.enum(['bajo', 'medio', 'alto', 'unknown']).describe("Estimated shipping volume tier."),
+  tipo_cliente: z.enum(['B2C', 'B2B', 'Mixto', 'unknown']).describe("Main customer type."),
+  why_this_lead: z.string().describe("A single concise sentence in Spanish justifying why this is a good lead."),
+  evidence: PreliminaryAnalysisEvidenceSchema,
+  gigante_obvio: z.boolean().optional().describe("Is this a giant, well-known company?"),
 });
 export type PreliminaryAnalysis = z.infer<typeof PreliminaryAnalysisSchema>;
 

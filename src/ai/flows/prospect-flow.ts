@@ -7,7 +7,54 @@ import { PreliminaryAnalysisSchema, type PreliminaryAnalysis, ProspectCandidateS
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 
 
-// --- Advanced Filter Lists ---
+// --- Helper Functions for Micro-Investigation ---
+
+const findKeyPages = (html: string, baseUrl: string): { contactUrl?: string; shippingUrl?: string } => {
+    const linkRegex = /<a\s+(?:[^>]*?\s+)?href=(["'])(.*?)\1[^>]*?>(.*?)<\/a>/gi;
+    let match;
+    const links = [];
+    while ((match = linkRegex.exec(html)) !== null) {
+        links.push({ href: match[2], text: match[3] });
+    }
+
+    const contactKeywords = ['contact', 'contacto', 'sobre', 'about', 'empresa', 'company'];
+    const shippingKeywords = ['shipping', 'envio', 'return', 'devolucion', 'entrega', 'delivery', 'logistica'];
+
+    let contactUrl: string | undefined;
+    let shippingUrl: string | undefined;
+
+    for (const link of links) {
+        const lowerLink = (link.href + link.text).toLowerCase();
+        if (!contactUrl && contactKeywords.some(kw => lowerLink.includes(kw))) {
+            try {
+                contactUrl = new URL(link.href, baseUrl).href;
+            } catch (e) { /* ignore invalid urls */ }
+        }
+        if (!shippingUrl && shippingKeywords.some(kw => lowerLink.includes(kw))) {
+            try {
+                shippingUrl = new URL(link.href, baseUrl).href;
+            } catch (e) { /* ignore invalid urls */ }
+        }
+        if (contactUrl && shippingUrl) break;
+    }
+    
+    return { contactUrl, shippingUrl };
+};
+
+const extractEmails = (text: string): string[] => {
+    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+    return text.match(emailRegex) || [];
+}
+
+const extractPhones = (text: string): string[] => {
+    // Regex to find phone numbers in various formats
+    const phoneRegex = /(?:(?:\+?(\d{1,3}))?[\s.-]?)?(?:(?:\((\d{3})\)|(\d{3}))[\s.-]?)?(\d{3})[\s.-]?(\d{4})/g;
+    return text.match(phoneRegex) || [];
+}
+
+const exclusionKeywords = ['ADR', 'mercancía peligrosa', 'químicos', 'cadena de frío', 'refrigerado', 'palets', 'FTL', 'LTL', 'carga completa', 'industrial pesado'];
+
+// --- Advanced Filter Lists (remain the same) ---
 
 const institutionalWebsiteHosts = [
   '.gob.es', '.madrid', 'comunidad.madrid', 'madrid.es', 'boe.es', 
@@ -61,35 +108,68 @@ const rejectionReasonMap: Record<string, string> = {
 };
 
 
+// --- New, Smarter AI Prompt ---
+
 const preliminaryAnalysisPrompt = ai.definePrompt({
   name: 'preliminaryAnalysisPrompt',
   model: 'googleai/gemini-2.5-pro',
   input: {
     schema: z.object({
         companyName: z.string(),
-        websiteContent: z.string(),
+        homepageUrl: z.string(),
+        homepageText: z.string(),
+        contactPageText: z.string().optional(),
+        shippingPageText: z.string().optional(),
+        foundEmails: z.array(z.string()),
+        foundPhones: z.array(z.string()),
+        detectedKeywords: z.array(z.string()),
     }),
   },
   output: {
     format: 'json',
-    schema: PreliminaryAnalysisSchema.omit({ madrid_operativo: true }),
+    schema: PreliminaryAnalysisSchema,
   },
-  prompt: `Eres un analista de negocio para una empresa de logística. Tu tarea es analizar el contenido de la web de una empresa y rellenar un esquema JSON con señales muy básicas. Sé muy estricto y preciso.
+  prompt: `You are a business analyst for a logistics company. Your task is to analyze pre-processed information from a company's website and fill out a JSON schema.
 
-Empresa Candidata: {{companyName}}
-Contenido de su Web:
+**CONTEXT**
+- Company Name: {{companyName}}
+- Homepage URL: {{homepageUrl}}
+- Homepage Text (truncated):
 """
-{{websiteContent}}
+{{homepageText}}
 """
+{{#if contactPageText}}
+- Contact Page Text (truncated):
+"""
+{{contactPageText}}
+"""
+{{/if}}
+{{#if shippingPageText}}
+- Shipping/Returns Page Text (truncated):
+"""
+{{shippingPageText}}
+"""
+{{/if}}
 
-Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON.
+**PRE-EXTRACTED DATA**
+- Found Emails: {{#if foundEmails}} {{join foundEmails ", "}} {{else}}None{{/if}}
+- Found Phones: {{#if foundPhones}} {{join foundPhones ", "}} {{else}}None{{/if}}
+- Detected Exclusion Keywords: {{#if detectedKeywords}} {{join detectedKeywords ", "}} {{else}}None{{/if}}
 
-- parcel_fit: ¿El producto que venden parece compatible con paquetería estándar (menos de 25kg, no industrial, no palets)? Responde 'true', 'false', o 'unknown'.
-- exclusiones_detectadas: Basado en el CONTENIDO de la web, ¿detectas ALGUNA de estas palabras o señales?: ADR, mercancía peligrosa, químicos, cadena de frío, refrigerado, palets, FTL, LTL, carga completa, industrial pesado. Responde solo con el valor booleano JSON \`true\` o \`false\`.
-- international_shipping_signal: ¿Hay señales claras de envíos internacionales (múltiples idiomas, políticas de envío a otros países, selector de país/moneda)? Responde 'true', 'false', o 'unknown'.
-- why_this_lead: En una sola frase concisa en español, justifica por qué este podría ser un buen lead para una empresa de paquetería (ej. "Mayorista de moda con posible venta online.").
+**YOUR TASK**
+Based ONLY on the provided context and data, fill out ALL fields in the JSON schema.
+- 'madrid_operativo': Does the text mention Madrid addresses or operations?
+- 'parcel_fit': Does the product seem compatible with standard parcel shipping (under 25kg, not industrial)?
+- 'exclusiones_detectadas': Should be true if 'Detected Exclusion Keywords' is not empty.
+- 'international_shipping_signal': Are there clear signs of international shipping (mentions of other countries, languages, currencies)?
+- 'contactabilidad': Should be true if 'Found Emails' or 'Found Phones' is not empty.
+- 'volumen_estimado_tier': Based on the text (e.g., "wholesale", "distribution", "e-commerce scale"), estimate the volume tier ('bajo', 'medio', 'alto', 'unknown').
+- 'tipo_cliente': Based on the text, determine the customer type ('B2C', 'B2B', 'Mixto', 'unknown').
+- 'why_this_lead': A concise justification for the lead's potential.
+- 'evidence': Provide a 'snippet' (an exact quote) and its source 'url' that best supports your 'why_this_lead' justification. If no single strong evidence, you can omit this field.
+- 'gigante_obvio': Is this a giant, well-known company (e.g., Zara, Coca-Cola)?
 
-Genera una respuesta JSON válida.`,
+Generate a valid JSON response.`,
 });
 
 function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
@@ -119,8 +199,14 @@ function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
         score += 10;
     }
 
+    // New scoring factors
+    if (analysis.contactabilidad) score += 10;
+    if (analysis.volumen_estimado_tier === 'medio') score += 5;
+    if (analysis.volumen_estimado_tier === 'alto') score += 15;
+
+
     // Escala la puntuación para que sea más representativa en un rango de 0-100
-    return Math.max(0, Math.min(Math.floor(score * 1.5), 100));
+    return Math.max(0, Math.min(Math.floor(score * 1.2), 100));
 }
 
 
@@ -139,7 +225,7 @@ const prospectLeadsFlow = ai.defineFlow(
     outputSchema: ProspectOutputSchema,
   },
   async (input) => {
-    // Stage 1: Discovery - Use clean query
+    // Stage 1: Discovery
     const initialCandidates = await findCompaniesTool({
         query: input.query,
         region: input.region,
@@ -149,13 +235,13 @@ const prospectLeadsFlow = ai.defineFlow(
     let candidates: ProspectCandidate[] = [];
     let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
 
-    // Stage 2: Filtering and Preliminary Analysis
+    // Stage 2: Filtering and Micro-Investigation
     for (const candidate of initialCandidates) {
         try {
             let rejectionReason: string | null = null;
             let rejectionDetails: string | null = null;
 
-            // Filter A (Website Domain)
+            // Pre-analysis filters (remain the same)
             if (candidate.website) {
                 try {
                     const url = new URL(candidate.website);
@@ -163,12 +249,8 @@ const prospectLeadsFlow = ai.defineFlow(
                         rejectionReason = "INSTITUCIONAL";
                         rejectionDetails = `Dominio institucional detectado: "${url.hostname}"`;
                     }
-                } catch(e) {
-                    // ignore invalid url, handled by the tool
-                }
+                } catch(e) { /* ignore */ }
             }
-            
-            // Filter B (Name) - Spanish context
             if (!rejectionReason) {
                 const lowerCaseName = candidate.name.toLowerCase();
                 if (institutionalNameKeywords.some(keyword => lowerCaseName.includes(keyword))) {
@@ -179,21 +261,19 @@ const prospectLeadsFlow = ai.defineFlow(
                     rejectionDetails = `Palabra clave de servicio B2B en el nombre: "${candidate.name}"`;
                 }
             }
-
-            // Filter C (Types)
             if (!rejectionReason) {
                 const isWhitelisted = candidate.types.some(type => typeWhitelist.includes(type));
                 if (!isWhitelisted) {
                     if (candidate.types.some(type => typeBlacklist.institutional.includes(type))) {
                         rejectionReason = "TYPE_INSTITUCIONAL";
-                        rejectionDetails = `Tipo de negocio institucional: ${candidate.types.join(', ')}`;
                     } else if (candidate.types.some(type => typeBlacklist.b2b.includes(type))) {
                         rejectionReason = "TYPE_SERVICIO_B2B";
-                        rejectionDetails = `Tipo de negocio de servicio: ${candidate.types.join(', ')}`;
                     } else if (candidate.types.some(type => typeBlacklist.noTarget.includes(type))) {
                         rejectionReason = "TYPE_NO_TARGET";
-                        rejectionDetails = `Tipo de negocio fuera de objetivo: ${candidate.types.join(', ')}`;
                     }
+                     if (rejectionReason) {
+                        rejectionDetails = `Tipo de negocio: ${candidate.types.join(', ')}`;
+                     }
                 }
             }
 
@@ -204,47 +284,84 @@ const prospectLeadsFlow = ai.defineFlow(
                     reason: rejectionReasonMap[rejectionReason] || rejectionReason,
                     details: rejectionDetails,
                 });
-                continue; // Skip to next candidate
+                continue;
             }
 
-            // If candidate survives filters, proceed with analysis
-            const madrid_operativo: 'true' | 'false' | 'unknown' = candidate.address ? (candidate.address.toLowerCase().includes('madrid') ? 'true' : 'false') : 'unknown';
-            
+            // --- Micro-Investigation Stage ---
             let analysis: PreliminaryAnalysis;
+            const madrid_operativo: 'true' | 'false' | 'unknown' = candidate.address ? (candidate.address.toLowerCase().includes('madrid') ? 'true' : 'false') : 'unknown';
 
             if (candidate.website) {
-                const websiteContent = await getCompanyWebsiteContentTool({ url: candidate.website });
+                let consolidatedText = '';
+                let consolidatedHtml = '';
+                let contactPageText: string | undefined;
+                let shippingPageText: string | undefined;
 
-                if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
-                     analysis = {
-                        madrid_operativo,
-                        parcel_fit: 'unknown',
-                        exclusiones_detectadas: false,
-                        international_shipping_signal: 'unknown',
-                        why_this_lead: "No se pudo analizar la web.",
-                     };
-                } else {
-                    const aiAnalysisResult = await preliminaryAnalysisPrompt({
-                        companyName: candidate.name,
-                        websiteContent: websiteContent,
-                    });
-
-                    const aiOutput = aiAnalysisResult.output;
-                    if (!aiOutput) {
-                        throw new Error('El modelo de IA no devolvió un análisis válido.');
-                    }
-                    
-                    analysis = {
-                        madrid_operativo,
-                        ...aiOutput
-                    };
+                // 1. Scrape Homepage
+                const homepageResult = await getCompanyWebsiteContentTool({ url: candidate.website });
+                
+                if (homepageResult.textContent.startsWith('Error:')) {
+                     throw new Error(`Error scraping homepage: ${homepageResult.textContent}`);
                 }
+
+                consolidatedText += homepageResult.textContent + ' ';
+                consolidatedHtml += homepageResult.rawHtml + ' ';
+                
+                // 2. Find and scrape key pages
+                const { contactUrl, shippingUrl } = findKeyPages(homepageResult.rawHtml, candidate.website);
+                
+                if (contactUrl) {
+                    const contactPageResult = await getCompanyWebsiteContentTool({url: contactUrl});
+                    if (!contactPageResult.textContent.startsWith('Error:')) {
+                        contactPageText = contactPageResult.textContent;
+                        consolidatedText += contactPageResult.textContent + ' ';
+                        consolidatedHtml += contactPageResult.rawHtml + ' ';
+                    }
+                }
+                if (shippingUrl) {
+                     const shippingPageResult = await getCompanyWebsiteContentTool({url: shippingUrl});
+                    if (!shippingPageResult.textContent.startsWith('Error:')) {
+                        shippingPageText = shippingPageResult.textContent;
+                        consolidatedText += shippingPageResult.textContent + ' ';
+                        consolidatedHtml += shippingPageResult.rawHtml + ' ';
+                    }
+                }
+
+                // 3. Pre-process data for AI
+                const truncatedContent = consolidatedText.substring(0, 6000);
+                const foundEmails = [...new Set(extractEmails(consolidatedHtml))];
+                const foundPhones = [...new Set(extractPhones(consolidatedHtml))];
+                const detectedExclusionKeywords = exclusionKeywords.filter(kw => truncatedContent.toLowerCase().includes(kw));
+
+                // 4. Call new smarter AI prompt
+                const aiAnalysisResult = await preliminaryAnalysisPrompt({
+                    companyName: candidate.name,
+                    homepageUrl: candidate.website,
+                    homepageText: homepageResult.textContent.substring(0, 4000), // Give more weight to homepage
+                    contactPageText: contactPageText?.substring(0, 2000),
+                    shippingPageText: shippingPageText?.substring(0, 2000),
+                    foundEmails,
+                    foundPhones,
+                    detectedKeywords: detectedExclusionKeywords,
+                });
+
+                const aiOutput = aiAnalysisResult.output;
+                if (!aiOutput) {
+                    throw new Error('El modelo de IA no devolvió un análisis válido.');
+                }
+                
+                analysis = aiOutput;
+                analysis.madrid_operativo = madrid_operativo; // Override with address-based check
+
             } else {
                  analysis = {
                     madrid_operativo,
                     parcel_fit: 'unknown',
                     exclusiones_detectadas: false,
                     international_shipping_signal: 'unknown',
+                    contactabilidad: false,
+                    volumen_estimado_tier: 'unknown',
+                    tipo_cliente: 'unknown',
                     why_this_lead: "Sin web para analizar.",
                  };
             }
@@ -282,23 +399,18 @@ const prospectLeadsFlow = ai.defineFlow(
         } catch (error: any) {
             console.error(`[prospectLeadsFlow] Error processing candidate ${candidate.name}:`, error);
             
-            const errorMessage = error.message || String(error);
             let reason = 'Error en análisis';
-            let details = 'Ocurrió un error inesperado al procesar este lead.';
-
-            if (errorMessage.includes('Schema validation failed')) {
+            if (error.message.includes('Schema validation failed') || error.message.includes('invalid url')) {
                 reason = 'URL no válida';
-                details = `La dirección web (${candidate.website || 'N/A'}) parece incorrecta o no es accesible.`;
-            } else if (errorMessage.includes('Failed to fetch')) {
+            } else if (error.message.includes('Failed to fetch') || error.message.includes('Error scraping')) {
                 reason = 'Web inaccesible';
-                details = `No se pudo conectar con el sitio web para analizarlo.`;
             }
 
             rejectedLeads.push({
                 companyName: candidate.name,
                 websiteUrl: candidate.website || undefined,
                 reason: reason,
-                details: details,
+                details: error.message || String(error),
             });
         }
     }
