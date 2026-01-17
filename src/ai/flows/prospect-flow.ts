@@ -3,15 +3,8 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { PreliminaryAnalysisSchema, type PreliminaryAnalysis, ProspectCandidateSchema, type ProspectCandidate, ProspectOutputSchema, type ProspectOutput } from '@/lib/types';
+import { PreliminaryAnalysisSchema, type PreliminaryAnalysis, ProspectCandidateSchema, type ProspectCandidate, ProspectOutputSchema, type ProspectOutput, type ProspectInput, ProspectInputSchema } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
-
-const ProspectInputSchema = z.object({
-  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
-  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
-  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
-});
-export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
 
 // --- Advanced Filter Lists ---

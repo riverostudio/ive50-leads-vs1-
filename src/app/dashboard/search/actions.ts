@@ -1,6 +1,7 @@
 'use server';
 
-import { findSources, type FindSourcesInput, type FindSourcesOutput } from '@/ai/flows/find-sources-flow';
+import { findSources } from '@/ai/flows/find-sources-flow';
+import type { FindSourcesInput, FindSourcesOutput } from '@/lib/types';
 
 export async function getSourcesForCandidate(input: FindSourcesInput): Promise<{ data?: FindSourcesOutput; error?: string }> {
     try {

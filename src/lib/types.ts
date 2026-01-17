@@ -263,3 +263,34 @@ export type Metric<T> = {
     confidence?: number;
     updatedAt?: string;
 };
+
+// From find-sources-flow.ts
+export const FindSourcesInputSchema = z.object({
+  companyName: z.string(),
+  companyWebsite: z.string().url().optional(),
+});
+export type FindSourcesInput = z.infer<typeof FindSourcesInputSchema>;
+
+export const FindSourcesOutputSchema = z.object({
+  sources: z.array(z.object({
+    name: z.string().describe("The name of the source, e.g., 'LinkedIn Profile', 'About Us Page', 'Contact Page'."),
+    url: z.string().url().describe("The direct URL to the source."),
+  })),
+});
+export type FindSourcesOutput = z.infer<typeof FindSourcesOutputSchema>;
+
+
+// From prospect-flow.ts
+export const ProspectInputSchema = z.object({
+  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
+  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
+  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
+});
+export type ProspectInput = z.infer<typeof ProspectInputSchema>;
+
+
+// From enrich-lead-flow.ts
+export const EnrichLeadInputSchema = z.object({
+  leadId: z.string(),
+});
+export type EnrichLeadInput = z.infer<typeof EnrichLeadInputSchema>;

@@ -2,7 +2,8 @@
 'use client';
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback, useEffect } from 'react';
-import { prospectLeads, type ProspectInput, type ProspectOutput } from '@/ai/flows/prospect-flow';
+import { prospectLeads } from '@/ai/flows/prospect-flow';
+import type { ProspectInput, ProspectOutput } from '@/lib/types';
 
 interface SearchState {
     isSearching: boolean;

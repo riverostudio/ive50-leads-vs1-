@@ -6,13 +6,8 @@ import { z } from 'zod';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { initializeServerApp } from '@/firebase/server-init';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { type Lead, LeadEnrichmentSchema } from '@/lib/types';
+import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput } from '@/lib/types';
 
-
-const EnrichLeadInputSchema = z.object({
-  leadId: z.string(),
-});
-export type EnrichLeadInput = z.infer<typeof EnrichLeadInputSchema>;
 
 const enrichLeadPrompt = ai.definePrompt({
   name: 'enrichLeadPrompt',

@@ -2,20 +2,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-
-export const FindSourcesInputSchema = z.object({
-  companyName: z.string(),
-  companyWebsite: z.string().url().optional(),
-});
-export type FindSourcesInput = z.infer<typeof FindSourcesInputSchema>;
-
-export const FindSourcesOutputSchema = z.object({
-  sources: z.array(z.object({
-    name: z.string().describe("The name of the source, e.g., 'LinkedIn Profile', 'About Us Page', 'Contact Page'."),
-    url: z.string().url().describe("The direct URL to the source."),
-  })),
-});
-export type FindSourcesOutput = z.infer<typeof FindSourcesOutputSchema>;
+import { FindSourcesInputSchema, type FindSourcesInput, FindSourcesOutputSchema, type FindSourcesOutput } from '@/lib/types';
 
 const findSourcesPrompt = ai.definePrompt({
   name: 'findSourcesPrompt',
