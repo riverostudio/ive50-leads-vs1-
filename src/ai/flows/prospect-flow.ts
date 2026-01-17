@@ -58,6 +58,15 @@ const typeWhitelist = [
   'warehouse', 'wholesaler', 'manufacturer', 'distribution_service', 'storage', 'ecommerce_service'
 ];
 
+const rejectionReasonMap: Record<string, string> = {
+  "INSTITUCIONAL": "Dominio institucional",
+  "INSTITUCIONAL_O_ASOCIACION": "Palabra clave institucional en nombre",
+  "SERVICIO_B2B_NO_ENVIOS": "Servicio B2B en nombre",
+  "TYPE_INSTITUCIONAL": "Tipo de negocio institucional",
+  "TYPE_SERVICIO_B2B": "Tipo de negocio de servicios",
+  "TYPE_NO_TARGET": "Tipo de negocio fuera de objetivo",
+};
+
 
 const preliminaryAnalysisPrompt = ai.definePrompt({
   name: 'preliminaryAnalysisPrompt',
@@ -199,8 +208,8 @@ const prospectLeadsFlow = ai.defineFlow(
                 rejectedLeads.push({
                     companyName: candidate.name,
                     websiteUrl: candidate.website || undefined,
-                    reason: rejectionReason,
-                    details: `Name: ${candidate.name} | Website: ${candidate.website || 'N/A'} | Types: ${candidate.types.join(', ')} | Details: ${rejectionDetails}`,
+                    reason: rejectionReasonMap[rejectionReason] || rejectionReason,
+                    details: rejectionDetails,
                 });
                 continue; // Skip to next candidate
             }
@@ -270,7 +279,7 @@ const prospectLeadsFlow = ai.defineFlow(
                  rejectedLeads.push({
                     companyName: candidate.name,
                     websiteUrl: candidate.website || undefined,
-                    reason: analysis.exclusiones_detectadas ? 'Criterio de Exclusión (IA)' : `Score bajo (${preliminaryScore})`,
+                    reason: analysis.exclusiones_detectadas ? 'Criterio de Exclusión (IA)' : `Puntuación baja (${preliminaryScore})`,
                     details: `Score: ${preliminaryScore}. Madrid: ${analysis.madrid_operativo}, Parcel Fit: ${analysis.parcel_fit}, Internacional: ${analysis.international_shipping_signal}`,
                 });
             } else {
@@ -279,14 +288,23 @@ const prospectLeadsFlow = ai.defineFlow(
             
         } catch (error: any) {
             console.error(`[prospectLeadsFlow] Error processing candidate ${candidate.name}:`, error);
-            let details = error.message || String(error);
-            if (details.includes('Schema validation failed')) {
-                details = 'La URL del sitio web no es válida o no se pudo acceder a ella correctamente.';
+            
+            const errorMessage = error.message || String(error);
+            let reason = 'Error en análisis';
+            let details = 'Ocurrió un error inesperado al procesar este lead.';
+
+            if (errorMessage.includes('Schema validation failed')) {
+                reason = 'URL no válida';
+                details = `La dirección web (${candidate.website || 'N/A'}) parece incorrecta o no es accesible.`;
+            } else if (errorMessage.includes('Failed to fetch')) {
+                reason = 'Web inaccesible';
+                details = `No se pudo conectar con el sitio web para analizarlo.`;
             }
+
             rejectedLeads.push({
                 companyName: candidate.name,
                 websiteUrl: candidate.website || undefined,
-                reason: 'Error durante el análisis del agente',
+                reason: reason,
                 details: details,
             });
         }

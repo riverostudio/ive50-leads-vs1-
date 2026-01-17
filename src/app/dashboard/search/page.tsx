@@ -196,7 +196,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                         <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
                         <div className="space-y-2">
                             <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Mide si la empresa muestra señales de envíos internacionales, un indicador clave para la expansión." />
-                            <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
+                            <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_proxy_tier || 'unknown'} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
                             <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Verifica si el producto es compatible con paquetería estándar (menos de 25kg), un requisito para nuestras operaciones." />
                         </div>
                     </div>
@@ -533,6 +533,13 @@ export default function SearchPage() {
                         transition={{ duration: 0.5 }}
                         className="w-full"
                     >
+                        <div className="mb-8 text-center">
+                          <p className="text-muted-foreground">Resultados para:</p>
+                          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+                            "{searchQuery?.query}"
+                          </h1>
+                        </div>
+
                         <DiagnosticsSummary report={report || null} />
 
                         <div className="mt-8">
@@ -572,7 +579,7 @@ export default function SearchPage() {
                                                 {report.rejectedLeads.map((rejected, index) => (
                                                     <Card key={index} className="p-3 bg-secondary/50">
                                                         <h4 className="font-bold text-sm text-foreground truncate">{rejected.companyName}</h4>
-                                                        <Badge variant="outline" className="mt-1 text-xs bg-zinc-500/10 border-zinc-500/20 text-zinc-400 font-mono">{rejected.reason}</Badge>
+                                                        <Badge variant="outline" className="mt-1 text-xs bg-zinc-500/10 border-zinc-500/20 text-zinc-600 font-semibold">{rejected.reason}</Badge>
                                                         <p className="text-xs text-muted-foreground mt-2 line-clamp-3">{rejected.details}</p>
                                                         {rejected.websiteUrl && (
                                                             <a href={rejected.websiteUrl.startsWith('http') ? rejected.websiteUrl : `https://${rejected.websiteUrl}`} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline mt-2 inline-block">
