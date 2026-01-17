@@ -25,7 +25,7 @@ export const findCompaniesTool = ai.defineTool(
     name: 'findCompanies',
     description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 10 results.',
     inputSchema: z.object({
-      query: z.string().describe("The user\'s description of the ideal customer profile."),
+      query: z.string().describe("The user's description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
       excludedIds: z.array(z.string()).optional().describe('An array of Google Place IDs to exclude from the search results.'),
     }),
@@ -89,6 +89,9 @@ export const findCompaniesTool = ai.defineTool(
             const url = new URL(website);
             if (socialMediaDomains.some(domain => url.hostname.includes(domain))) {
               website = null; // Invalidate social media links
+            } else {
+              // Normalize URL to its Punycode version if it contains special characters.
+              website = url.href;
             }
           } catch (e) {
             website = null; // Invalid URL

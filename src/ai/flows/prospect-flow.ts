@@ -279,11 +279,15 @@ const prospectLeadsFlow = ai.defineFlow(
             
         } catch (error: any) {
             console.error(`[prospectLeadsFlow] Error processing candidate ${candidate.name}:`, error);
+            let details = error.message || String(error);
+            if (details.includes('Schema validation failed')) {
+                details = 'La URL del sitio web no es válida o no se pudo acceder a ella correctamente.';
+            }
             rejectedLeads.push({
                 companyName: candidate.name,
                 websiteUrl: candidate.website || undefined,
                 reason: 'Error durante el análisis del agente',
-                details: error.message || String(error),
+                details: details,
             });
         }
     }
