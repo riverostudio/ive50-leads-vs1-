@@ -32,6 +32,7 @@ import {
   MapPin,
   User,
   Link as LinkIcon,
+  Mail,
 } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type {
@@ -177,8 +178,13 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
             companyName: candidate.empresa,
             companyWebsite: candidate.web || undefined,
         });
-        if (result.data) {
-            setSources(result.data.sources);
+        if (result.data?.sources) {
+            setSources(prevSources => {
+                const combined = [...(prevSources || []), ...result.data.sources];
+                // Deduplicate based on URL to keep the list clean
+                const uniqueSources = Array.from(new Map(combined.map(s => [s.url, s])).values());
+                return uniqueSources;
+            });
         } else {
             const errorMsg = result.error || 'Failed to fetch sources.';
             setSourcesError(errorMsg);
@@ -364,22 +370,48 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                         <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-center">
                             <Loader2 className="w-8 h-8 animate-spin mb-4" />
                             <p className="font-semibold">Buscando contacto...</p>
-                            <p className="text-sm">La IA está analizando la web en busca de un rol.</p>
+                            <p className="text-sm">La IA y el escáner de código están analizando la web.</p>
                         </div>
                     ) : contact ? (
-                        contact.contacto_sugerido ? (
-                            <Card className="p-4 bg-card">
-                                <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><User className="w-5 h-5 text-primary"/>Contacto Sugerido</h3>
-                                <p className="text-lg font-bold text-primary">{contact.contacto_sugerido}</p>
-                                {contact.razon && <p className="text-sm text-muted-foreground mt-1 italic">"{contact.razon}"</p>}
-                            </Card>
-                        ) : (
-                            <div className="text-center text-muted-foreground py-10">
-                                <User className="w-8 h-8 mx-auto mb-2" />
-                                <p className="font-semibold">No se encontró un contacto claro.</p>
-                                <p className="text-sm">La IA no pudo identificar un puesto de contacto relevante.</p>
-                            </div>
-                        )
+                        <div className="space-y-4">
+                            {contact.contacto_sugerido && (
+                                <Card className="p-4 bg-card">
+                                    <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><User className="w-5 h-5 text-primary"/>Contacto Sugerido por IA</h3>
+                                    <p className="text-lg font-bold text-primary">{contact.contacto_sugerido}</p>
+                                    {contact.razon && <p className="text-sm text-muted-foreground mt-1 italic">"{contact.razon}"</p>}
+                                </Card>
+                            )}
+
+                            {contact.emails && contact.emails.length > 0 && (
+                                <Card className="p-4 bg-card">
+                                    <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Mail className="w-5 h-5 text-primary"/>Emails Encontrados</h3>
+                                    <div className="space-y-1">
+                                        {contact.emails.map(email => (
+                                            <a href={`mailto:${email}`} key={email} className="text-sm font-mono text-muted-foreground hover:text-primary transition-colors block">{email}</a>
+                                        ))}
+                                    </div>
+                                </Card>
+                            )}
+
+                            {contact.telefonos && contact.telefonos.length > 0 && (
+                                <Card className="p-4 bg-card">
+                                    <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Phone className="w-5 h-5 text-primary"/>Teléfonos Encontrados</h3>
+                                    <div className="space-y-1">
+                                        {contact.telefonos.map(telefono => (
+                                            <a href={`tel:${telefono}`} key={telefono} className="text-sm font-mono text-muted-foreground hover:text-primary transition-colors block">{telefono}</a>
+                                        ))}
+                                    </div>
+                                </Card>
+                            )}
+
+                            {!contact.contacto_sugerido && (!contact.emails || contact.emails.length === 0) && (!contact.telefonos || contact.telefonos.length === 0) && (
+                                <div className="text-center text-muted-foreground py-10">
+                                    <User className="w-8 h-8 mx-auto mb-2" />
+                                    <p className="font-semibold">No se ha encontrado información de contacto.</p>
+                                    <p className="text-sm">El sistema no pudo identificar un rol, email o teléfono en la web.</p>
+                                </div>
+                            )}
+                        </div>
                     ) : contactError ? (
                         <div className="text-center text-destructive py-10">
                             <AlertTriangle className="w-8 h-8 mx-auto mb-2" />
@@ -390,9 +422,9 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     ) : (
                         <div className="text-center pt-10">
                             <Button onClick={handleFetchContact} disabled={isFetchingContact} size="lg">
-                                <SearchIcon className="w-4 h-4 mr-2" /> Buscar Contacto
+                                <SearchIcon className="w-4 h-4 mr-2" /> Buscar Contacto y Datos
                             </Button>
-                            <p className="text-xs text-muted-foreground mt-3">Intenta encontrar un puesto relevante para contactar.</p>
+                            <p className="text-xs text-muted-foreground mt-3">Encuentra un rol sugerido, emails y teléfonos.</p>
                         </div>
                     )}
                 </TabsContent>

@@ -305,6 +305,8 @@ export type FindContactInput = z.infer<typeof FindContactInputSchema>;
 export const FindContactOutputSchema = z.object({
     contacto_sugerido: z.string().optional().describe("El puesto o rol sugerido para contactar (ej: 'Director de Logística')."),
     razon: z.string().optional().describe("Una breve justificación de por qué se sugiere este contacto."),
+    emails: z.array(z.string()).optional().describe("Lista de emails encontrados en la página."),
+    telefonos: z.array(z.string()).optional().describe("Lista de teléfonos encontrados en la página."),
 });
 export type FindContactOutput = z.infer<typeof FindContactOutputSchema>;
 
