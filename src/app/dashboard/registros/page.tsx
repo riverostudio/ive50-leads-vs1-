@@ -913,17 +913,9 @@ const FilterPanel = ({ filters, setFilters, onClear }: { filters: any, setFilter
     setFilters({ ...filters, stages: newStages });
   };
   
-  const handleZoneChange = (zone: ZonaMadrid) => {
-    const newZones = filters.zones.includes(zone)
-      ? filters.zones.filter((z: ZonaMadrid) => z !== zone)
-      : [...filters.zones, zone];
-    setFilters({ ...filters, zones: newZones });
-  };
-  
   const activeFilterCount =
     (filters.scoreRange[0] !== 0 || filters.scoreRange[1] !== 100 ? 1 : 0) +
-    (filters.stages.length > 0 ? 1 : 0) +
-    (filters.zones.length > 0 ? 1 : 0);
+    (filters.stages.length > 0 ? 1 : 0);
 
 
   return (
@@ -939,10 +931,10 @@ const FilterPanel = ({ filters, setFilters, onClear }: { filters: any, setFilter
           </div>
         </AccordionTrigger>
         <AccordionContent className="pb-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Filtro Rango Score */}
-            <div className='space-y-2 col-span-1 md:col-span-2 lg:col-span-1'>
+            <div className='space-y-2'>
                <Label className='text-sm font-semibold'>Score: <span className='font-bold text-primary'>{filters.scoreRange[0]} - {filters.scoreRange[1]}</span></Label>
                <Slider
                   value={filters.scoreRange}
@@ -978,31 +970,6 @@ const FilterPanel = ({ filters, setFilters, onClear }: { filters: any, setFilter
               </DropdownMenu>
             </div>
             
-            {/* Filtro Zonas */}
-             <div className='space-y-2'>
-              <Label className='text-sm font-semibold'>Zona Geográfica</Label>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className='w-full justify-between'>
-                    <span>{filters.zones.length > 0 ? `${filters.zones.length} seleccionadas` : 'Seleccionar Zonas'}</span>
-                    <ChevronRight className='w-4 h-4'/>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className='w-56'>
-                  {ZONAS.map(zone => (
-                    <DropdownMenuCheckboxItem
-                      key={zone}
-                      checked={filters.zones.includes(zone)}
-                      onSelect={(e) => e.preventDefault()}
-                      onCheckedChange={() => handleZoneChange(zone)}
-                    >
-                      {zone}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-
           </div>
           {activeFilterCount > 0 && (
              <div className='mt-4 flex justify-end'>
@@ -1039,7 +1006,6 @@ function RegistrosPage() {
   const defaultFilters = {
     scoreRange: [0, 100],
     stages: [] as Etapa[],
-    zones: [] as ZonaMadrid[],
   };
   const [filters, setFilters] = useState(defaultFilters);
 
@@ -1090,9 +1056,6 @@ function RegistrosPage() {
         // Stages
         if (filters.stages.length > 0 && !filters.stages.includes(lead.etapa)) return false;
         
-        // Zones
-        if (filters.zones.length > 0 && !filters.zones.includes(lead.zona as ZonaMadrid)) return false;
-
         return true;
       })
       .sort((a, b) => b.score - a.score);
@@ -1194,7 +1157,7 @@ function RegistrosPage() {
                   <p className="text-xs text-muted-foreground">{lead.sector}</p>
                    {!isEnriched && <Badge variant="outline" className='mt-1 text-xs border-amber-500/50 text-amber-600 bg-amber-500/10'>Sin Enriquecer</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                      <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                               <MoreHorizontal className="h-4 w-4" />
                           </Button>
