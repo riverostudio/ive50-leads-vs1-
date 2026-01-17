@@ -497,15 +497,15 @@ export default function SearchPage() {
 
                 {isSearching && (
                     <div className="flex flex-col items-center justify-center h-64 text-center">
-                        <LoadingLines />
                         <motion.p
-                            initial={{ opacity: 0, y: 10 }}
+                            initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.5, duration: 0.5 }}
-                            className="text-muted-foreground mt-6 text-sm max-w-xs"
+                            className="text-muted-foreground mb-6 text-sm max-w-xs"
                         >
                             La IA está buscando y analizando entre 5 y 10 empresas. <br/> Este proceso puede tardar hasta 5 minutos.
                         </motion.p>
+                        <LoadingLines />
                     </div>
                 )}
 
