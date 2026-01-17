@@ -42,6 +42,7 @@ import {
   Map,
   Pin,
   useMap,
+  useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import type {Lead} from '@/lib/types';
 import {getDistanceMatrix, geocodeAddress} from './actions';
@@ -150,12 +151,32 @@ type DistanceInfo = {
 
 const UserLocationBar = () => {
   const {userLocation, setUserLocation} = useUserLocation();
-  const [address, setAddress] = useState(userLocation?.address || '');
+  const [inputValue, setInputValue] = useState(userLocation?.address || '');
   const [isLoading, setIsLoading] = useState(false);
   const {toast} = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const places = useMapsLibrary('places');
+  const autocomplete = useRef<google.maps.places.Autocomplete | null>(null);
+
+  useEffect(() => {
+    if (!places || !inputRef.current || autocomplete.current) return;
+
+    autocomplete.current = new places.Autocomplete(inputRef.current, {
+      fields: ['formatted_address', 'geometry'],
+      types: ['address'],
+      componentRestrictions: { country: 'es' },
+    });
+
+    autocomplete.current.addListener('place_changed', () => {
+      const place = autocomplete.current?.getPlace();
+      if (place?.formatted_address) {
+        setInputValue(place.formatted_address);
+      }
+    });
+  }, [places]);
 
   const handleSaveLocation = async () => {
-    if (!address) {
+    if (!inputValue) {
       toast({
         variant: 'destructive',
         title: 'Dirección vacía',
@@ -164,12 +185,12 @@ const UserLocationBar = () => {
       return;
     }
     setIsLoading(true);
-    const result = await geocodeAddress(address);
+    const result = await geocodeAddress(inputValue);
     if (result.data) {
-      setUserLocation({address, coords: result.data});
+      setUserLocation({address: inputValue, coords: result.data});
       toast({
         title: 'Ubicación guardada',
-        description: `Tu ubicación de origen se ha establecido en ${address}.`,
+        description: `Tu ubicación de origen se ha establecido en ${inputValue}.`,
       });
     } else {
       toast({
@@ -207,8 +228,9 @@ const UserLocationBar = () => {
       </label>
       <div className="flex gap-2">
         <Input
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
+          ref={inputRef}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
           placeholder="Ej: Plaza de Castilla, Madrid"
           onKeyDown={(e) => e.key === 'Enter' && handleSaveLocation()}
         />
@@ -487,17 +509,6 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
   );
 };
 
-const RadarMapWrapper = ({leads}: {leads: Lead[]}) => {
-    if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
-        return <div className='h-[600px] bg-card border rounded-2xl flex items-center justify-center text-muted-foreground'>Google Maps API Key not configured.</div>
-    }
-    return (
-        <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
-            <RadarMap leads={leads}/>
-        </APIProvider>
-    )
-}
-
 const ScoreExplanationCard = () => (
   <div className="bg-card border rounded-2xl p-6 transition-all duration-300 hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/10">
     <div className="flex items-start gap-4">
@@ -589,6 +600,8 @@ export default function DashboardPage() {
     () => leads ? [...leads].sort((a, b) => b.score - a.score).slice(0, 5) : [],
     [leads]
   );
+  
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
   return (
     <div className="space-y-6">
@@ -623,9 +636,23 @@ export default function DashboardPage() {
       </div>
 
        <div className="space-y-4">
-          <UserLocationBar />
-          {isLoading && <Skeleton className='h-[600px] w-full rounded-2xl'/>}
-          {!isLoading && <RadarMapWrapper leads={leads || []} />}
+          {apiKey ? (
+            <APIProvider apiKey={apiKey} libraries={['places']}>
+              <UserLocationBar />
+              {isLoading ? (
+                <Skeleton className='h-[600px] w-full rounded-2xl'/>
+              ) : (
+                <RadarMap leads={leads || []} />
+              )}
+            </APIProvider>
+          ) : (
+            <>
+              <UserLocationBar />
+              <div className='h-[600px] bg-card border rounded-2xl flex items-center justify-center text-muted-foreground'>
+                Google Maps API Key not configured.
+              </div>
+            </>
+          )}
        </div>
        
        <div className="bg-card border border-border rounded-2xl p-6 flex flex-col">
