@@ -112,8 +112,8 @@ export const findCompaniesTool = ai.defineTool(
       const withWebsite = mappedCandidates.filter((p: any) => p.website);
       const withoutWebsite = mappedCandidates.filter((p: any) => !p.website);
 
-      // Prioritize candidates with a website, then fill with others up to 6
-      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 6);
+      // Prioritize candidates with a website, then fill with others up to 5
+      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 5);
 
       return findCompaniesOutputSchema.parse(finalCandidates);
 
