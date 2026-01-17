@@ -1157,7 +1157,7 @@ function RegistrosPage() {
                   <p className="text-xs text-muted-foreground">{lead.sector}</p>
                    {!isEnriched && <Badge variant="outline" className='mt-1 text-xs border-amber-500/50 text-amber-600 bg-amber-500/10'>Sin Enriquecer</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                      <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
+                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                               <MoreHorizontal className="h-4 w-4" />
                           </Button>
