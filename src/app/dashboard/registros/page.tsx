@@ -549,7 +549,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
-    const { runTask, tasks } = useTaskManager();
+    const { runTask, getTaskForLead } = useTaskManager();
     
     if (!lead) {
         return (
@@ -562,7 +562,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         );
     }
     
-    const isEnrichingNow = lead.enrichmentStatus === 'running' || tasks.some(t => t.name.includes(lead.empresa) && t.status === 'running');
+    const enrichmentTask = getTaskForLead(lead.id, 'Investigación');
+    const isEnrichingNow = enrichmentTask?.status === 'running' || lead.enrichmentStatus === 'running';
     const isEnriched = lead.enrichmentStatus === 'done' && !isEnrichingNow;
     const needsEnrichment = !isEnriched && !isEnrichingNow;
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
@@ -574,7 +575,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         });
         runTask(
             `Investigación para ${lead.empresa}`,
-            null,
+            { leadId: lead.id },
             runLeadEnrichment(lead.id)
         );
     };

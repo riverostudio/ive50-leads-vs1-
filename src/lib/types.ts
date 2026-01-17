@@ -88,65 +88,18 @@ export const ProspectOutputSchema = z.object({
 export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 
 
-// This is the schema for the FULL enrichment, previously LeadAnalysisOutputSchema
 export const LeadEnrichmentSchema = z.object({
   score: z.number().describe("Un score de 0 a 100, donde 100 es un encaje perfecto, recalculado con toda la información."),
+  scoreBreakdown: z.array(ScoreBreakdownFactorSchema).optional().describe("Desglose del impacto de cada factor en el score final."),
   decision: z.object({
     razon: z.string().describe("Frase corta y directa que justifica el nuevo score."),
+    confianza: z.enum(['Alta', 'Media', 'Baja']).optional(),
   }).describe("Decisión y justificación del score."),
   resumen: z.object({
     que_hace: z.string().describe("Descripción de lo que hace la empresa."),
-    por_que_encaja: z.string().describe("Explicación de por qué es un buen lead."),
-    riesgos: z.string().describe("Posibles problemas o riesgos detectados."),
+    por_que_encaja: z.string().describe("Explicación de por qué es un buen lead para una empresa de logística y paquetería."),
+    riesgos: z.string().describe("Posibles problemas o riesgos detectados (competencia, producto, logísticos)."),
   }).describe("Resumen ejecutivo del análisis."),
-  callPrep: z.object({
-      contacto_sugerido: z.string().optional().describe("Nombre y/o puesto del contacto ideal para una primera llamada."),
-      guion: z.string().optional().describe("Una frase o idea para iniciar la conversación en una llamada fría."),
-      linkedin_empresa: z.string().optional().describe("URL del perfil de LinkedIn de la empresa, si se encuentra."),
-  }).describe("Información para preparar la llamada."),
-});
-export type LeadEnrichment = z.infer<typeof LeadEnrichmentSchema>;
-
-
-export const LeadSchema = z.object({
-  id: z.string(),
-  empresa: z.string(),
-  web: z.string().nullable().optional(),
-  sector: z.string().optional(),
-  zona: z.string().optional(),
-  direccion: z.string().nullable().optional(),
-  coordenadas: z.object({
-    lat: z.number(),
-    lng: z.number(),
-  }).nullable().optional(),
-  cif: z.string().optional(),
-  facturacionAnual: z.number().optional(),
-  rangoEmpleados: z.string().optional(),
-  score: z.number(),
-  etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"]),
-  enriquecidoEn: z.string().optional(),
-  
-  // New fields for phased enrichment
-  enrichmentStatus: z.enum(['idle', 'running', 'done', 'error']).optional(),
-  enrichmentStep: z.string().optional(),
-  enrichmentProgress: z.number().optional(),
-  enrichmentLog: z.array(z.object({
-    timestamp: z.string(),
-    step: z.string(),
-    summary: z.string(),
-    error: z.boolean().optional(),
-  })).optional(),
-
-  reporteIA: z.string().optional(),
-  decision: z.object({
-    razon: z.string(),
-    confianza: z.enum(['Alta', 'Media', 'Baja']),
-  }).optional(),
-  resumen: z.object({
-    que_hace: z.string(),
-    por_que_encaja: z.string(),
-    riesgos: z.string(),
-  }).optional(),
   icpFit: z.object({
     madrid_operativo: createMetricSchema(BoolOrUnknownString).optional(),
     internacional: createMetricSchema(BoolOrUnknownString).optional(),
@@ -163,9 +116,6 @@ export const LeadSchema = z.object({
     tracking: createMetricSchema(BoolOrUnknownString).optional(),
     señales_almacen: createMetricSchema(BoolOrUnknownString).optional(),
     partner_3pl: createMetricSchema(BoolOrUnknownString).optional(),
-    traficoWebEstimado: createMetricSchema(z.number()).optional(),
-    marcasRegistradas: createMetricSchema(z.array(z.string())).optional(),
-    enlacesRedesSociales: createMetricSchema(z.array(z.object({ platform: z.string(), url: z.string() }))).optional(),
     mencion_envios_diarios: createMetricSchema(BoolOrUnknownString).optional(),
     ops_team_size_tier: createMetricSchema(z.string()).optional(),
     alta_frecuencia_devoluciones: createMetricSchema(BoolOrUnknownString).optional(),
@@ -176,9 +126,6 @@ export const LeadSchema = z.object({
     destino_probable: createMetricSchema(z.string()).optional(),
     producto_probable: createMetricSchema(z.string()).optional(),
     red_flags: createMetricSchema(z.string()).optional(),
-    paisesImport: createMetricSchema(z.array(z.string())).optional(),
-    paisesExport: createMetricSchema(z.array(z.string())).optional(),
-    partidasArancelarias: createMetricSchema(z.array(z.string())).optional(),
     flujo_internacional: createMetricSchema(z.enum(["export", "import", "both", "unknown"])).optional(),
     checkout_multi_moneda: createMetricSchema(BoolOrUnknownString).optional(),
     checkout_multi_idioma: createMetricSchema(BoolOrUnknownString).optional(),
@@ -188,12 +135,12 @@ export const LeadSchema = z.object({
     aggregator_plataforma_envios: createMetricSchema(BoolOrUnknownString).optional(),
   }).optional(),
   exclusiones: z.object({
-      dgr_mercancia_peligrosa: createMetricSchema(BoolOrUnknownString).optional(),
-      cadena_frio: createMetricSchema(BoolOrUnknownString).optional(),
-      alimentacion_fresca: createMetricSchema(BoolOrUnknownString).optional(),
-      carga_industrial_pesada: createMetricSchema(BoolOrUnknownString).optional(),
-      paletizacion_sistematica: createMetricSchema(BoolOrUnknownString).optional(),
-      señales_freight: createMetricSchema(BoolOrUnknownString).optional(),
+    dgr_mercancia_peligrosa: createMetricSchema(BoolOrUnknownString).optional(),
+    cadena_frio: createMetricSchema(BoolOrUnknownString).optional(),
+    alimentacion_fresca: createMetricSchema(BoolOrUnknownString).optional(),
+    carga_industrial_pesada: createMetricSchema(BoolOrUnknownString).optional(),
+    paletizacion_sistematica: createMetricSchema(BoolOrUnknownString).optional(),
+    señales_freight: createMetricSchema(BoolOrUnknownString).optional(),
   }).optional(),
   pesoVolumetrico: z.object({
       peso_real_max_tier: createMetricSchema(z.string()).optional(),
@@ -221,17 +168,11 @@ export const LeadSchema = z.object({
       call_readiness: createMetricSchema(z.number()).optional(),
   }).optional(),
   callPrep: z.object({
-    linkedin_empresa: z.string().optional(),
-    contacto_sugerido: z.string().optional(),
-    linkedinDirectivos: z.array(z.string()).optional(),
-    guion: z.string().optional(),
-  }).optional(),
-  datosOriginales: z.any().optional(),
-  historial: z.array(z.object({
-    fecha: z.string(),
-    usuario: z.string(),
-    nota: z.string(),
-  })).optional(),
+      linkedin_empresa: z.string().url().optional().describe("URL del perfil de LinkedIn de la empresa."),
+      contacto_sugerido: z.string().optional().describe("Nombre y/o puesto del contacto ideal para una primera llamada."),
+      linkedinDirectivos: z.array(z.string().url()).optional().describe("URLs a perfiles de LinkedIn de directivos relevantes."),
+      guion: z.string().optional().describe("Una frase o idea para iniciar la conversación en una llamada fría."),
+  }).describe("Información para preparar la llamada."),
   metricasFinancieras: z.object({
       facturacionAnual: createMetricSchema(z.number()).optional(),
       ebitda: createMetricSchema(z.number()).optional(),
@@ -250,8 +191,45 @@ export const LeadSchema = z.object({
       impagosRegistrados: createMetricSchema(z.object({ existe: z.boolean(), importeTotal: z.number() })).optional(),
       reclamacionesAdministrativas: createMetricSchema(z.boolean()).optional(),
   }).optional(),
-  fuentes: z.array(FuenteSchema).optional(),
-  scoreBreakdown: z.array(ScoreBreakdownFactorSchema).optional(),
+  fuentes: z.array(FuenteSchema).optional().describe("Lista de fuentes de información utilizadas para el análisis."),
+});
+
+export type LeadEnrichment = z.infer<typeof LeadEnrichmentSchema>;
+
+export const LeadSchema = LeadEnrichmentSchema.extend({
+  id: z.string(),
+  empresa: z.string(),
+  web: z.string().nullable().optional(),
+  sector: z.string().optional(),
+  zona: z.string().optional(),
+  direccion: z.string().nullable().optional(),
+  coordenadas: z.object({
+    lat: z.number(),
+    lng: z.number(),
+  }).nullable().optional(),
+  cif: z.string().optional(),
+  facturacionAnual: z.number().optional(),
+  rangoEmpleados: z.string().optional(),
+  etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"]),
+  enriquecidoEn: z.string().optional(),
+  
+  enrichmentStatus: z.enum(['idle', 'running', 'done', 'error']).optional(),
+  enrichmentStep: z.string().optional(),
+  enrichmentProgress: z.number().optional(),
+  enrichmentLog: z.array(z.object({
+    timestamp: z.string(),
+    step: z.string(),
+    summary: z.string(),
+    error: z.boolean().optional(),
+  })).optional(),
+
+  datosOriginales: z.any().optional(),
+  historial: z.array(z.object({
+    fecha: z.string(),
+    usuario: z.string(),
+    nota: z.string(),
+  })).optional(),
+
   proximaAccion: z.object({
     texto: z.string(),
     fecha: z.string(),

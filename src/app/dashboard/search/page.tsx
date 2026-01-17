@@ -195,7 +195,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
         if (!candidate) return;
         runTask(
             `Fuentes para ${candidate.empresa}`,
-            candidate,
+            { candidate },
             getSourcesForCandidate({
                 companyName: candidate.empresa,
                 companyWebsite: candidate.web || undefined,
@@ -211,7 +211,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
         if (!candidate) return;
         runTask(
             `Contacto para ${candidate.empresa}`,
-            candidate,
+            { candidate },
             getContactForCandidate({
                 companyName: candidate.empresa,
                 companyWebsite: candidate.web || undefined,

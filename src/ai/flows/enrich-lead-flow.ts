@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { initializeServerApp } from '@/firebase/server-init';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput } from '@/lib/types';
+import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, FuenteSchema, ScoreBreakdownFactorSchema } from '@/lib/types';
 
 
 const enrichLeadPrompt = ai.definePrompt({
@@ -16,6 +16,7 @@ const enrichLeadPrompt = ai.definePrompt({
     schema: z.object({
         companyName: z.string(),
         websiteContent: z.string(),
+        currentLeadData: LeadEnrichmentSchema.partial(),
     }),
   },
   output: {
@@ -26,18 +27,25 @@ const enrichLeadPrompt = ai.definePrompt({
 Tu tarea es tomar un lead pre-cualificado y realizar un análisis profundo de su web para enriquecerlo con inteligencia comercial.
 
 Empresa Candidata: {{companyName}}
-Contenido de su Web:
+Contenido de su Web (primeras 15000 palabras):
 """
 {{websiteContent}}
 """
 
-Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé detallado y preciso.
-- 'score': Recalcula el score de 0 a 100 basado en TODA la información que tienes ahora. Un e-commerce con volumen y financieramente sano debería tener un score alto.
-- 'decision.razon': Una frase corta y directa que justifique el NUEVO score.
-- 'resumen.que_hace': Descripción detallada de lo que hace la empresa.
-- 'resumen.por_que_encaja': ¿Por qué, tras el análisis profundo, sigue siendo un buen lead?
-- 'resumen.riesgos': ¿Qué nuevos riesgos o problemas has detectado?
-- 'callPrep': Investiga a fondo para sugerir un contacto (puesto o persona), un guion de llamada y el perfil de LinkedIn de la empresa.
+Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé extremadamente detallado y preciso. Basa tus respuestas únicamente en el contenido de la web. Para cada métrica, intenta encontrar evidencias (snippets) y puntúa tu confianza.
+
+- score: Recalcula el score de 0 a 100 basado en TODA la información que tienes ahora. Un e-commerce con volumen y financieramente sano debería tener un score alto.
+- scoreBreakdown: Desglosa el impacto de los factores clave en el score final.
+- decision.razon: Una frase corta y directa que justifique el NUEVO score.
+- resumen.que_hace: Descripción detallada de lo que hace la empresa.
+- resumen.por_que_encaja: ¿Por qué, tras el análisis profundo, sigue siendo un buen lead para una empresa de logística?
+- resumen.riesgos: ¿Qué nuevos riesgos o problemas has detectado (competencia, producto, logísticos)?
+- icpFit: Evalúa si cumple los criterios de Perfil de Cliente Ideal (ICP).
+- evidencias: Busca señales digitales concretas en la web.
+- logistica: Infiere detalles sobre su operación logística.
+- exclusiones: Detecta si cumple algún criterio de exclusión claro.
+- callPrep: Investiga a fondo para sugerir un contacto (puesto o persona), un guion de llamada y el perfil de LinkedIn de la empresa.
+- fuentes: Genera una lista de URLs importantes encontradas en el sitio.
 
 Genera una respuesta JSON válida que se ajuste al esquema proporcionado.`,
 });
@@ -86,16 +94,22 @@ const enrichLeadFlow = ai.defineFlow(
 
         // Step 1: Get Website Content
         const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
-        if (websiteContent.length < 150 || websiteContent.startsWith('Error:')) {
-            throw new Error(`No se pudo obtener contenido válido de ${lead.web}. Contenido: ${websiteContent}`);
+        if (websiteContent.textContent.length < 150 || websiteContent.textContent.startsWith('Error:')) {
+            throw new Error(`No se pudo obtener contenido válido de ${lead.web}. Contenido: ${websiteContent.textContent}`);
         }
         await logEvent("Análisis Web", "Contenido web obtenido con éxito.", 40);
 
-        // Step 2: AI Analysis (The big one for now)
+        // Step 2: AI Analysis
         await logEvent("Análisis IA", "La IA está procesando el contenido.", 60);
+        
+        // Extract existing data to provide context to the prompt
+        const { score, decision, resumen, icpFit, evidencias, logistica, exclusiones, callPrep } = lead;
+        const currentLeadData = { score, decision, resumen, icpFit, evidencias, logistica, exclusiones, callPrep };
+
         const enrichmentResult = await enrichLeadPrompt({
             companyName: lead.empresa,
-            websiteContent: websiteContent,
+            websiteContent: websiteContent.textContent.substring(0, 15000), // Limit content size
+            currentLeadData,
         });
 
         const enrichmentOutput = enrichmentResult.output;
@@ -105,12 +119,8 @@ const enrichLeadFlow = ai.defineFlow(
         await logEvent("Análisis IA", "Análisis de IA completado.", 80);
 
         // Step 3: Save results
-        const updatedData = {
-            // From enrichmentOutput
-            score: enrichmentOutput.score,
-            decision: enrichmentOutput.decision,
-            resumen: enrichmentOutput.resumen,
-            callPrep: enrichmentOutput.callPrep,
+        const updatedData: LeadEnrichment & { enriquecidoEn: string; enrichmentStatus: 'done'; enrichmentProgress: number; enrichmentStep: string; } = {
+            ...enrichmentOutput,
             // Status fields
             enriquecidoEn: new Date().toISOString(),
             enrichmentStatus: 'done' as const,

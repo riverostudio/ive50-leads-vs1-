@@ -40,7 +40,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setHasUnseenResults(false);
     runTask(
         `Búsqueda Inicial: "${input.query}"`,
-        null,
+        {},
         prospectLeads(input)
     );
   }, [runTask]);
@@ -54,7 +54,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     
     runTask(
         `Búsqueda Adicional: "${searchQuery.query}"`,
-        null,
+        {},
         prospectLeads(newProspectInput)
     );
   }, [searchQuery, searchResult, isSearching, runTask]);

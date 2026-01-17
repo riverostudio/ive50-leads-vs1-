@@ -11,6 +11,7 @@ export interface Task {
     id: string;
     name: string;
     status: TaskStatus;
+    leadId?: string;
     candidate?: ProspectCandidate;
     result?: any;
     error?: string;
@@ -20,9 +21,10 @@ export interface Task {
 
 interface TaskManagerState {
     tasks: Task[];
-    runTask: (name: string, candidate: ProspectCandidate | null | undefined, promise: Promise<any>) => string;
+    runTask: (name: string, options: { candidate?: ProspectCandidate | null, leadId?: string }, promise: Promise<any>) => string;
     clearTask: (taskId: string) => void;
     getTaskForCandidate: (candidateId: string, taskNamePrefix: string) => Task | undefined;
+    getTaskForLead: (leadId: string, taskNamePrefix: string) => Task | undefined;
 }
 
 const TaskManagerContext = createContext<TaskManagerState | undefined>(undefined);
@@ -30,13 +32,14 @@ const TaskManagerContext = createContext<TaskManagerState | undefined>(undefined
 export function TaskManagerProvider({ children }: { children: ReactNode }) {
     const [tasks, setTasks] = useState<Task[]>([]);
 
-    const runTask = useCallback((name: string, candidate: ProspectCandidate | null | undefined, promise: Promise<any>): string => {
+    const runTask = useCallback((name: string, options: { candidate?: ProspectCandidate | null, leadId?: string }, promise: Promise<any>): string => {
         const taskId = uuidv4();
         const newTask: Task = {
             id: taskId,
             name,
             status: 'running',
-            candidate: candidate || undefined,
+            candidate: options.candidate || undefined,
+            leadId: options.leadId,
             startedAt: new Date(),
         };
 
@@ -61,12 +64,19 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
             .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
     }, [tasks]);
 
+    const getTaskForLead = useCallback((leadId: string, taskNamePrefix: string): Task | undefined => {
+        return tasks
+            .filter(t => t.leadId === leadId && t.name.startsWith(taskNamePrefix))
+            .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+    }, [tasks]);
+
     const value = useMemo(() => ({
         tasks,
         runTask,
         clearTask,
         getTaskForCandidate,
-    }), [tasks, runTask, clearTask, getTaskForCandidate]);
+        getTaskForLead,
+    }), [tasks, runTask, clearTask, getTaskForCandidate, getTaskForLead]);
 
     return (
         <TaskManagerContext.Provider value={value}>
