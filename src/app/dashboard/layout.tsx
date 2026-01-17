@@ -44,9 +44,9 @@ export default function DashboardLayout({
   return (
     <FirebaseClientProvider>
       <AuthGuard>
-        <SearchProvider>
-          <UserLocationProvider>
-            <TaskManagerProvider>
+        <UserLocationProvider>
+          <TaskManagerProvider>
+            <SearchProvider>
               <SidebarProvider defaultOpen={false}>
                 <Sidebar collapsible="icon">
                   <AppSidebar />
@@ -63,9 +63,9 @@ export default function DashboardLayout({
                   <TaskCompletionDialog />
                 </div>
               </SidebarProvider>
-            </TaskManagerProvider>
-          </UserLocationProvider>
-        </SearchProvider>
+            </SearchProvider>
+          </TaskManagerProvider>
+        </UserLocationProvider>
       </AuthGuard>
     </FirebaseClientProvider>
   );
