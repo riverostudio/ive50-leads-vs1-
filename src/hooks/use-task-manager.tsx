@@ -11,7 +11,7 @@ export interface Task {
     id: string;
     name: string;
     status: TaskStatus;
-    candidate: ProspectCandidate;
+    candidate?: ProspectCandidate;
     result?: any;
     error?: string;
     startedAt: Date;
@@ -20,7 +20,7 @@ export interface Task {
 
 interface TaskManagerState {
     tasks: Task[];
-    runTask: (name: string, candidate: ProspectCandidate, promise: Promise<any>) => string;
+    runTask: (name: string, candidate: ProspectCandidate | null | undefined, promise: Promise<any>) => string;
     clearTask: (taskId: string) => void;
     getTaskForCandidate: (candidateId: string, taskNamePrefix: string) => Task | undefined;
 }
@@ -30,13 +30,13 @@ const TaskManagerContext = createContext<TaskManagerState | undefined>(undefined
 export function TaskManagerProvider({ children }: { children: ReactNode }) {
     const [tasks, setTasks] = useState<Task[]>([]);
 
-    const runTask = useCallback((name: string, candidate: ProspectCandidate, promise: Promise<any>): string => {
+    const runTask = useCallback((name: string, candidate: ProspectCandidate | null | undefined, promise: Promise<any>): string => {
         const taskId = uuidv4();
         const newTask: Task = {
             id: taskId,
             name,
             status: 'running',
-            candidate,
+            candidate: candidate || undefined,
             startedAt: new Date(),
         };
 
@@ -57,7 +57,7 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
     
     const getTaskForCandidate = useCallback((candidateId: string, taskNamePrefix: string): Task | undefined => {
         return tasks
-            .filter(t => t.candidate.id === candidateId && t.name.startsWith(taskNamePrefix))
+            .filter(t => t.candidate?.id === candidateId && t.name.startsWith(taskNamePrefix))
             .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
     }, [tasks]);
 

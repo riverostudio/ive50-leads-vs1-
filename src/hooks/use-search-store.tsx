@@ -4,16 +4,16 @@
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback, useEffect } from 'react';
 import { prospectLeads } from '@/ai/flows/prospect-flow';
 import type { ProspectInput, ProspectOutput } from '@/lib/types';
+import { useTaskManager } from './use-task-manager';
 
 interface SearchState {
     isSearching: boolean;
-    isProspectingMore: boolean;
     searchQuery: ProspectInput | null;
     searchResult: ProspectOutput | null;
     searchError: string | null;
     hasUnseenResults: boolean;
-    startSearch: (input: ProspectInput) => Promise<void>;
-    prospectMore: () => Promise<boolean>;
+    startSearch: (input: ProspectInput) => void;
+    prospectMore: () => void;
     clearSearch: () => void;
     clearSearchNotification: () => void;
 }
@@ -21,97 +21,93 @@ interface SearchState {
 const SearchContext = createContext<SearchState | undefined>(undefined);
 
 export function SearchProvider({ children }: { children: ReactNode }) {
-  const [isSearching, setIsSearching] = useState(false);
-  const [isProspectingMore, setIsProspectingMore] = useState(false);
+  const { runTask, tasks } = useTaskManager();
   const [searchQuery, setSearchQuery] = useState<ProspectInput | null>(null);
   const [searchResult, setSearchResult] = useState<ProspectOutput | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasUnseenResults, setHasUnseenResults] = useState(false);
+  const [processedTaskIds, setProcessedTaskIds] = useState<Set<string>>(new Set());
 
-  const startSearch = useCallback(async (input: ProspectInput) => {
-    setIsSearching(true);
+  const isSearching = useMemo(() => 
+    tasks.some(t => t.name.startsWith('Búsqueda') && t.status === 'running'),
+    [tasks]
+  );
+  
+  const startSearch = useCallback((input: ProspectInput) => {
     setSearchQuery(input);
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
-    
-    try {
-        const res = await prospectLeads(input);
-        
-        const qualifiedCount = res.candidates.filter(c => c.status === 'Cualificado').length;
-        const doubtfulCount = res.candidates.filter(c => c.status === 'Dudoso').length;
-        
-        if (res.report) {
-            res.report.qualifiedCount = qualifiedCount;
-            res.report.doubtfulCount = doubtfulCount;
-        }
+    runTask(
+        `Búsqueda Inicial: "${input.query}"`,
+        null,
+        prospectLeads(input)
+    );
+  }, [runTask]);
 
-        setSearchResult(res);
-        if (res.candidates.length > 0) {
-            setHasUnseenResults(true);
-        }
-    } catch (e: any) {
-        console.error("Search failed:", e);
-        setSearchError(e.message || "An unexpected error occurred during the search.");
-    } finally {
-        setIsSearching(false);
+  const prospectMore = useCallback(() => {
+    if (!searchQuery || !searchResult || isSearching) {
+      return;
     }
-  }, []);
-
-  const prospectMore = useCallback(async (): Promise<boolean> => {
-    if (!searchQuery || !searchResult || isProspectingMore || isSearching) {
-      return false;
-    }
-
-    setIsProspectingMore(true);
-    setSearchError(null);
-
     const excludedIds = searchResult.candidates.map(c => c.id);
     const newProspectInput: ProspectInput = { ...searchQuery, excludedIds };
+    
+    runTask(
+        `Búsqueda Adicional: "${searchQuery.query}"`,
+        null,
+        prospectLeads(newProspectInput)
+    );
+  }, [searchQuery, searchResult, isSearching, runTask]);
 
-    try {
-      const newResult = await prospectLeads(newProspectInput);
+  useEffect(() => {
+    const completedTask = tasks.find(t => 
+        t.name.startsWith('Búsqueda') && 
+        (t.status === 'completed' || t.status === 'error') &&
+        !processedTaskIds.has(t.id)
+    );
 
-      if (newResult.candidates.length === 0) {
-        return false;
-      }
+    if (completedTask) {
+        if (completedTask.status === 'completed') {
+            const result = completedTask.result as ProspectOutput;
+            
+            if (completedTask.name.startsWith('Búsqueda Inicial')) {
+                setSearchResult(result);
+            } else { // Búsqueda Adicional
+                setSearchResult(prevResult => {
+                    if (!prevResult) return result;
+                    
+                    const allCandidates = [...prevResult.candidates, ...result.candidates];
+                    const allRejected = [...(prevResult.report?.rejectedLeads || []), ...(result.report?.rejectedLeads || [])];
 
-      setSearchResult(prevResult => {
-        if (!prevResult) return newResult;
+                    return {
+                        candidates: allCandidates,
+                        report: {
+                            candidateCount: (prevResult.report?.candidateCount || 0) + (result.report?.candidateCount || 0),
+                            qualifiedCount: allCandidates.filter(c => c.status === 'Cualificado').length,
+                            doubtfulCount: allCandidates.filter(c => c.status === 'Dudoso').length,
+                            rejectedCount: allRejected.length,
+                            rejectedLeads: allRejected,
+                        },
+                    };
+                });
+            }
 
-        const allCandidates = [...prevResult.candidates, ...newResult.candidates];
-        const allRejected = [...(prevResult.report?.rejectedLeads || []), ...(newResult.report?.rejectedLeads || [])];
-
-        return {
-          candidates: allCandidates,
-          report: {
-            candidateCount: (prevResult.report?.candidateCount || 0) + (newResult.report?.candidateCount || 0),
-            qualifiedCount: allCandidates.filter(c => c.status === 'Cualificado').length,
-            doubtfulCount: allCandidates.filter(c => c.status === 'Dudoso').length,
-            rejectedCount: allRejected.length,
-            rejectedLeads: allRejected,
-          },
-        };
-      });
-      return true;
-
-    } catch (e: any) {
-      console.error("Prospect more failed:", e);
-      setSearchError(e.message || "An unexpected error occurred during the search.");
-      return false;
-    } finally {
-      setIsProspectingMore(false);
+            if (result.candidates.length > 0) {
+                setHasUnseenResults(true);
+            }
+        } else { // Error
+            setSearchError(completedTask.error || 'Ocurrió un error desconocido durante la búsqueda.');
+        }
+        setProcessedTaskIds(prev => new Set(prev).add(completedTask.id));
     }
-  }, [searchQuery, searchResult, isProspectingMore, isSearching]);
-
+  }, [tasks, processedTaskIds]);
 
   const clearSearch = useCallback(() => {
-    setIsSearching(false);
-    setIsProspectingMore(false);
     setSearchQuery(null);
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
+    setProcessedTaskIds(new Set());
   }, []);
   
   const clearSearchNotification = useCallback(() => {
@@ -120,7 +116,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     isSearching,
-    isProspectingMore,
+    isProspectingMore: isSearching, // Simplified for now
     searchQuery,
     searchResult,
     searchError,
@@ -129,7 +125,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     prospectMore,
     clearSearch,
     clearSearchNotification,
-  }), [isSearching, isProspectingMore, searchQuery, searchResult, searchError, hasUnseenResults, startSearch, prospectMore, clearSearch, clearSearchNotification]);
+  }), [isSearching, searchQuery, searchResult, searchError, hasUnseenResults, startSearch, prospectMore, clearSearch, clearSearchNotification]);
 
   return (
     <SearchContext.Provider value={value}>

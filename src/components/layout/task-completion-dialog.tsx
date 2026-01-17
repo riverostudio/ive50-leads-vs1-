@@ -24,7 +24,13 @@ export function TaskCompletionDialog() {
 
     const handleViewResult = () => {
         if (!completedTask) return;
-        router.push(`/dashboard/search?candidateId=${completedTask.candidate.id}`);
+        
+        if (completedTask.candidate) {
+            router.push(`/dashboard/search?candidateId=${completedTask.candidate.id}`);
+        } else if (completedTask.name.startsWith('Búsqueda')) {
+            router.push('/dashboard/search');
+        }
+
         handleClose();
     };
 
@@ -37,6 +43,7 @@ export function TaskCompletionDialog() {
     }
     
     const isError = completedTask.status === 'error';
+    const isSearchTask = completedTask.name.startsWith('Búsqueda');
 
     return (
         <Dialog open={!!completedTask} onOpenChange={(open) => !open && handleClose()}>
@@ -56,7 +63,11 @@ export function TaskCompletionDialog() {
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="ghost" onClick={handleClose}>Cerrar</Button>
-                    {!isError && <Button onClick={handleViewResult}>Ver Resultado</Button>}
+                    {!isError && (
+                        <Button onClick={handleViewResult}>
+                            {isSearchTask ? 'Ver Resultados' : 'Ver Resultado'}
+                        </Button>
+                    )}
                 </DialogFooter>
             </DialogContent>
         </Dialog>

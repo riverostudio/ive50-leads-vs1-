@@ -555,7 +555,6 @@ function SearchPage() {
 
   const { 
     isSearching, 
-    isProspectingMore,
     searchQuery, 
     searchResult, 
     searchError, 
@@ -588,7 +587,7 @@ function SearchPage() {
   }, [searchParams, searchResult?.candidates, router]);
 
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!query) {
         toast({
@@ -604,14 +603,8 @@ function SearchPage() {
     startSearch({ query, region: 'Madrid' });
   };
   
-  const handleProspectMoreClick = async () => {
-    const foundResults = await prospectMore();
-    if (!foundResults) {
-        toast({
-            title: "Búsqueda Finalizada",
-            description: "No se han encontrado más candidatos para esta búsqueda.",
-        });
-    }
+  const handleProspectMoreClick = () => {
+    prospectMore();
   };
 
   const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput) => {
@@ -716,7 +709,7 @@ function SearchPage() {
                     </motion.div>
                 )}
 
-                {isSearching && (
+                {isSearching && !searchResult && (
                     <div className="flex flex-col items-center justify-center h-64 text-center">
                         <motion.p
                             initial={{ opacity: 0, y: -10 }}
@@ -724,7 +717,7 @@ function SearchPage() {
                             transition={{ delay: 0.5, duration: 0.5 }}
                             className="text-muted-foreground mb-6 text-sm max-w-xs"
                         >
-                          La IA está buscando y analizando 5 empresas. Este proceso puede tardar unos minutos.
+                          La IA está buscando y analizando empresas. Este proceso puede tardar unos minutos.
                         </motion.p>
                         <LoadingLines />
                     </div>
@@ -804,13 +797,14 @@ function SearchPage() {
                                 <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); setSelectedCandidate(null)}}>
                                     Nueva Búsqueda
                                 </Button>
-                                {searchResult && !isSearching && (
-                                    <Button onClick={handleProspectMoreClick} disabled={isProspectingMore}>
-                                        <Sparkles className="w-4 h-4 mr-2" /> Prospectar Más
+                                {searchResult && (
+                                    <Button onClick={handleProspectMoreClick} disabled={isSearching}>
+                                        <Sparkles className="w-4 h-4 mr-2" /> 
+                                        {isSearching ? 'Buscando...' : 'Prospectar Más'}
                                     </Button>
                                 )}
                             </div>
-                             {isProspectingMore && (
+                             {isSearching && searchResult && (
                                 <motion.div 
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
