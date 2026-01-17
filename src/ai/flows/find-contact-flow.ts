@@ -30,10 +30,28 @@ const extractEmails = (text: string): string[] => {
     return text.match(emailRegex) || [];
 }
 
-const extractPhones = (text: string): string[] => {
-    // Regex to find phone numbers in various formats
-    const phoneRegex = /(?:(?:\+?(\d{1,3}))?[\s.-]?)?(?:(?:\((\d{3})\)|(\d{3}))[\s.-]?)?(\d{3})[\s.-]?(\d{4})/g;
-    return text.match(phoneRegex) || [];
+const extractSpanishPhones = (text: string): string[] => {
+    // 1. Broadly find potential phone numbers that look like Spanish ones.
+    // This regex looks for sequences that might be Spanish numbers, including country code and various separators.
+    const phoneRegex = /(?:(?:\+|00)34[\s.-]?)?(\s*[6-9](?:\s*\d\s*){8})/g;
+    const potentialMatches = text.match(phoneRegex) || [];
+
+    // 2. Normalize and validate each potential match.
+    const validPhones = potentialMatches.map(phone => {
+        // Remove all non-digit characters to get a clean sequence.
+        let digits = phone.replace(/\D/g, '');
+        // If it starts with the country code '34', remove it.
+        if (digits.startsWith('34')) {
+            digits = digits.substring(2);
+        }
+        return digits;
+    }).filter(digits => 
+        // 3. Final validation: Must be exactly 9 digits and start with a valid Spanish prefix.
+        digits.length === 9 && /^[6789]/.test(digits)
+    );
+    
+    // 4. Return only the unique, valid phone numbers.
+    return [...new Set(validPhones)];
 }
 
 
@@ -53,18 +71,18 @@ const findContactFlow = ai.defineFlow(
       return { contacto_sugerido: undefined, razon: "No se pudo obtener contenido de la web.", emails: [], telefonos: [] };
     }
 
-    // 1. Extract emails and phones with code (regex on raw HTML)
+    // 1. Extract emails and phones with robust code-based methods.
     const emails = [...new Set(extractEmails(websiteContent.rawHtml))];
-    const telefonos = [...new Set(extractPhones(websiteContent.rawHtml))];
+    const telefonos = extractSpanishPhones(websiteContent.rawHtml);
 
-    // 2. Analyze with AI for suggested role (on clean text)
+    // 2. Analyze with AI for a suggested role (on clean text).
     const result = await findContactPrompt({ websiteContent: websiteContent.textContent });
     const aiOutput = result.output;
     if (!aiOutput) {
       throw new Error('AI model did not return a valid contact suggestion.');
     }
 
-    // 3. Combine results from both methods
+    // 3. Combine results from both methods.
     return {
         ...aiOutput,
         emails,
