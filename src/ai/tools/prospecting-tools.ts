@@ -112,8 +112,8 @@ export const findCompaniesTool = ai.defineTool(
       const withWebsite = mappedCandidates.filter((p: any) => p.website);
       const withoutWebsite = mappedCandidates.filter((p: any) => !p.website);
 
-      // Prioritize candidates with a website, then fill with others up to 10
-      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 10);
+      // Prioritize candidates with a website, then fill with others up to 6
+      const finalCandidates = [...withWebsite, ...withoutWebsite].slice(0, 6);
 
       return findCompaniesOutputSchema.parse(finalCandidates);
 
@@ -165,7 +165,7 @@ export const getCompanyWebsiteContentTool = ai.defineTool(
       const textContent = stripHtml(html);
       
       // Return a substantial chunk of text for analysis
-      return textContent.substring(0, 20000); 
+      return textContent.substring(0, 15000); 
 
     } catch (error: any) {
         console.error(`[getCompanyWebsiteContentTool] Failed to fetch or process ${url}:`, error);

@@ -503,7 +503,7 @@ export default function SearchPage() {
                             transition={{ delay: 0.5, duration: 0.5 }}
                             className="text-muted-foreground mb-6 text-sm max-w-xs"
                         >
-                            La IA está buscando y analizando entre 5 y 10 empresas. <br/> Este proceso puede tardar hasta 5 minutos.
+                            La IA está buscando y analizando hasta 6 empresas. <br/> Este proceso puede tardar unos minutos.
                         </motion.p>
                         <LoadingLines />
                     </div>
