@@ -254,34 +254,28 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     <div className="bg-card p-4 rounded-xl border">
                         <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary"/>Justificación de la IA</h3>
                         <p className="text-sm text-muted-foreground italic">"{analysis.why_this_lead}"</p>
+                         {analysis.evidence?.snippet && (
+                            <div className="mt-3 text-xs border-l-2 pl-2 border-primary/50">
+                                <p className="font-semibold text-primary">Evidencia:</p>
+                                <p className="text-muted-foreground italic">"{analysis.evidence.snippet}"</p>
+                                {analysis.evidence.url && <a href={analysis.evidence.url} target='_blank' rel="noopener noreferrer" className='text-primary/80 hover:underline'>Fuente</a>}
+                            </div>
+                        )}
                     </div>
                     
                     <div className="bg-card p-4 rounded-xl border">
                         <h3 className="font-semibold text-foreground mb-3">Análisis Preliminar</h3>
                         <div className="space-y-2">
                             <SignalDisplay icon={Globe} label="Envíos Internacionales" value={analysis.international_shipping_signal} tooltip="Mide si la empresa muestra señales de envíos internacionales, un indicador clave para la expansión." />
-                            <SignalDisplay icon={Building} label="Volumen Estimado" value={'unknown'} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
+                            <SignalDisplay icon={Building} label="Volumen Estimado" value={analysis.volumen_estimado_tier} tooltip="Estima el volumen potencial de envíos diarios (alto, medio, bajo). Es un proxy del tamaño de la oportunidad."/>
                             <SignalDisplay icon={Package} label="Formato Parcel" value={analysis.parcel_fit} tooltip="Verifica si el producto es compatible con paquetería estándar (menos de 25kg), un requisito para nuestras operaciones." />
                         </div>
                     </div>
 
-                    {analysis.top_signals && analysis.top_signals.length > 0 && (
-                        <div className="bg-card p-4 rounded-xl border">
-                            <h3 className="font-semibold text-foreground mb-2">Señales Clave Detectadas</h3>
-                            <ul className='text-sm space-y-1.5 text-muted-foreground'>
-                                {analysis.top_signals.map((signal, i) => (
-                                    <li key={i} className='flex items-start gap-2'>
-                                        <ChevronRight className='w-4 h-4 text-primary mt-0.5 shrink-0'/>
-                                        <span>{signal}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
                     {analysis.gigante_obvio && (
                         <div className="p-4 rounded-xl border bg-red-500/10 border-red-500/20 text-red-600">
                             <h3 className="font-semibold flex items-center gap-2"><AlertTriangle className="w-5 h-5"/> Gigante Obvio</h3>
-                            <p className="text-sm text-red-600/90 mt-1">{analysis.giant_reason || 'Este es un gran minorista, puede estar saturado y ser difícil de contactar.'}</p>
+                            <p className="text-sm text-red-600/90 mt-1">Este es un gran minorista, puede estar saturado y ser difícil de contactar.</p>
                         </div>
                     )}
                 </TabsContent>
@@ -507,7 +501,7 @@ const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, 
                     <Badge variant="destructive" className="border-red-500/50 bg-red-500/10 text-red-600">Gigante Obvio</Badge>
                 )}
                 <Badge variant="secondary">{candidate.analysis.international_shipping_signal === 'true' ? 'Internacional' : 'Nacional'}</Badge>
-                <Badge variant="secondary">Vol: unknown</Badge>
+                <Badge variant="secondary">Vol: {candidate.analysis.volumen_estimado_tier}</Badge>
             </div>
         </motion.div>
     );
@@ -528,7 +522,6 @@ export default function SearchPage() {
     searchError, 
     startSearch, 
     prospectMore,
-    canProspectMore,
     clearSearch,
     clearSearchNotification 
   } = useSearch();
@@ -554,6 +547,16 @@ export default function SearchPage() {
     setSavedLeads([]);
     setSelectedCandidate(null);
     startSearch({ query, region: 'Madrid' });
+  };
+  
+  const handleProspectMoreClick = async () => {
+    const foundResults = await prospectMore();
+    if (!foundResults) {
+        toast({
+            title: "Búsqueda Finalizada",
+            description: "No se han encontrado más candidatos para esta búsqueda.",
+        });
+    }
   };
 
   const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput) => {
@@ -583,6 +586,7 @@ export default function SearchPage() {
             madrid_operativo: { value: candidate.analysis.madrid_operativo },
             internacional: { value: candidate.analysis.international_shipping_signal },
             parcel_fit: { value: candidate.analysis.parcel_fit },
+            volumen_estimado: { value: 'unknown' },
             exclusiones_detectadas: candidate.analysis.exclusiones_detectadas,
             gigante_obvio: candidate.analysis.gigante_obvio,
         },
@@ -596,7 +600,7 @@ export default function SearchPage() {
             riesgos: 'No se han evaluado riesgos profundos.'
         },
         logistica: {
-            volumen_estimado_tier: { value: 'unknown' }
+            volumen_estimado_tier: { value: candidate.analysis.volumen_estimado_tier }
         },
         callPrep: {
             contacto_sugerido: contact?.contacto_sugerido,
@@ -745,8 +749,8 @@ export default function SearchPage() {
                                 <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); setSelectedCandidate(null)}}>
                                     Nueva Búsqueda
                                 </Button>
-                                {canProspectMore && !isSearching && (
-                                    <Button onClick={prospectMore} disabled={isProspectingMore}>
+                                {searchResult && !isSearching && (
+                                    <Button onClick={handleProspectMoreClick} disabled={isProspectingMore}>
                                         <Sparkles className="w-4 h-4 mr-2" /> Prospectar Más
                                     </Button>
                                 )}

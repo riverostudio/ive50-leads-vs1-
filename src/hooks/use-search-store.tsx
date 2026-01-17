@@ -12,9 +12,8 @@ interface SearchState {
     searchResult: ProspectOutput | null;
     searchError: string | null;
     hasUnseenResults: boolean;
-    canProspectMore: boolean;
     startSearch: (input: ProspectInput) => Promise<void>;
-    prospectMore: () => Promise<void>;
+    prospectMore: () => Promise<boolean>;
     clearSearch: () => void;
     clearSearchNotification: () => void;
 }
@@ -28,7 +27,6 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [searchResult, setSearchResult] = useState<ProspectOutput | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasUnseenResults, setHasUnseenResults] = useState(false);
-  const [canProspectMore, setCanProspectMore] = useState(false);
 
   const startSearch = useCallback(async (input: ProspectInput) => {
     setIsSearching(true);
@@ -36,12 +34,10 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
-    setCanProspectMore(false);
     
     try {
         const res = await prospectLeads(input);
         
-        // Ensure the report numbers are consistent.
         const qualifiedCount = res.candidates.filter(c => c.status === 'Cualificado').length;
         const doubtfulCount = res.candidates.filter(c => c.status === 'Dudoso').length;
         
@@ -59,13 +55,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         setSearchError(e.message || "An unexpected error occurred during the search.");
     } finally {
         setIsSearching(false);
-        setCanProspectMore(true);
     }
   }, []);
 
-  const prospectMore = useCallback(async () => {
+  const prospectMore = useCallback(async (): Promise<boolean> => {
     if (!searchQuery || !searchResult || isProspectingMore || isSearching) {
-      return;
+      return false;
     }
 
     setIsProspectingMore(true);
@@ -78,12 +73,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       const newResult = await prospectLeads(newProspectInput);
 
       if (newResult.candidates.length === 0) {
-        setCanProspectMore(false);
-        // Optionally, show a toast notification that no more leads were found
+        return false;
       }
 
       setSearchResult(prevResult => {
-        if (!prevResult) return newResult; // Should not happen in this flow
+        if (!prevResult) return newResult;
 
         const allCandidates = [...prevResult.candidates, ...newResult.candidates];
         const allRejected = [...(prevResult.report?.rejectedLeads || []), ...(newResult.report?.rejectedLeads || [])];
@@ -99,10 +93,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           },
         };
       });
+      return true;
 
     } catch (e: any) {
       console.error("Prospect more failed:", e);
       setSearchError(e.message || "An unexpected error occurred during the search.");
+      return false;
     } finally {
       setIsProspectingMore(false);
     }
@@ -116,7 +112,6 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
-    setCanProspectMore(false);
   }, []);
   
   const clearSearchNotification = useCallback(() => {
@@ -130,12 +125,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     searchResult,
     searchError,
     hasUnseenResults,
-    canProspectMore,
     startSearch,
     prospectMore,
     clearSearch,
     clearSearchNotification,
-  }), [isSearching, isProspectingMore, searchQuery, searchResult, searchError, hasUnseenResults, canProspectMore, startSearch, prospectMore, clearSearch, clearSearchNotification]);
+  }), [isSearching, isProspectingMore, searchQuery, searchResult, searchError, hasUnseenResults, startSearch, prospectMore, clearSearch, clearSearchNotification]);
 
   return (
     <SearchContext.Provider value={value}>
