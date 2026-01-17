@@ -565,14 +565,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const handleEnrich = () => {
         startEnrichment(async () => {
             toast({
-                title: 'Iniciando Enriquecimiento...',
+                title: 'Iniciando Investigación...',
                 description: 'La IA está analizando el lead. Esto puede tardar unos segundos.',
             });
             const result = await runLeadEnrichment(lead.id);
             if (result.error) {
                 toast({
                     variant: 'destructive',
-                    title: 'Error al Enriquecer',
+                    title: 'Error al Investigar',
                     description: result.error,
                 });
             } else {
@@ -685,12 +685,15 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     {lead.zona}
                 </span>
            </div>
-            {!isEnriched && (
-                <Button onClick={handleEnrich} disabled={isEnriching}>
-                    {isEnriching ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
-                    Enriquecer con IA
-                </Button>
-            )}
+           {!isEnriched && (
+              <div className="text-right">
+                  <Button onClick={handleEnrich} disabled={isEnriching}>
+                      {isEnriching ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
+                      Investigar Lead
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-1 pr-1">Genera la ficha completa y evidencias</p>
+              </div>
+          )}
         </div>
       </div>
 
@@ -701,7 +704,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             <div className='text-center text-muted-foreground p-8 bg-card rounded-lg border border-dashed'>
                 <Bot className='w-12 h-12 mx-auto mb-2 text-primary/50' />
                 <h3 className='font-semibold text-lg text-foreground'>Lead sin Enriquecer</h3>
-                <p className='text-sm mt-1 max-w-sm mx-auto'>Este es un lead preliminar. Haz clic en "Enriquecer con IA" para obtener el análisis completo, el score definitivo y la inteligencia comercial.</p>
+                <p className='text-sm mt-1 max-w-sm mx-auto'>Este es un lead preliminar. Haz clic en "Investigar Lead" para obtener el análisis completo, el score definitivo y la inteligencia comercial.</p>
             </div>
         ) : (
         <>
