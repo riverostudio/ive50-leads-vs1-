@@ -136,7 +136,6 @@ const enrichLeadFlow = ai.defineFlow(
 
 
 export async function runLeadEnrichment(input: EnrichLeadInput): Promise<void> {
-    // This wrapper remains non-blocking for the client. The client will get an
-    // immediate response, and the flow will run in the background.
-    enrichLeadFlow(input);
+    // This wrapper is now awaited by the server action.
+    await enrichLeadFlow(input);
 }

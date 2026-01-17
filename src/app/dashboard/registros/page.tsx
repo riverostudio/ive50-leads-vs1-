@@ -2,7 +2,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense, useTransition } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { Lead, Etapa, ZonaMadrid, Fuente, ScoreBreakdownFactor, Metric } from '@/lib/types';
 import {
@@ -105,6 +105,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { runLeadEnrichment } from './actions';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { useTaskManager } from '@/hooks/use-task-manager';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -245,7 +246,7 @@ const AnimatedCounter = ({ to, isCurrency = false, className }: { to: number; is
 
 
 const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean) => void, onAddLead: (newLead: Lead) => void }) => {
-  const [isPending, startTransition] = useTransition();
+  const [isPending, startTransition] = React.useTransition();
   const { toast } = useToast();
   const firestore = useFirestore();
 
@@ -548,7 +549,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
-    const [isEnriching, startEnrichment] = useTransition();
+    const { runTask, tasks } = useTaskManager();
     
     if (!lead) {
         return (
@@ -560,27 +561,22 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         </div>
         );
     }
-
-    const isEnriched = lead.enrichmentStatus === 'done';
-    const isEnrichingNow = lead.enrichmentStatus === 'running';
-    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle' || lead.enrichmentStatus === 'error';
+    
+    const isEnrichingNow = lead.enrichmentStatus === 'running' || tasks.some(t => t.name.includes(lead.empresa) && t.status === 'running');
+    const isEnriched = lead.enrichmentStatus === 'done' && !isEnrichingNow;
+    const needsEnrichment = !isEnriched && !isEnrichingNow;
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = () => {
-        startEnrichment(async () => {
-            toast({
-                title: 'Iniciando Investigación...',
-                description: 'La IA está analizando el lead. Este proceso se ejecuta en segundo plano.',
-            });
-            const result = await runLeadEnrichment(lead.id);
-            if (result.error) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Error al Iniciar la Investigación',
-                    description: result.error,
-                });
-            }
+        toast({
+            title: 'Iniciando Investigación...',
+            description: 'La IA está analizando el lead. Puedes seguir navegando, te avisaremos cuando termine.',
         });
+        runTask(
+            `Investigación para ${lead.empresa}`,
+            null,
+            runLeadEnrichment(lead.id)
+        );
     };
 
     const handleSaveNote = () => {
@@ -686,8 +682,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
            </div>
            {needsEnrichment && (
               <div className="text-right">
-                  <Button onClick={handleEnrich} disabled={isEnriching || isEnrichingNow}>
-                      {isEnriching || isEnrichingNow ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
+                  <Button onClick={handleEnrich} disabled={isEnrichingNow}>
+                      {isEnrichingNow ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
                       {isEnrichingNow ? 'Investigando...' : 'Investigación Completa'}
                   </Button>
                   <p className="text-xs text-muted-foreground mt-1 pr-1">Genera la ficha completa y evidencias</p>

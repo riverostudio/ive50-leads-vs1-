@@ -3,24 +3,26 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Route, LogOut, User as UserIcon, Sparkles } from 'lucide-react';
+import { Route, LogOut, User as UserIcon, Sparkles, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
-import { useEffect, useState } from 'react';
-import { useToast } from '@/hooks/use-toast';
-import { Button } from '../ui/button';
+import { useTaskManager } from '@/hooks/use-task-manager';
+import { AnimatePresence, motion } from 'framer-motion';
 
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
-  const { toast } = useToast();
+  const { tasks } = useTaskManager();
+  
+  const isAiWorking = tasks.some(task => task.status === 'running');
 
   const getTitle = () => {
     if (pathname === '/dashboard') return "Centro de Mando";
     if (pathname === '/dashboard/registros') return "Registros de Empresas";
     if (pathname === '/dashboard/pipeline') return "Flujo de Ventas";
     if (pathname === '/dashboard/tour') return "Tour de Explicación";
+    if (pathname === '/dashboard/search') return "Explorador Inteligente";
     return "Dashboard";
   };
   
@@ -43,6 +45,21 @@ export function Header() {
         </div>
       </div>
       <div className="flex items-center gap-4">
+        <AnimatePresence>
+          {isAiWorking && (
+            <motion.div
+              initial={{ opacity: 0, x: 20, scale: 0.9 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 20, scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>IA trabajando...</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 p-[2px] transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-primary/30">
