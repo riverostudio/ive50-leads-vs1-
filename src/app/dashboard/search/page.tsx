@@ -1,7 +1,8 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, useTransition } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
@@ -70,6 +71,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSourcesForCandidate, getContactForCandidate } from './actions';
+import { useTaskManager } from '@/hooks/use-task-manager';
 
 
 const Header = () => (
@@ -155,23 +157,21 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     const [isGeocoding, setIsGeocoding] = useState(false);
     const { userLocation } = useUserLocation();
     const { toast } = useToast();
+    const { runTask, getTaskForCandidate } = useTaskManager();
 
-    const [sources, setSources] = useState<FindSourcesOutput['sources'] | null>(null);
-    const [isFetchingSources, setIsFetchingSources] = useState(false);
-    const [sourcesError, setSourcesError] = useState<string | null>(null);
+    const sourcesTask = candidate ? getTaskForCandidate(candidate.id, 'Fuentes') : undefined;
+    const isFetchingSources = sourcesTask?.status === 'running';
+    const sourcesResult = sourcesTask?.status === 'completed' ? sourcesTask.result : null;
+    const sourcesError = sourcesTask?.status === 'error' ? sourcesTask.error : null;
 
-    const [contact, setContact] = useState<FindContactOutput | null>(null);
-    const [isFetchingContact, setIsFetchingContact] = useState(false);
-    const [contactError, setContactError] = useState<string | null>(null);
+    const contactTask = candidate ? getTaskForCandidate(candidate.id, 'Contacto') : undefined;
+    const isFetchingContact = contactTask?.status === 'running';
+    const contactResult = contactTask?.status === 'completed' ? contactTask.result : null;
+    const contactError = contactTask?.status === 'error' ? contactTask.error : null;
+
 
     useEffect(() => {
         setLeadCoords(null);
-        setSources(null);
-        setIsFetchingSources(false);
-        setSourcesError(null);
-        setContact(null);
-        setIsFetchingContact(false);
-        setContactError(null);
     }, [candidate]);
     
     const handleTabChange = async (tab: string) => {
@@ -193,51 +193,34 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
 
     const handleFetchSources = async () => {
         if (!candidate) return;
-        setIsFetchingSources(true);
-        setSourcesError(null);
-        const result = await getSourcesForCandidate({
-            companyName: candidate.empresa,
-            companyWebsite: candidate.web || undefined,
+        runTask(
+            `Fuentes para ${candidate.empresa}`,
+            candidate,
+            getSourcesForCandidate({
+                companyName: candidate.empresa,
+                companyWebsite: candidate.web || undefined,
+            })
+        );
+        toast({
+            title: "Iniciando búsqueda de fuentes...",
+            description: "La tarea se está ejecutando en segundo plano. Te notificaremos cuando termine.",
         });
-        if (result.data?.sources) {
-            setSources(prevSources => {
-                const combined = [...(prevSources || []), ...result.data.sources];
-                // Deduplicate based on URL to keep the list clean
-                const uniqueSources = Array.from(new Map(combined.map(s => [s.url, s])).values());
-                return uniqueSources;
-            });
-        } else {
-            const errorMsg = result.error || 'Failed to fetch sources.';
-            setSourcesError(errorMsg);
-            toast({
-                variant: "destructive",
-                title: "Error al buscar fuentes",
-                description: errorMsg,
-            });
-        }
-        setIsFetchingSources(false);
     };
 
     const handleFetchContact = async () => {
         if (!candidate) return;
-        setIsFetchingContact(true);
-        setContactError(null);
-        const result = await getContactForCandidate({
-            companyName: candidate.empresa,
-            companyWebsite: candidate.web || undefined,
+        runTask(
+            `Contacto para ${candidate.empresa}`,
+            candidate,
+            getContactForCandidate({
+                companyName: candidate.empresa,
+                companyWebsite: candidate.web || undefined,
+            })
+        );
+        toast({
+            title: "Iniciando búsqueda de contacto...",
+            description: "La tarea se está ejecutando en segundo plano. Te notificaremos cuando termine.",
         });
-        if (result.data) {
-            setContact(result.data);
-        } else {
-            const errorMsg = result.error || 'Failed to fetch contact.';
-            setContactError(errorMsg);
-            toast({
-                variant: "destructive",
-                title: "Error al buscar contacto",
-                description: errorMsg,
-            });
-        }
-        setIsFetchingContact(false);
     };
 
     if (!candidate) {
@@ -252,6 +235,8 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     };
     const currentStatus = statusConfig[status];
     const safeWebUrl = web && !web.startsWith('http') ? `https://${web}` : web;
+    const sources = sourcesResult?.data?.sources;
+    const contact = contactResult?.data;
 
     return (
         <Tabs defaultValue="analisis" className="h-full flex flex-col" onValueChange={handleTabChange}>
@@ -380,7 +365,8 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     ) : (
                         <div className="text-center pt-10">
                             <Button onClick={handleFetchSources} disabled={isFetchingSources} size="lg">
-                                <SearchIcon className="w-4 h-4 mr-2" /> Ver todas las fuentes
+                                {isFetchingSources ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <SearchIcon className="w-4 h-4 mr-2" />}
+                                Ver todas las fuentes
                             </Button>
                             <p className="text-xs text-muted-foreground mt-3">Busca en la web para encontrar perfiles, noticias y más.</p>
                         </div>
@@ -425,13 +411,13 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                                 </Card>
                             )}
                             
-                            {!contact.contacto_sugerido && (!contact.emails || contact.emails.length === 0) && (!contact.telefonos || contact.telefonos.length === 0) && (
+                            {!contact.contacto_sugerido && (!contact.emails || contact.emails.length === 0) && (!contact.telefonos || contact.telefonos.length === 0) ? (
                                 <div className="text-center text-muted-foreground py-10">
                                     <User className="w-8 h-8 mx-auto mb-2" />
                                     <p className="font-semibold">No se ha encontrado información de contacto.</p>
                                     <p className="text-sm">El sistema no pudo identificar un rol, email o teléfono en la web.</p>
                                 </div>
-                            )}
+                            ) : null}
                         </div>
                     ) : contactError ? (
                         <div className="text-center text-destructive py-10">
@@ -443,7 +429,8 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     ) : (
                         <div className="text-center pt-10">
                             <Button onClick={handleFetchContact} disabled={isFetchingContact} size="lg">
-                                <SearchIcon className="w-4 h-4 mr-2" /> Buscar Contacto y Datos
+                                {isFetchingContact ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <SearchIcon className="w-4 h-4 mr-2" />}
+                                Buscar Contacto y Datos
                             </Button>
                             <p className="text-xs text-muted-foreground mt-3">Encuentra un rol sugerido, emails y teléfonos.</p>
                         </div>
@@ -560,8 +547,7 @@ const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, 
     );
 };
 
-
-export default function SearchPage() {
+function SearchPage() {
   const [query, setQuery] = useState('');
   const [savedLeads, setSavedLeads] = useState<string[]>([]);
   const [savingStates, setSavingStates] = useState<Record<string, boolean>>({});
@@ -576,15 +562,31 @@ export default function SearchPage() {
     startSearch, 
     prospectMore,
     clearSearch,
+    hasUnseenResults,
     clearSearchNotification 
   } = useSearch();
 
   const { toast } = useToast();
   const firestore = useFirestore();
+  const searchParams = useSearchParams();
+  const router = useRouter();
 
   useEffect(() => {
     clearSearchNotification();
   }, [clearSearchNotification]);
+  
+  useEffect(() => {
+    const candidateIdFromUrl = searchParams.get('candidateId');
+    if (candidateIdFromUrl && searchResult?.candidates) {
+        const candidateToSelect = searchResult.candidates.find(c => c.id === candidateIdFromUrl);
+        if (candidateToSelect) {
+            setSelectedCandidate(candidateToSelect);
+            const newUrl = window.location.pathname;
+            window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+        }
+    }
+  }, [searchParams, searchResult?.candidates, router]);
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -846,3 +848,11 @@ export default function SearchPage() {
     </Sheet>
   );
 }
+
+export default function SearchPageWrapper() {
+    return (
+      <Suspense fallback={<div className='flex items-center justify-center h-full'><Loader2 className='w-8 h-8 animate-spin' /></div>}>
+        <SearchPage />
+      </Suspense>
+    );
+  }
