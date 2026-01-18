@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -91,7 +90,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { runLeadEnrichment } from './actions';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { useTaskManager } from '@/hooks/use-task-manager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -568,7 +566,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
-    const { runTask, getTaskForLead } = useTaskManager();
+    const [isEnriching, setIsEnriching] = useState(false);
     
     if (!lead) {
         return (
@@ -581,22 +579,48 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         );
     }
     
-    const enrichmentTask = getTaskForLead(lead.id, 'Investigación');
-    const isEnrichingNow = enrichmentTask?.status === 'running' || lead.enrichmentStatus === 'running';
+    const isEnrichingNow = isEnriching || lead.enrichmentStatus === 'running';
     const isEnriched = lead.enrichmentStatus === 'done' && !isEnrichingNow;
     const needsEnrichment = !isEnriched && !isEnrichingNow;
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
-    const handleEnrich = () => {
+    const handleEnrich = async () => {
+        if (!firestore || !lead) return;
+
+        setIsEnriching(true);
         toast({
             title: 'Iniciando Investigación...',
-            description: 'La IA está analizando el lead. Puedes seguir navegando, te avisaremos cuando termine.',
+            description: 'La IA está analizando el lead. Este proceso puede tardar unos minutos.',
         });
-        runTask(
-            `Investigación para ${lead.empresa}`,
-            { leadId: lead.id },
-            runLeadEnrichment(lead.id)
-        );
+
+        try {
+            const leadRef = doc(firestore, 'leads', lead.id);
+            await updateDoc(leadRef, { enrichmentStatus: 'running', enrichmentProgress: 0, enrichmentLog: [] });
+            
+            const result = await runLeadEnrichment(lead.id);
+
+            if (result.error) {
+                throw new Error(result.error);
+            }
+            
+            toast({
+                title: '¡Investigación Completada!',
+                description: `${lead.empresa} ha sido enriquecido con éxito.`,
+            });
+
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error en la Investigación',
+                description: error.message || 'Ocurrió un error inesperado.',
+            });
+            if (firestore && lead) {
+                const leadRef = doc(firestore, 'leads', lead.id);
+                updateDoc(leadRef, { enrichmentStatus: 'error' }).catch(console.error);
+            }
+        } finally {
+            setIsEnriching(false);
+        }
     };
 
     const handleSaveNote = () => {
@@ -1216,7 +1240,7 @@ function RegistrosPage() {
                    {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
                    {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                      <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                               <MoreHorizontal className="h-4 w-4" />
                           </Button>
