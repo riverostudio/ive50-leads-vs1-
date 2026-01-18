@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { initializeServerApp } from '@/firebase/server-init';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, FuenteSchema, ScoreBreakdownFactorSchema } from '@/lib/types';
+import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, type LeadEnrichment } from '@/lib/types';
 
 
 const enrichLeadPrompt = ai.definePrompt({
@@ -63,6 +63,7 @@ const enrichLeadFlow = ai.defineFlow(
 
     const logEvent = async (step: string, summary: string, progress: number, error?: boolean) => {
         const logEntry = { timestamp: new Date().toISOString(), step, summary, error: !!error };
+        // We need to fetch the document inside this function to get the most recent log.
         const currentSnap = await getDoc(leadRef);
         const currentLog = currentSnap.data()?.enrichmentLog || [];
         await updateDoc(leadRef, {
