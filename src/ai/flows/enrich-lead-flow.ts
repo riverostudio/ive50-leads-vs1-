@@ -42,11 +42,11 @@ const FinancialAnalysisSchema = LeadEnrichmentSchema.pick({
 type FinancialAnalysis = z.infer<typeof FinancialAnalysisSchema>;
 
 const RiskAndScoreSchema = LeadEnrichmentSchema.pick({
-    metricasRiesgo: true,
     score: true,
     scoreBreakdown: true,
     decision: true,
     fuentes: true,
+    metricasRiesgo: true,
 });
 type RiskAndScore = z.infer<typeof RiskAndScoreSchema>;
 
@@ -106,7 +106,7 @@ Contenido Web (primeras 25000 palabras):
 """
 {{websiteContent}}
 """
-Rellena TODOS los campos del esquema JSON: contactabilidad, callPrep.`,
+Rellena TODOS los campos del esquema JSON: contactabilidad, callPrep. Si no encuentras una URL válida para el campo 'linkedin_empresa', omite ese campo en la respuesta.`,
 });
 
 const financialAnalysisPrompt = ai.definePrompt({
