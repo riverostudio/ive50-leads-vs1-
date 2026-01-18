@@ -1,7 +1,7 @@
 
 'use server';
 
-import { runLeadEnrichment as runEnrichmentFlow } from '@/ai/flows/enrich-lead-flow';
+import { runLeadEnrichmentFlow as runEnrichmentFlow } from '@/ai/flows/enrich-lead-flow';
 
 export async function runLeadEnrichment(leadId: string): Promise<{ data?: string; error?: string }> {
     try {
@@ -12,5 +12,3 @@ export async function runLeadEnrichment(leadId: string): Promise<{ data?: string
         return { error: e.message || "An unknown error occurred during the enrichment process." };
     }
 }
-
-    
