@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -582,6 +583,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const isEnrichingNow = isEnriching || lead.enrichmentStatus === 'running';
     const isEnriched = lead.enrichmentStatus === 'done' && !isEnrichingNow;
     const needsEnrichment = !isEnriched && !isEnrichingNow;
+    const enrichmentFailed = lead.enrichmentStatus === 'error';
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = async () => {
@@ -599,26 +601,10 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
 
         try {
             const result = await runLeadEnrichment(lead.id);
-
-            if (result.error) {
-                throw new Error(result.error);
-            }
-            
-            // The onSnapshot listener will handle the final update display
-            toast({
-                title: '¡Investigación Completada!',
-                description: `${lead.empresa} ha sido enriquecido con éxito.`,
-            });
-
+            if (result.error) throw new Error(result.error);
         } catch (error: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Error en la Investigación',
-                description: error.message || 'Ocurrió un error inesperado.',
-            });
-            if (firestore && lead) {
-                updateDoc(leadRef, { enrichmentStatus: 'error' }).catch(console.error);
-            }
+            console.error('Enrichment failed:', error);
+            // No need to toast here, the flow itself will update the status to 'error' which the UI will pick up.
         } finally {
             setIsEnriching(false);
         }
@@ -736,44 +722,6 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="p-4 md:p-6 space-y-4 md:space-y-6">
-            {isEnrichingNow && (
-                <InfoCard icon={Bot} title="Investigación en Progreso...">
-                    <div className='flex items-center gap-4 mb-4'>
-                        <Progress value={lead.enrichmentProgress || 0} className='h-2' />
-                        <span className='font-bold text-lg text-primary'>{lead.enrichmentProgress || 0}%</span>
-                    </div>
-                    <div className='space-y-2 max-h-40 overflow-y-auto custom-scrollbar p-2 bg-secondary/50 rounded-md border'>
-                    {(lead.enrichmentLog || []).map((log, index) => (
-                        <div key={index} className='flex items-center gap-2 text-xs'>
-                        {log.error ? <XCircle className='w-4 h-4 text-red-500 shrink-0' /> : <CheckCircle className='w-4 h-4 text-emerald-500 shrink-0' />}
-                        <span className='font-semibold'>{log.step}:</span>
-                        <span className='text-muted-foreground'>{log.summary}</span>
-                        </div>
-                    ))}
-                    </div>
-                    {lead.enrichmentStatus === 'error' && (
-                    <Button onClick={handleEnrich} className='w-full mt-4'>
-                        Reintentar Investigación
-                    </Button>
-                    )}
-                </InfoCard>
-            )}
-
-            {needsEnrichment && (
-            <div className="p-4 bg-card rounded-lg border border-dashed border-primary">
-                <h3 className="font-semibold text-lg text-foreground">Ficha Preliminar</h3>
-                <p className="text-sm mt-1 text-muted-foreground">Este es un lead prospectado. Haz clic en "Investigación Completa" para obtener el análisis profundo y el score definitivo.</p>
-                {lead.decision?.razon && (
-                    <div className='mt-3 text-sm italic border-l-2 pl-2'>"{lead.decision.razon}"</div>
-                )}
-                <Button onClick={handleEnrich} disabled={isEnrichingNow} className="mt-4 w-full">
-                {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
-                {isEnrichingNow ? 'Investigando...' : 'Investigación Completa'}
-                </Button>
-            </div>
-            )}
-        </div>
         
         <Tabs defaultValue="overview" className="w-full">
             <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-sm border-b border-t px-4 md:px-6">
@@ -784,8 +732,46 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     <TabsTrigger value="contact"><Handshake className="w-4 h-4 mr-2" /> Contacto</TabsTrigger>
                 </TabsList>
             </div>
-
+            
             <div className="p-4 md:p-6 max-w-4xl mx-auto w-full">
+                {(isEnrichingNow || enrichmentFailed) && (
+                    <InfoCard icon={Bot} title="Estado de la Investigación" className='mb-6'>
+                        <div className='flex items-center gap-4 mb-2'>
+                            <Progress value={lead.enrichmentProgress || 0} className='h-2' />
+                            <span className='font-bold text-lg text-primary'>{lead.enrichmentProgress || 0}%</span>
+                        </div>
+                        <p className='text-sm font-semibold mb-2'>{lead.enrichmentStep || 'Iniciando...'}</p>
+                        <div className='space-y-2 max-h-40 overflow-y-auto custom-scrollbar p-2 bg-secondary/50 rounded-md border'>
+                        {(lead.enrichmentLog || []).map((log, index) => (
+                            <div key={index} className='flex items-center gap-2 text-xs'>
+                            {log.error ? <XCircle className='w-4 h-4 text-red-500 shrink-0' /> : <CheckCircle className='w-4 h-4 text-emerald-500 shrink-0' />}
+                            <span className='font-semibold'>{log.step}:</span>
+                            <span className='text-muted-foreground'>{log.summary}</span>
+                            </div>
+                        ))}
+                        </div>
+                        {enrichmentFailed && (
+                        <Button onClick={handleEnrich} disabled={isEnrichingNow} className='w-full mt-4'>
+                            {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                            Reintentar Investigación
+                        </Button>
+                        )}
+                    </InfoCard>
+                )}
+
+                {needsEnrichment && (
+                    <div className="p-4 bg-card rounded-lg border border-dashed border-primary mb-6">
+                        <h3 className="font-semibold text-lg text-foreground">Ficha Preliminar</h3>
+                        <p className="text-sm mt-1 text-muted-foreground">Este es un lead prospectado. Haz clic en "Investigación Completa" para obtener el análisis profundo y el score definitivo.</p>
+                        {lead.decision?.razon && (
+                            <div className='mt-3 text-sm italic border-l-2 pl-2'>"{lead.decision.razon}"</div>
+                        )}
+                        <Button onClick={handleEnrich} disabled={isEnrichingNow} className="mt-4 w-full">
+                        {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                        {isEnrichingNow ? 'Investigando...' : 'Investigación Completa'}
+                        </Button>
+                    </div>
+                )}
                 <TabsContent value="overview" className="mt-0 space-y-6">
                     <InfoCard icon={FileText} title="Resumen Ejecutivo">
                         <p className="text-sm text-muted-foreground">{resumen?.que_hace || 'Análisis pendiente...'}</p>

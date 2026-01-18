@@ -148,6 +148,9 @@ const enrichLeadFlow = ai.defineFlow(
             websiteContent: websiteContent.textContent.substring(0, 25000), // Increased limit slightly
         });
 
+        if (!businessResult.output) {
+            throw new Error("Fase 1 (Negocio) fallida: La IA no devolvió una estructura válida.");
+        }
         const businessAnalysis = BusinessAnalysisSchema.parse(businessResult.output);
         await updateDoc(leadRef, businessAnalysis as any);
         await logEvent("Fase 1: Negocio", "Análisis de negocio guardado.", 40);
@@ -158,6 +161,9 @@ const enrichLeadFlow = ai.defineFlow(
             companyName: lead.empresa,
             businessAnalysis,
         });
+        if (!financialResult.output) {
+            throw new Error("Fase 2 (Financiero) fallida: La IA no devolvió una estructura válida.");
+        }
         const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
         await updateDoc(leadRef, financialAnalysis as any);
         await logEvent("Fase 2: Financiero", "Métricas financieras guardadas.", 70);
@@ -169,6 +175,9 @@ const enrichLeadFlow = ai.defineFlow(
             companyName: lead.empresa,
             fullAnalysis,
         });
+        if (!riskAndScoreResult.output) {
+            throw new Error("Fase 3 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
+        }
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
         await updateDoc(leadRef, riskAndScore as any);
         await logEvent("Fase 3: Riesgo y Score", "Score y riesgo final guardados.", 95);
@@ -190,6 +199,7 @@ const enrichLeadFlow = ai.defineFlow(
             enrichmentStep: 'Error',
         });
         console.error(`[enrichLeadFlow] Error processing lead ${leadId}:`, e);
+        // Re-throw the error so the calling action knows it failed
         throw e;
     }
   }
