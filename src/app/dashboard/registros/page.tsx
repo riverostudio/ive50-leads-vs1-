@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -63,18 +62,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { StyledCard } from '@/components/ui/styled-card';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import {
     Dialog,
     DialogContent,
@@ -99,8 +87,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Slider } from '@/components/ui/slider';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { runLeadEnrichment } from './actions';
 import { Badge } from '@/components/ui/badge';
@@ -171,7 +157,7 @@ export const IcpChecklistItem = ({
   value: 'true' | 'false' | 'unknown' | boolean | undefined;
   tooltip?: string;
 }) => {
-  const safeValue = value === true ? 'true' : value === false ? 'false' : value || 'unknown';
+  const safeValue = value === true ? 'true' : value === false ? 'false' : (value || 'unknown');
 
   const statusClasses = {
     true: 'bg-emerald-500/10 text-emerald-600',
@@ -337,12 +323,12 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
 }
 
 const InfoCard = ({ icon: Icon, title, children, className }: { icon: React.ElementType, title: string, children: React.ReactNode, className?: string }) => (
-    <StyledCard className={cn("p-4", className)}>
+    <div className={cn("bg-card/80 border border-border rounded-xl p-4 shadow-sm", className)}>
         <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
             <Icon className="w-5 h-5 text-primary" /> {title}
         </h3>
         {children}
-    </StyledCard>
+    </div>
 );
 
 const TrendIndicator = ({ value }: { value: number | undefined }) => {
@@ -359,7 +345,7 @@ const TrendIndicator = ({ value }: { value: number | undefined }) => {
 };
 
 const RiskGauge = ({ score }: { score: number | undefined }) => {
-    if (score === undefined || score === null) return <div className='text-center text-muted-foreground'>N/A</div>;
+    if (score === undefined || score === null) return <div className='text-center text-muted-foreground py-8'>N/A</div>;
     const [animatedScore, setAnimatedScore] = useState(0);
     useEffect(() => {
         const animation = requestAnimationFrame(() => setAnimatedScore(score));
@@ -394,7 +380,7 @@ const RiskGauge = ({ score }: { score: number | undefined }) => {
     );
 };
 
-const EvidencePopover = ({ evidenceIds, sources }: { evidenceIds: string[]; sources: Fuente[] }) => {
+const EvidencePopover = ({ evidenceIds, sources }: { evidenceIds?: string[]; sources: Fuente[] }) => {
   if (!evidenceIds || evidenceIds.length === 0) return null;
 
   const relevantSources = sources.filter(s => evidenceIds.includes(s.id));
@@ -436,11 +422,27 @@ const EvidencePopover = ({ evidenceIds, sources }: { evidenceIds: string[]; sour
 };
 
 
-const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { label: string; value: string | React.ReactNode; icon?: React.ElementType; tooltip?: string, metric?: Metric<any>, sources?: Fuente[] }) => {
-  if (!value && typeof value !== 'number' && typeof value !== 'boolean' && (!metric || metric.value === undefined)) return null;
+const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { label: string; value?: string | React.ReactNode; icon?: React.ElementType; tooltip?: string, metric?: Metric<any>, sources?: Fuente[] }) => {
+    
+  let displayValue: React.ReactNode = value;
+  
+  if (metric?.value !== undefined && metric.value !== null) {
+     if (typeof metric.value === 'boolean') {
+        displayValue = metric.value ? 'Sí' : 'No';
+     } else if (metric.value === 'true' || metric.value === 'false' || metric.value === 'unknown') {
+         const map = { 'true': 'Sí', 'false': 'No', 'unknown': '?' };
+         displayValue = map[metric.value as keyof typeof map];
+     } else if (Array.isArray(metric.value)) {
+        displayValue = metric.value.join(', ');
+     }
+      else {
+        displayValue = String(metric.value);
+      }
+  }
 
-  const displayValue = metric?.value !== undefined ? String(metric.value) === 'true' ? 'Sí' : String(metric.value) === 'false' ? 'No' : metric.value : value;
-
+  if (displayValue === undefined || displayValue === null || displayValue === '') {
+      displayValue = <span className="text-muted-foreground/70">N/A</span>;
+  }
 
   const content = (
     <div className="flex items-start gap-3 text-sm py-1.5 border-b border-border/50">
@@ -495,7 +497,18 @@ const MetricItem = ({ label, value, metric, isCurrency = false, tooltip, sources
 };
 
 const RiskMetricItem = ({ label, value, metric, children, tooltip, sources }: { label: string, value?: React.ReactNode, metric?: Metric<any>, children?: React.ReactNode, tooltip?: string, sources?: Fuente[] }) => {
-    const displayValue = metric?.value !== undefined ? metric.value : (value ?? children);
+    let displayValue: React.ReactNode = children || value;
+    if (metric?.value !== undefined) {
+        if (typeof metric.value === 'boolean') {
+            displayValue = metric.value ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>;
+        } else if (typeof metric.value === 'object' && metric.value !== null && 'existe' in metric.value) {
+            const exists = (metric.value as { existe: boolean }).existe;
+            displayValue = exists ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>;
+        }
+        else {
+           displayValue = String(metric.value);
+        }
+    }
     
     const content = (
         <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
@@ -614,15 +627,21 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         });
     };
     
-    const fin = lead.metricasFinancieras;
-    const risk = lead.metricasRiesgo;
-    const evid = lead.evidencias;
-    const logist = lead.logistica;
-    const exclus = lead.exclusiones;
-    const peso = lead.pesoVolumetrico;
-    const contact = lead.contactabilidad;
-    const op = lead.estadoOperativo;
-    const sources = lead.fuentes || [];
+    const { 
+        metricasFinancieras: fin, 
+        metricasRiesgo: risk,
+        evidencias: evid,
+        logistica: logist,
+        exclusiones: exclus,
+        contactabilidad: contact,
+        estadoOperativo: op,
+        fuentes,
+        callPrep,
+        scoreBreakdown,
+        resumen,
+        icpFit
+    } = lead;
+    const sources = fuentes || [];
 
   return (
     <div className="h-full flex flex-col bg-secondary/30">
@@ -681,15 +700,6 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     {lead.zona}
                 </span>
            </div>
-           {needsEnrichment && (
-              <div className="text-right">
-                  <Button onClick={handleEnrich} disabled={isEnrichingNow}>
-                      {isEnrichingNow ? <Loader2 className='w-4 h-4 mr-2 animate-spin' /> : <Sparkles className='w-4 h-4 mr-2' />}
-                      {isEnrichingNow ? 'Investigando...' : 'Investigación Completa'}
-                  </Button>
-                  <p className="text-xs text-muted-foreground mt-1 pr-1">Genera la ficha completa y evidencias</p>
-              </div>
-          )}
         </div>
       </div>
 
@@ -719,209 +729,209 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             </InfoCard>
         )}
 
-        {needsEnrichment && !isEnrichingNow && (
-            <div className='text-center text-muted-foreground p-8 bg-card rounded-lg border border-dashed'>
-                <Bot className='w-12 h-12 mx-auto mb-2 text-primary/50' />
-                <h3 className='font-semibold text-lg text-foreground'>Ficha Preliminar</h3>
-                <p className='text-sm mt-1 max-w-sm mx-auto'>Este es un lead prospectado. Haz clic en "Investigación Completa" para obtener el análisis profundo y el score definitivo.</p>
-                {lead.decision?.razon && (
-                <div className='mt-4 p-3 bg-secondary/50 rounded-md border text-left'>
-                    <p className='text-sm font-semibold text-foreground'>Justificación Preliminar de la IA:</p>
-                    <p className='text-sm italic text-muted-foreground'>"{lead.decision.razon}"</p>
-                </div>
-                )}
-            </div>
+        {needsEnrichment && (
+          <div className="p-4 bg-card rounded-lg border border-dashed border-primary">
+            <h3 className="font-semibold text-lg text-foreground">Ficha Preliminar</h3>
+            <p className="text-sm mt-1 text-muted-foreground">Este es un lead prospectado. Haz clic en "Investigación Completa" para obtener el análisis profundo y el score definitivo.</p>
+             {lead.decision?.razon && (
+                <div className='mt-3 text-sm italic border-l-2 pl-2'>"{lead.decision.razon}"</div>
+            )}
+            <Button onClick={handleEnrich} disabled={isEnrichingNow} className="mt-4 w-full">
+              {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+              {isEnrichingNow ? 'Investigando...' : 'Investigación Completa'}
+            </Button>
+          </div>
         )}
 
-        {isEnriched && (
-        <>
-            {lead.scoreBreakdown && lead.scoreBreakdown.length > 0 && (
-                <InfoCard icon={GitBranch} title="Desglose del Score">
-                    {lead.scoreBreakdown.map(factor => (
-                        <ScoreBreakdownItem key={factor.label} factor={factor} sources={sources} />
-                    ))}
-                </InfoCard>
-            )}
-            
-            <InfoCard icon={FileText} title="Resumen Ejecutivo">
-                <p className="text-sm text-muted-foreground">{lead.resumen?.que_hace || 'No hay datos de resumen.'}</p>
-                <ul className="space-y-2 text-sm mt-3">
-                    <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {lead.resumen?.por_que_encaja || 'No hay datos.'}</li>
-                    <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {lead.resumen?.riesgos || 'No hay datos.'}</li>
-                </ul>
-            </InfoCard>
+        <InfoCard icon={GitBranch} title="Desglose del Score">
+          {(scoreBreakdown && scoreBreakdown.length > 0) ? (
+            scoreBreakdown.map(factor => (
+              <ScoreBreakdownItem key={factor.label} factor={factor} sources={sources} />
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground italic text-center py-4">
+              {isEnriched ? 'No se generó un desglose.' : 'No disponible hasta la investigación completa.'}
+            </p>
+          )}
+        </InfoCard>
+        
+        <InfoCard icon={FileText} title="Resumen Ejecutivo">
+            <p className="text-sm text-muted-foreground">{resumen?.que_hace || 'Análisis pendiente...'}</p>
+            <ul className="space-y-2 text-sm mt-3">
+                <li className='flex items-start gap-2'><CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /><span className='font-semibold'>Encaja:</span> {resumen?.por_que_encaja || 'Análisis pendiente.'}</li>
+                <li className='flex items-start gap-2'><AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" /><span className='font-semibold'>Riesgos:</span> {resumen?.riesgos || 'Análisis pendiente.'}</li>
+            </ul>
+        </InfoCard>
 
-            <InfoCard icon={Target} title="ICP Fit (Checklist)">
-                <div className="space-y-1.5">
-                    <IcpChecklistItem label="Operativa en Madrid" value={lead.icpFit?.madrid_operativo?.value} tooltip="Mide si hay sede/almacén/centro expedición en la zona seleccionada."/>
-                    <IcpChecklistItem label="Actividad Internacional" value={lead.icpFit?.internacional?.value} tooltip="Mide señales de envíos fuera de España (export/import)." />
-                    <IcpChecklistItem label="Formato Parcel" value={lead.icpFit?.parcel_fit?.value} tooltip="Mide la compatibilidad general con paquetería parcel (no freight)." />
-                    <IcpChecklistItem label="Exclusiones Detectadas" value={lead.icpFit?.exclusiones_detectadas} tooltip="Revisa la sección de exclusiones para más detalle." />
+        <InfoCard icon={Target} title="ICP Fit (Checklist)">
+            <div className="space-y-1.5">
+                <IcpChecklistItem label="Operativa en Madrid" value={icpFit?.madrid_operativo?.value} tooltip="Mide si hay sede/almacén/centro expedición en la zona seleccionada."/>
+                <IcpChecklistItem label="Actividad Internacional" value={icpFit?.internacional?.value} tooltip="Mide señales de envíos fuera de España (export/import)." />
+                <IcpChecklistItem label="Formato Parcel" value={icpFit?.parcel_fit?.value} tooltip="Mide la compatibilidad general con paquetería parcel (no freight)." />
+                <IcpChecklistItem label="Exclusiones Detectadas" value={icpFit?.exclusiones_detectadas} tooltip="Revisa la sección de exclusiones para más detalle." />
+            </div>
+        </InfoCard>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+            <InfoCard icon={MousePointerClick} title="Evidencias Digitales">
+                <div className="space-y-1">
+                    <DataPoint icon={Code} label="Stack E-commerce" metric={evid?.stack_ecommerce} sources={sources} tooltip="Mide la plataforma/tecnología (señal de ecom)." />
+                    <DataPoint icon={Languages} label="Idiomas Web" metric={evid?.idiomas} sources={sources} tooltip="Mide el nivel de internacionalización." />
+                    <DataPoint icon={Globe} label="Página de Envíos" metric={evid?.shipping_page} sources={sources} tooltip="Mide si hay información de shipping." />
+                    <DataPoint icon={Package} label="Página de Devoluciones" metric={evid?.returns_page} sources={sources} tooltip="Mide si gestionan returns (típico alto volumen)." />
+                    <DataPoint icon={Truck} label="Ofrece Tracking" metric={evid?.tracking} sources={sources} tooltip="Mide si ofrecen seguimiento (madurez logística)." />
+                    <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" metric={evid?.señales_almacen} sources={sources} tooltip="Mide ofertas de logística/warehouse (proxy de actividad)." />
+                    <DataPoint icon={Handshake} label="Partner 3PL Detectado" metric={evid?.partner_3pl} sources={sources} tooltip="Mide si usan fulfillment/operador logístico." />
                 </div>
             </InfoCard>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-                <InfoCard icon={MousePointerClick} title="Evidencias Digitales">
-                    <div className="space-y-1">
-                        <DataPoint icon={Code} label="Stack E-commerce" value={evid?.stack_ecommerce?.value || 'No detectado'} metric={evid?.stack_ecommerce} sources={sources} tooltip="Mide la plataforma/tecnología (señal de ecom)." />
-                        <DataPoint icon={Languages} label="Idiomas Web" value={(Array.isArray(evid?.idiomas?.value) ? evid.idiomas.value.join(', ') : '') || 'N/A'} metric={evid?.idiomas} sources={sources} tooltip="Mide el nivel de internacionalización." />
-                        <DataPoint icon={Globe} label="Página de Envíos" value={evid?.shipping_page?.value} metric={evid?.shipping_page} sources={sources} tooltip="Mide si hay información de shipping." />
-                        <DataPoint icon={Package} label="Página de Devoluciones" value={evid?.returns_page?.value} metric={evid?.returns_page} sources={sources} tooltip="Mide si gestionan returns (típico alto volumen)." />
-                        <DataPoint icon={Truck} label="Ofrece Tracking" value={evid?.tracking?.value} metric={evid?.tracking} sources={sources} tooltip="Mide si ofrecen seguimiento (madurez logística)." />
-                        <DataPoint icon={Warehouse} label="Ofertas Empleo Logístico" value={evid?.señales_almacen?.value} metric={evid?.señales_almacen} sources={sources} tooltip="Mide ofertas de logística/warehouse (proxy de actividad)." />
-                        <DataPoint icon={Handshake} label="Partner 3PL Detectado" value={evid?.partner_3pl?.value} metric={evid?.partner_3pl} sources={sources} tooltip="Mide si usan fulfillment/operador logístico." />
-                    </div>
-                </InfoCard>
-                <InfoCard icon={GitBranch} title="Análisis Logístico">
-                    <div className="space-y-1">
-                        <DataPoint icon={TrendingUp} label="Tier de Volumen" value={logist?.volumen_estimado_tier?.value || 'unknown'} metric={logist?.volumen_estimado_tier} sources={sources} tooltip="Mide el rango de paquetes/día." />
-                        <DataPoint icon={Users} label="Tipo de Cliente" value={logist?.tipo_cliente?.value || 'N/A'} metric={logist?.tipo_cliente} sources={sources} tooltip="Mide el modelo operativo (B2B/B2C/Mixto)." />
-                        <DataPoint icon={MapPin} label="Destino Probable" value={logist?.destino_probable?.value || 'N/A'} metric={logist?.destino_probable} sources={sources} tooltip="Mide los países/zonas objetivo (inferido)." />
-                        <DataPoint icon={Package} label="Producto Probable" value={logist?.producto_probable?.value || 'N/A'} metric={logist?.producto_probable} sources={sources} tooltip="Mide el tipo de mercancía (inferido)." />
-                        <DataPoint icon={AlertTriangle} label="Red Flags Logísticas" value={logist?.red_flags?.value || 'Ninguna'} metric={logist?.red_flags} sources={sources} tooltip="Mide alertas que bajan la calidad del lead." />
-                        <DataPoint icon={Anchor} label="Flujo Internacional" value={logist?.flujo_internacional?.value || 'unknown'} metric={logist?.flujo_internacional} sources={sources} tooltip="Mide el tipo de flujo (export/import/both)." />
-                        <DataPoint icon={Car} label="Carriers Detectados" value={(Array.isArray(logist?.carriers_detectados?.value) ? logist.carriers_detectados.value.join(', ') : '') || 'N/A'} metric={logist?.carriers_detectados} sources={sources} tooltip="Mide qué transportistas aparecen en web/políticas/checkout." />
-                    </div>
-                </InfoCard>
-            </div>
-            
-            <InfoCard icon={ShieldOff} title="Exclusiones y Carga">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
-                    <IcpChecklistItem label="Mercancía Peligrosa (DGR)" value={exclus?.dgr_mercancia_peligrosa?.value} tooltip="Excluir si se detectan señales de mercancía peligrosa." />
-                    <IcpChecklistItem label="Cadena de Frío" value={exclus?.cadena_frio?.value} tooltip="Excluir si requiere temperatura controlada." />
-                    <IcpChecklistItem label="Alimentación Fresca" value={exclus?.alimentacion_fresca?.value} tooltip="Excluir si es producto fresco." />
-                    <IcpChecklistItem label="Carga Industrial Pesada" value={exclus?.carga_industrial_pesada?.value} tooltip="Normalmente no es paquetería." />
-                    <IcpChecklistItem label="Paletización Sistemática" value={exclus?.paletizacion_sistematica?.value} tooltip="Excluir si operan con palets como norma." />
-                    <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={exclus?.señales_freight?.value} tooltip="Excluir si aparece carga/FTL/LTL." />
+            <InfoCard icon={GitBranch} title="Análisis Logístico">
+                <div className="space-y-1">
+                    <DataPoint icon={TrendingUp} label="Tier de Volumen" metric={logist?.volumen_estimado_tier} sources={sources} tooltip="Mide el rango de paquetes/día." />
+                    <DataPoint icon={Users} label="Tipo de Cliente" metric={logist?.tipo_cliente} sources={sources} tooltip="Mide el modelo operativo (B2B/B2C/Mixto)." />
+                    <DataPoint icon={MapPin} label="Destino Probable" metric={logist?.destino_probable} sources={sources} tooltip="Mide los países/zonas objetivo (inferido)." />
+                    <DataPoint icon={Package} label="Producto Probable" metric={logist?.producto_probable} sources={sources} tooltip="Mide el tipo de mercancía (inferido)." />
+                    <DataPoint icon={AlertTriangle} label="Red Flags Logísticas" metric={logist?.red_flags} sources={sources} tooltip="Mide alertas que bajan la calidad del lead." />
+                    <DataPoint icon={Anchor} label="Flujo Internacional" metric={logist?.flujo_internacional} sources={sources} tooltip="Mide el tipo de flujo (export/import/both)." />
+                    <DataPoint icon={Car} label="Carriers Detectados" metric={logist?.carriers_detectados} sources={sources} tooltip="Mide qué transportistas aparecen en web/políticas/checkout." />
                 </div>
             </InfoCard>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-                <InfoCard icon={BarChart} title="Salud Financiera">
-                    <MetricItem label="Facturación Anual" value={fin?.facturacionAnual?.value ?? lead.facturacionAnual} metric={fin?.facturacionAnual} sources={sources} isCurrency tooltip="Tamaño y capacidad de pago."/>
-                    <MetricItem label="Beneficio Neto" metric={fin?.resultadoEjercicio} sources={sources} isCurrency tooltip="Mide la rentabilidad real."/>
-                    <MetricItem label="EBITDA" metric={fin?.ebitda} sources={sources} isCurrency tooltip="Beneficio antes de intereses, impuestos, etc."/>
-                    <MetricItem label="Activo Total" metric={fin?.activoTotal} sources={sources} isCurrency tooltip="Valor total de los bienes de la empresa."/>
-                    <MetricItem label="Patrimonio Neto" metric={fin?.patrimonioNeto} sources={sources} isCurrency tooltip="Capital propio de la empresa."/>
-                    <MetricItem label="Deuda Financiera" metric={fin?.deudaFinanciera} sources={sources} isCurrency tooltip="Nivel de endeudamiento."/>
-                    <MetricItem label="Fondo de Maniobra" metric={fin?.fondoManiobra} sources={sources} isCurrency tooltip="Liquidez a corto plazo."/>
-                    <RiskMetricItem label="Crec. Ventas" tooltip="Crecimiento de la facturación respecto al año anterior.">
-                        <TrendIndicator value={fin?.crecimientoVentas?.value} />
-                    </RiskMetricItem>
-                    <RiskMetricItem label="Crec. Beneficios" tooltip="Crecimiento del beneficio neto.">
-                        <TrendIndicator value={fin?.crecimientoBeneficios?.value} />
-                    </RiskMetricItem>
-                </InfoCard>
-                <InfoCard icon={Shield} title="Indicadores de Riesgo">
-                    <div className="mb-2">
-                        <RiskGauge score={risk?.ratingPredictivo?.value} />
-                    </div>
-                    <RiskMetricItem label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa.">
-                        <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
-                    </RiskMetricItem>
-                    <RiskMetricItem label="Retraso Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Media de días que tarda la empresa en pagar sus facturas.">
-                        <span>{risk?.paydex?.value || 'N/A'} días</span>
-                    </RiskMetricItem>
-                    <RiskMetricItem label="Impagos Registrados" metric={risk?.impagosRegistrados} sources={sources} tooltip="Indica si existen deudas impagadas registradas oficialmente.">
-                        {(risk?.impagosRegistrados?.value?.existe === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.impagosRegistrados?.value?.existe ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
-                    </RiskMetricItem>
-                    <RiskMetricItem label="Reclamaciones Adm." metric={risk?.reclamacionesAdministrativas} sources={sources} tooltip="Indica si la empresa tiene reclamaciones de organismos públicos.">
-                        {(risk?.reclamacionesAdministrativas?.value === undefined) ? <span className='text-muted-foreground/70'>N/A</span> : risk?.reclamacionesAdministrativas?.value ? <XCircle className="text-red-500"/> : <CheckCircle className="text-emerald-500"/>}
-                    </RiskMetricItem>
-                </InfoCard>
+        </div>
+        
+        <InfoCard icon={ShieldOff} title="Exclusiones y Carga">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                <IcpChecklistItem label="Mercancía Peligrosa (DGR)" value={exclus?.dgr_mercancia_peligrosa?.value} tooltip="Excluir si se detectan señales de mercancía peligrosa." />
+                <IcpChecklistItem label="Cadena de Frío" value={exclus?.cadena_frio?.value} tooltip="Excluir si requiere temperatura controlada." />
+                <IcpChecklistItem label="Alimentación Fresca" value={exclus?.alimentacion_fresca?.value} tooltip="Excluir si es producto fresco." />
+                <IcpChecklistItem label="Carga Industrial Pesada" value={exclus?.carga_industrial_pesada?.value} tooltip="Normalmente no es paquetería." />
+                <IcpChecklistItem label="Paletización Sistemática" value={exclus?.paletizacion_sistematica?.value} tooltip="Excluir si operan con palets como norma." />
+                <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={exclus?.señales_freight?.value} tooltip="Excluir si aparece carga/FTL/LTL." />
             </div>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-                <InfoCard icon={PhoneForwarded} title="Contactabilidad">
-                    <DataPoint icon={CheckCircle} label="Nivel de Preparación" value={contact?.call_readiness?.value ? `${contact.call_readiness.value}/100` : 'N/A'} metric={contact?.call_readiness} sources={sources} tooltip="Puntuación que mide si el lead está listo para ser contactado." />
-                    <DataPoint icon={Phone} label="Teléfono Público" value={contact?.canales?.telefono_publico?.value} metric={contact?.canales?.telefono_publico} sources={sources} tooltip="Indica si se ha encontrado un teléfono de contacto público." />
-                    <DataPoint icon={Mail} label="Email Público" value={contact?.canales?.email_publico?.value} metric={contact?.canales?.email_publico} sources={sources} tooltip="Indica si se ha encontrado un email de contacto público." />
-                    <DataPoint icon={NotebookText} label="Formulario de Contacto" value={contact?.canales?.formulario_contacto?.value} metric={contact?.canales?.formulario_contacto} sources={sources} tooltip="Indica si la web tiene un formulario de contacto." />
-                    <DataPoint icon={Linkedin} label="LinkedIn" value={contact?.canales?.linkedin?.value} metric={contact?.canales?.linkedin} sources={sources} tooltip="Indica si la empresa tiene perfil en LinkedIn."/>
-                </InfoCard>
-                <InfoCard icon={Activity} title="Estado Operativo">
-                    <DataPoint icon={Activity} label="Estado" value={op?.status?.value || 'unclear'} metric={op?.status} sources={sources} tooltip="Estado real de la empresa cruzando múltiples señales."/>
-                    <DataPoint icon={Globe} label="Web Activa" value={op?.website_alive?.value} metric={op?.website_alive} sources={sources} tooltip="La web responde y muestra actividad reciente."/>
-                    <DataPoint icon={Sparkles} label="Señales Recientes" value={op?.señales_recientes?.value} metric={op?.señales_recientes} sources={sources} tooltip="Noticias, posts o actualizaciones recientes."/>
-                    <DataPoint icon={Briefcase} label="Contratación Reciente" value={op?.hiring_signals_recientes?.value} metric={op?.hiring_signals_recientes} sources={sources} tooltip="Ofertas de empleo recientes."/>
-                    <DataPoint icon={AlertTriangle} label="Conflictos de Datos" value={(Array.isArray(op?.conflict_flags?.value) ? op.conflict_flags.value.join(', ') : '') || 'Ninguno'} metric={op?.conflict_flags} sources={sources} tooltip="Contradicciones entre la base de datos y la web." />
-                </InfoCard>
-            </div>
+        </InfoCard>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+            <InfoCard icon={BarChart} title="Salud Financiera">
+                <MetricItem label="Facturación Anual" value={fin?.facturacionAnual?.value ?? lead.facturacionAnual} metric={fin?.facturacionAnual} sources={sources} isCurrency tooltip="Tamaño y capacidad de pago."/>
+                <MetricItem label="Beneficio Neto" metric={fin?.resultadoEjercicio} sources={sources} isCurrency tooltip="Mide la rentabilidad real."/>
+                <MetricItem label="EBITDA" metric={fin?.ebitda} sources={sources} isCurrency tooltip="Beneficio antes de intereses, impuestos, etc."/>
+                <MetricItem label="Activo Total" metric={fin?.activoTotal} sources={sources} isCurrency tooltip="Valor total de los bienes de la empresa."/>
+                <MetricItem label="Patrimonio Neto" metric={fin?.patrimonioNeto} sources={sources} isCurrency tooltip="Capital propio de la empresa."/>
+                <MetricItem label="Deuda Financiera" metric={fin?.deudaFinanciera} sources={sources} isCurrency tooltip="Nivel de endeudamiento."/>
+                <MetricItem label="Fondo de Maniobra" metric={fin?.fondoManiobra} sources={sources} isCurrency tooltip="Liquidez a corto plazo."/>
+                <RiskMetricItem label="Crec. Ventas" tooltip="Crecimiento de la facturación respecto al año anterior.">
+                    <TrendIndicator value={fin?.crecimientoVentas?.value} />
+                </RiskMetricItem>
+                <RiskMetricItem label="Crec. Beneficios" tooltip="Crecimiento del beneficio neto.">
+                    <TrendIndicator value={fin?.crecimientoBeneficios?.value} />
+                </RiskMetricItem>
+            </InfoCard>
+            <InfoCard icon={Shield} title="Indicadores de Riesgo">
+                <div className="mb-2">
+                    <RiskGauge score={risk?.ratingPredictivo?.value} />
+                </div>
+                <RiskMetricItem label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa.">
+                    <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
+                </RiskMetricItem>
+                <RiskMetricItem label="Retraso Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Media de días que tarda la empresa en pagar sus facturas.">
+                    <span>{risk?.paydex?.value ? `${risk.paydex.value} días` : 'N/A'}</span>
+                </RiskMetricItem>
+                <RiskMetricItem label="Impagos Registrados" metric={risk?.impagosRegistrados} sources={sources} tooltip="Indica si existen deudas impagadas registradas oficialmente." />
+                <RiskMetricItem label="Reclamaciones Adm." metric={risk?.reclamacionesAdministrativas} sources={sources} tooltip="Indica si la empresa tiene reclamaciones de organismos públicos." />
+            </InfoCard>
+        </div>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+            <InfoCard icon={PhoneForwarded} title="Contactabilidad">
+                <DataPoint icon={CheckCircle} label="Nivel de Preparación" metric={contact?.call_readiness} sources={sources} tooltip="Puntuación que mide si el lead está listo para ser contactado." />
+                <DataPoint icon={Phone} label="Teléfono Público" metric={contact?.canales?.telefono_publico} sources={sources} tooltip="Indica si se ha encontrado un teléfono de contacto público." />
+                <DataPoint icon={Mail} label="Email Público" metric={contact?.canales?.email_publico} sources={sources} tooltip="Indica si se ha encontrado un email de contacto público." />
+                <DataPoint icon={NotebookText} label="Formulario de Contacto" metric={contact?.canales?.formulario_contacto} sources={sources} tooltip="Indica si la web tiene un formulario de contacto." />
+                <DataPoint icon={Linkedin} label="LinkedIn" metric={contact?.canales?.linkedin} sources={sources} tooltip="Indica si la empresa tiene perfil en LinkedIn."/>
+            </InfoCard>
+            <InfoCard icon={Activity} title="Estado Operativo">
+                <DataPoint icon={Activity} label="Estado" metric={op?.status} sources={sources} tooltip="Estado real de la empresa cruzando múltiples señales."/>
+                <DataPoint icon={Globe} label="Web Activa" metric={op?.website_alive} sources={sources} tooltip="La web responde y muestra actividad reciente."/>
+                <DataPoint icon={Sparkles} label="Señales Recientes" metric={op?.señales_recientes} sources={sources} tooltip="Noticias, posts o actualizaciones recientes."/>
+                <DataPoint icon={Briefcase} label="Contratación Reciente" metric={op?.hiring_signals_recientes} sources={sources} tooltip="Ofertas de empleo recientes."/>
+                <DataPoint icon={AlertTriangle} label="Conflictos de Datos" metric={op?.conflict_flags} sources={sources} tooltip="Contradicciones entre la base de datos y la web." />
+            </InfoCard>
+        </div>
 
-            <InfoCard icon={Handshake} title="Inteligencia de Contacto">
-                <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
+        <InfoCard icon={Handshake} title="Inteligencia de Contacto">
+            <div className="p-3 bg-secondary/50 rounded-lg border space-y-3 text-sm">
+                <div>
+                    <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
+                    <p className="font-semibold text-foreground text-base">{callPrep?.contacto_sugerido || 'Análisis pendiente...'}</p>
+                </div>
+                {callPrep?.linkedinDirectivos && callPrep.linkedinDirectivos.length > 0 ? (
                     <div>
-                        <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
-                        <p className="font-semibold text-foreground text-base">{lead.callPrep?.contacto_sugerido || 'No disponible'}</p>
-                    </div>
-                    {lead.callPrep?.linkedinDirectivos && lead.callPrep.linkedinDirectivos.length > 0 && (
-                        <div>
-                            <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
-                            <div className="flex flex-wrap gap-2 mt-1">
-                                {lead.callPrep.linkedinDirectivos.map((url, i) => (
-                                    <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 font-semibold">Perfil {i+1}</a>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                    <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
-                        <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
-                        <p className='text-sm text-foreground/90'>{lead.callPrep?.guion || 'No disponible'}</p>
-                    </div>
-                </div>
-            </InfoCard>
-            
-            <InfoCard icon={NotebookText} title="Historial y Notas">
-                <div className="space-y-3">
-                    <div className="space-y-2">
-                        <Textarea 
-                            value={newNote}
-                            onChange={(e) => setNewNote(e.target.value)}
-                            className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
-                            rows={3} 
-                            placeholder="Añadir notas de la llamada, próxima acción..."
-                        />
-                        <Button onClick={handleSaveNote} size="sm" className="w-full">
-                            <Save className="w-4 h-4 mr-2" /> Guardar Nota
-                        </Button>
-                    </div>
-                    
-                    {(lead.historial && lead.historial.length > 0) ? (
-                        <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-                            {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
-                                <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
-                                    <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
-                                    <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
-                                        <User className="w-3 h-3" /> {item.usuario}
-                                        <span className="text-muted-foreground/50">•</span>
-                                        <Calendar className="w-3 h-3" /> {format(parseISO(item.fecha), "d MMM yyyy, HH:mm", { locale: es })}
-                                    </p>
-                                </div>
+                        <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                            {callPrep.linkedinDirectivos.map((url, i) => (
+                                <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 font-semibold">Perfil {i+1}</a>
                             ))}
                         </div>
-                    ) : (
-                        <div className="text-sm text-center text-muted-foreground italic py-4">
-                            No hay acciones previas.
-                        </div>
-                    )}
-                </div>
-            </InfoCard>
-
-            {sources.length > 0 && (
-            <InfoCard icon={FileBadge} title="Fuentes Usadas en este Análisis">
-                <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-                {sources.map((source, index) => (
-                    <div key={`${source.id}-${index}`} className="text-xs p-2 border rounded-md bg-secondary/30">
-                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline truncate block">{source.nombre}</a>
-                    <p className="text-muted-foreground truncate">{source.url}</p>
                     </div>
-                ))}
+                ) : (
+                    isEnriched && <div>
+                        <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
+                        <p className="text-sm text-muted-foreground italic">No se encontraron perfiles relevantes.</p>
+                    </div>
+                )}
+                <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
+                    <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
+                    <p className='text-sm text-foreground/90'>{callPrep?.guion || 'Análisis pendiente...'}</p>
                 </div>
-            </InfoCard>
-            )}
-        </>
-        )}
+            </div>
+        </InfoCard>
+        
+        <InfoCard icon={NotebookText} title="Historial y Notas">
+            <div className="space-y-3">
+                <div className="space-y-2">
+                    <Textarea 
+                        value={newNote}
+                        onChange={(e) => setNewNote(e.target.value)}
+                        className="w-full bg-secondary/50 border-border rounded-lg p-2 text-sm" 
+                        rows={3} 
+                        placeholder="Añadir notas de la llamada, próxima acción..."
+                    />
+                    <Button onClick={handleSaveNote} size="sm" className="w-full">
+                        <Save className="w-4 h-4 mr-2" /> Guardar Nota
+                    </Button>
+                </div>
+                
+                {(lead.historial && lead.historial.length > 0) ? (
+                    <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+                        {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
+                            <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
+                                <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
+                                <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
+                                    <User className="w-3 h-3" /> {item.usuario}
+                                    <span className="text-muted-foreground/50">•</span>
+                                    <Calendar className="w-3 h-3" /> {format(parseISO(item.fecha), "d MMM yyyy, HH:mm", { locale: es })}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-sm text-center text-muted-foreground italic py-4">
+                        No hay acciones previas.
+                    </div>
+                )}
+            </div>
+        </InfoCard>
 
+        {sources.length > 0 && (
+        <InfoCard icon={FileBadge} title="Fuentes Usadas en este Análisis">
+            <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+            {sources.map((source, index) => (
+                <div key={`${source.id}-${index}`} className="text-xs p-2 border rounded-md bg-secondary/30">
+                <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline truncate block">{source.nombre}</a>
+                <p className="text-muted-foreground truncate">{source.url}</p>
+                </div>
+            ))}
+            </div>
+        </InfoCard>
+        )}
       </div>
     </div>
   );
@@ -1027,7 +1037,6 @@ function RegistrosPage() {
 
   const [localLeads, setLocalLeads] = useState<Lead[]>([]);
   
-  const { toast } = useToast();
   const isMobile = useIsMobile();
 
   const defaultFilters = {
@@ -1227,3 +1236,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
