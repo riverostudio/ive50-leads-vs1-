@@ -1,7 +1,7 @@
 
 'use server';
 
-import { runLeadEnrichment as enrichLeadFlow } from '@/ai/flows/enrich-lead-flow';
+import { enrichLeadFlow } from '@/ai/flows/enrich-lead-flow';
 
 export async function runLeadEnrichment(leadId: string): Promise<{ data?: string; error?: string }> {
     try {
