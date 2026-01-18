@@ -32,7 +32,7 @@ Contenido de su Web (primeras 15000 palabras):
 {{websiteContent}}
 """
 
-Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé extremadamente detallado y preciso. Basa tus respuestas únicamente en el contenido de la web. Para cada métrica, intenta encontrar evidencias (snippets) y puntúa tu confianza.
+Analiza el contenido y rellena TODOS y CADA UNO de los campos del esquema JSON proporcionado. Es de vital importancia que la respuesta JSON contenga todas las claves definidas en el esquema, incluso si el valor es nulo o no has encontrado información. No omitas ninguna sección, objeto o campo.
 
 - score: Recalcula el score de 0 a 100 basado en TODA la información que tienes ahora. Un e-commerce con volumen y financieramente sano debería tener un score alto.
 - scoreBreakdown: Desglosa el impacto de los factores clave en el score final.
@@ -47,7 +47,7 @@ Analiza el contenido y rellena TODOS los campos del siguiente esquema JSON. Sé 
 - callPrep: Investiga a fondo para sugerir un contacto (puesto o persona), un guion de llamada y el perfil de LinkedIn de la empresa.
 - fuentes: Genera una lista de URLs importantes encontradas en el sitio.
 
-Genera una respuesta JSON válida que se ajuste al esquema proporcionado.`,
+Genera una respuesta JSON válida y COMPLETA que se ajuste perfectamente al esquema proporcionado.`,
 });
 
 
@@ -103,7 +103,6 @@ const enrichLeadFlow = ai.defineFlow(
         // Step 2: AI Analysis
         await logEvent("Análisis IA", "La IA está procesando el contenido.", 60);
         
-        // Extract existing data to provide context to the prompt
         const { score, decision, resumen, icpFit, evidencias, logistica, exclusiones, callPrep } = lead;
         const currentLeadData = { score, decision, resumen, icpFit, evidencias, logistica, exclusiones, callPrep };
 
@@ -115,14 +114,22 @@ const enrichLeadFlow = ai.defineFlow(
 
         const enrichmentOutput = enrichmentResult.output;
         if (!enrichmentOutput) {
-            throw new Error('El modelo de IA no devolvió una respuesta de enriquecimiento válida.');
+            throw new Error('El modelo de IA no devolvió una respuesta.');
         }
-        await logEvent("Análisis IA", "Análisis de IA completado.", 80);
+
+        // Step 2.5: Validate AI Output
+        const validation = LeadEnrichmentSchema.safeParse(enrichmentOutput);
+        if (!validation.success) {
+            console.error("AI output validation failed:", validation.error.issues);
+            throw new Error(`La respuesta de la IA no tiene el formato esperado. Errores: ${validation.error.issues.map(i => i.path.join('.') + ': ' + i.message).join(', ')}`);
+        }
+
+        const validatedData = validation.data;
+        await logEvent("Análisis IA", "Análisis de IA completado y validado.", 80);
 
         // Step 3: Save results
         const updatedData: LeadEnrichment & { enriquecidoEn: string; enrichmentStatus: 'done'; enrichmentProgress: number; enrichmentStep: string; } = {
-            ...enrichmentOutput,
-            // Status fields
+            ...validatedData,
             enriquecidoEn: new Date().toISOString(),
             enrichmentStatus: 'done' as const,
             enrichmentProgress: 100,
@@ -139,7 +146,6 @@ const enrichLeadFlow = ai.defineFlow(
             enrichmentStep: 'Error',
         });
         console.error(`[enrichLeadFlow] Error processing lead ${leadId}:`, e);
-        // Let Genkit handle the error propagation, which will be caught by the client.
         throw e;
     }
   }
@@ -147,6 +153,5 @@ const enrichLeadFlow = ai.defineFlow(
 
 
 export async function runLeadEnrichment(input: EnrichLeadInput): Promise<void> {
-    // This wrapper is now awaited by the server action.
     await enrichLeadFlow(input);
 }
