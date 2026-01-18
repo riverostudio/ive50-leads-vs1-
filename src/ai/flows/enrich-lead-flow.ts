@@ -106,7 +106,8 @@ Contenido Web (primeras 25000 palabras):
 """
 {{websiteContent}}
 """
-Rellena TODOS los campos del esquema JSON: contactabilidad, callPrep. Si no encuentras una URL válida para el campo 'linkedin_empresa', omite ese campo en la respuesta.`,
+Rellena TODOS los campos del esquema JSON: contactabilidad, callPrep. 
+IMPORTANTE: Si no encuentras una URL de LinkedIn válida para el campo 'linkedin_empresa', OMITE el campo por completo en tu respuesta JSON. No lo incluyas con una cadena vacía.`,
 });
 
 const financialAnalysisPrompt = ai.definePrompt({
