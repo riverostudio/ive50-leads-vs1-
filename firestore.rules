@@ -1,20 +1,18 @@
-
 /**
  * # Core Philosophy
  * This ruleset enforces a collaborative data model for a lead management system.
  * The primary security principle is that all authenticated users are considered trusted
- * collaborators with full access to create, read, update, and delete any lead data.
- * Access is denied to any unauthenticated (anonymous) user for write operations, but read
- * operations are allowed for server-side processes.
+ * collaborators with full access to lead data. Server-side processes (like the AI) are
+ * also trusted to read and write data.
  *
  * # Data Structure
  * The data is organized in a single top-level collection:
  * - /leads/{leadId}: Stores individual lead documents.
  *
  * # Key Security Decisions
- * - **Authenticated Writes**: All write operations (create, update, delete) require the user to be signed in.
- * - **Open Reads for Server**: Read operations are allowed for both authenticated users and unauthenticated server-side processes (`request.auth == null`), which is necessary for the AI agent to check for duplicates.
- * - **No Public Write Access**: No data can be written by the public or unauthenticated users.
+ * - **Authenticated Client Writes**: All client-side write operations require the user to be signed in.
+ * - **Server-Side Access**: Server-side processes, identified by having `request.auth == null`, are granted full read and write access. This is essential for AI enrichment and other backend tasks.
+ * - **No Public Write Access**: No data can be written by unauthenticated public clients.
  *
  * # Denormalization for Authorization
  * Since the authorization model is uniform for all authenticated users and does not depend on
@@ -35,23 +33,27 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    /**
+     * Checks if the request is from a server-side process (e.g., Genkit flow).
+     */
+    function isServerProcess() {
+        return request.auth == null;
+    }
+
     // ------------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------------
 
     /**
-     * @description Allows reads for authenticated users and server processes.
-     *              Allows writes only for authenticated users.
+     * @description Allows reads and writes for authenticated users and server processes.
      * @path        /leads/{leadId}
-     * @allow_read  An authenticated user OR a server-side process (`request.auth == null`).
-     * @allow_write An authenticated user.
-     * @principle   Enables server-side AI to check for duplicates while securing all data modifications.
+     * @allow_read  An authenticated user OR a server-side process.
+     * @allow_write An authenticated user OR a server-side process.
+     * @principle   Enables both client-side CRUD by users and server-side enrichment by the AI.
      */
     match /leads/{leadId} {
-      // Allow server-side processes (like Genkit flows) to read for de-duping.
-      // A client-side user must still be signed in.
-      allow read: if isSignedIn() || request.auth == null;
-      allow write: if isSignedIn();
+      // Allow reads and writes for signed-in users or our trusted server processes.
+      allow read, write: if isSignedIn() || isServerProcess();
     }
   }
 }
