@@ -6,25 +6,35 @@ import { z } from 'zod';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { initializeServerApp } from '@/firebase/server-init';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, type LeadEnrichment } from '@/lib/types';
-
+import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput } from '@/lib/types';
 
 // --- Schemas for Sequential Analysis ---
 
-const BusinessAnalysisSchema = LeadEnrichmentSchema.pick({
+const BusinessProfileSchema = LeadEnrichmentSchema.pick({
     resumen: true,
     icpFit: true,
-    evidencias: true,
+});
+type BusinessProfile = z.infer<typeof BusinessProfileSchema>;
+
+const OperationsAnalysisSchema = LeadEnrichmentSchema.pick({
     logistica: true,
     exclusiones: true,
     pesoVolumetrico: true,
     saturacion: true,
+});
+type OperationsAnalysis = z.infer<typeof OperationsAnalysisSchema>;
+
+const DigitalFootprintSchema = LeadEnrichmentSchema.pick({
+    evidencias: true,
     estadoOperativo: true,
+});
+type DigitalFootprint = z.infer<typeof DigitalFootprintSchema>;
+
+const ContactIntelligenceSchema = LeadEnrichmentSchema.pick({
     contactabilidad: true,
     callPrep: true,
-    fuentes: true,
 });
-type BusinessAnalysis = z.infer<typeof BusinessAnalysisSchema>;
+type ContactIntelligence = z.infer<typeof ContactIntelligenceSchema>;
 
 const FinancialAnalysisSchema = LeadEnrichmentSchema.pick({
     metricasFinancieras: true,
@@ -36,42 +46,82 @@ const RiskAndScoreSchema = LeadEnrichmentSchema.pick({
     score: true,
     scoreBreakdown: true,
     decision: true,
+    fuentes: true,
 });
 type RiskAndScore = z.infer<typeof RiskAndScoreSchema>;
 
 
 // --- Prompts for Each Phase ---
 
-const businessAnalysisPrompt = ai.definePrompt({
-  name: 'businessAnalysisPrompt',
+const businessProfilePrompt = ai.definePrompt({
+  name: 'businessProfilePrompt',
   model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
-  output: { format: 'json', schema: BusinessAnalysisSchema },
-  prompt: `Eres un analista de desarrollo de negocio para una empresa de logística.
-Tu tarea es realizar un análisis profundo de la web de un lead.
-
+  output: { format: 'json', schema: BusinessProfileSchema },
+  prompt: `Analiza la web de la empresa y rellena el resumen de negocio y el perfil de cliente ideal (ICP fit).
 Empresa: {{companyName}}
-Contenido Web (primeras 15000 palabras):
+Contenido Web (primeras 25000 palabras):
 """
 {{websiteContent}}
 """
+Rellena TODOS los campos del esquema JSON: resumen, icpFit.`,
+});
 
-Analiza el contenido y rellena TODOS los campos del esquema JSON para el perfil de negocio:
-resumen, icpFit, evidencias, logistica, exclusiones, pesoVolumetrico, saturacion, estadoOperativo, contactabilidad, callPrep, y fuentes.
-Es vital que la respuesta JSON contenga todas las claves definidas en el esquema, incluso si el valor es nulo o no encuentras información.`,
+const operationsAnalysisPrompt = ai.definePrompt({
+  name: 'operationsAnalysisPrompt',
+  model: 'googleai/gemini-2.5-pro',
+  input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+  output: { format: 'json', schema: OperationsAnalysisSchema },
+  prompt: `Analiza la web para entender la logística, exclusiones y saturación del mercado.
+Empresa: {{companyName}}
+Contenido Web (primeras 25000 palabras):
+"""
+{{websiteContent}}
+"""
+Rellena TODOS los campos del esquema JSON: logistica, exclusiones, pesoVolumetrico, saturacion.`,
+});
+
+const digitalFootprintPrompt = ai.definePrompt({
+  name: 'digitalFootprintPrompt',
+  model: 'googleai/gemini-2.5-pro',
+  input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+  output: { format: 'json', schema: DigitalFootprintSchema },
+  prompt: `Analiza la web para encontrar evidencias digitales y el estado operativo.
+Empresa: {{companyName}}
+Contenido Web (primeras 25000 palabras):
+"""
+{{websiteContent}}
+"""
+Rellena TODOS los campos del esquema JSON: evidencias, estadoOperativo.`,
+});
+
+const contactIntelligencePrompt = ai.definePrompt({
+  name: 'contactIntelligencePrompt',
+  model: 'googleai/gemini-2.5-pro',
+  input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+  output: { format: 'json', schema: ContactIntelligenceSchema },
+  prompt: `Analiza la web para encontrar información de contacto y preparar la llamada.
+Empresa: {{companyName}}
+Contenido Web (primeras 25000 palabras):
+"""
+{{websiteContent}}
+"""
+Rellena TODOS los campos del esquema JSON: contactabilidad, callPrep.`,
 });
 
 const financialAnalysisPrompt = ai.definePrompt({
   name: 'financialAnalysisPrompt',
   model: 'googleai/gemini-2.5-pro',
-  input: { schema: z.object({ companyName: z.string(), businessAnalysis: BusinessAnalysisSchema }) },
+  input: { schema: z.object({ companyName: z.string(), businessProfile: BusinessProfileSchema, operationsAnalysis: OperationsAnalysisSchema }) },
   output: { format: 'json', schema: FinancialAnalysisSchema },
-  prompt: `Eres un analista financiero. Basado en el nombre de la empresa y su perfil de negocio, infiere sus métricas financieras.
+  prompt: `Eres un analista financiero. Basado en el nombre de la empresa y su perfil de negocio y operaciones, infiere sus métricas financieras.
 No tienes acceso a datos privados, así que estima basándote en el tamaño percibido, sector y escala operativa del lead.
 
 Empresa: {{companyName}}
-Análisis de Negocio:
-{{jsonStringify businessAnalysis}}
+Perfil de Negocio:
+{{jsonStringify businessProfile}}
+Análisis de Operaciones:
+{{jsonStringify operationsAnalysis}}
 
 Rellena TODOS los campos del esquema JSON para las métricas financieras. Sé realista en tus estimaciones.`,
 });
@@ -79,28 +129,28 @@ Rellena TODOS los campos del esquema JSON para las métricas financieras. Sé re
 const riskAndScorePrompt = ai.definePrompt({
   name: 'riskAndScorePrompt',
   model: 'googleai/gemini-2.5-pro',
-  input: { schema: z.object({ companyName: z.string(), fullAnalysis: BusinessAnalysisSchema.merge(FinancialAnalysisSchema) }) },
+  input: { schema: z.object({ companyName: z.string(), fullAnalysis: BusinessProfileSchema.merge(OperationsAnalysisSchema).merge(DigitalFootprintSchema).merge(ContactIntelligenceSchema).merge(FinancialAnalysisSchema) }) },
   output: { format: 'json', schema: RiskAndScoreSchema },
   prompt: `Eres un experto en calificación de leads y evaluación de riesgos.
-Con el análisis completo de negocio y financiero de una empresa, tu tarea es realizar el análisis de riesgo final y calcular el score definitivo.
+Con el análisis completo de una empresa, tu tarea es realizar el análisis de riesgo final, calcular el score definitivo y citar tus fuentes.
 
 Empresa: {{companyName}}
 Análisis Completo:
 {{jsonStringify fullAnalysis}}
 
 Realiza estas tareas:
-1.  Rellena TODOS los campos del esquema JSON para las métricas de riesgo.
-2.  Calcula el 'score' final de 0 a 100, ponderando todos los datos disponibles (negocio, financiero, riesgo).
-3.  Crea el 'scoreBreakdown' que justifique el score.
-4.  Escribe la 'decision.razon' final.`,
+1. Rellena TODOS los campos del esquema JSON para 'metricasRiesgo'.
+2. Rellena las 'fuentes' usadas.
+3. Calcula el 'score' final de 0 a 100, ponderando todos los datos disponibles.
+4. Crea el 'scoreBreakdown' que justifique el score.
+5. Escribe la 'decision.razon' final.`,
 });
-
 
 const enrichLeadFlow = ai.defineFlow(
   {
     name: 'enrichLeadFlow',
     inputSchema: EnrichLeadInputSchema,
-    outputSchema: z.void(), // The flow updates Firestore directly
+    outputSchema: z.void(),
   },
   async ({ leadId }) => {
     const { firestore } = initializeServerApp();
@@ -118,7 +168,6 @@ const enrichLeadFlow = ai.defineFlow(
     };
 
     try {
-        // Step 0: Preparation
         await updateDoc(leadRef, {
             enrichmentStatus: 'running',
             enrichmentProgress: 0,
@@ -127,66 +176,63 @@ const enrichLeadFlow = ai.defineFlow(
         await logEvent("Preparación", "Iniciando proceso de investigación por fases.", 5);
 
         const leadSnap = await getDoc(leadRef);
-        if (!leadSnap.exists()) {
-            throw new Error(`Lead with ID ${leadId} not found.`);
-        }
+        if (!leadSnap.exists()) throw new Error(`Lead with ID ${leadId} not found.`);
         const lead = leadSnap.data() as Lead;
+        if (!lead.web) throw new Error(`Lead ${leadId} no tiene una web para analizar.`);
 
-        if (!lead.web) {
-            throw new Error(`Lead ${leadId} no tiene una web para analizar.`);
-        }
-
-        // --- FASE 1: ANÁLISIS DE NEGOCIO ---
-        await logEvent("Fase 1: Negocio", "La IA está analizando el modelo de negocio desde la web.", 15);
         const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
         if (websiteContent.textContent.length < 150 || websiteContent.textContent.startsWith('Error:')) {
             throw new Error(`No se pudo obtener contenido válido de ${lead.web}.`);
         }
+        const content = websiteContent.textContent.substring(0, 25000);
 
-        const businessResult = await businessAnalysisPrompt({
-            companyName: lead.empresa,
-            websiteContent: websiteContent.textContent.substring(0, 25000), // Increased limit slightly
-        });
+        // --- FASE 1: Business Profile ---
+        await logEvent("Fase 1: Perfil de Negocio", "La IA está analizando el modelo de negocio.", 15);
+        const businessProfileResult = await businessProfilePrompt({ companyName: lead.empresa, websiteContent: content });
+        if (!businessProfileResult.output) throw new Error("Fase 1 (Perfil de Negocio) fallida: La IA no devolvió una estructura válida.");
+        const businessProfile = BusinessProfileSchema.parse(businessProfileResult.output);
+        await updateDoc(leadRef, businessProfile as any);
 
-        if (!businessResult.output) {
-            throw new Error("Fase 1 (Negocio) fallida: La IA no devolvió una estructura válida.");
-        }
-        const businessAnalysis = BusinessAnalysisSchema.parse(businessResult.output);
-        await updateDoc(leadRef, businessAnalysis as any);
-        await logEvent("Fase 1: Negocio", "Análisis de negocio guardado.", 40);
+        // --- FASE 2: Operations Analysis ---
+        await logEvent("Fase 2: Operaciones", "Analizando logística y exclusiones.", 30);
+        const operationsResult = await operationsAnalysisPrompt({ companyName: lead.empresa, websiteContent: content });
+        if (!operationsResult.output) throw new Error("Fase 2 (Operaciones) fallida: La IA no devolvió una estructura válida.");
+        const operationsAnalysis = OperationsAnalysisSchema.parse(operationsResult.output);
+        await updateDoc(leadRef, operationsAnalysis as any);
 
-        // --- FASE 2: ANÁLISIS FINANCIERO ---
-        await logEvent("Fase 2: Financiero", "La IA está estimando las métricas financieras.", 50);
-        const financialResult = await financialAnalysisPrompt({
-            companyName: lead.empresa,
-            businessAnalysis,
-        });
-        if (!financialResult.output) {
-            throw new Error("Fase 2 (Financiero) fallida: La IA no devolvió una estructura válida.");
-        }
+        // --- FASE 3: Digital Footprint ---
+        await logEvent("Fase 3: Huella Digital", "Investigando evidencias digitales y estado.", 45);
+        const digitalFootprintResult = await digitalFootprintPrompt({ companyName: lead.empresa, websiteContent: content });
+        if (!digitalFootprintResult.output) throw new Error("Fase 3 (Huella Digital) fallida: La IA no devolvió una estructura válida.");
+        const digitalFootprint = DigitalFootprintSchema.parse(digitalFootprintResult.output);
+        await updateDoc(leadRef, digitalFootprint as any);
+
+        // --- FASE 4: Contact Intelligence ---
+        await logEvent("Fase 4: Inteligencia de Contacto", "Buscando información de contacto.", 60);
+        const contactResult = await contactIntelligencePrompt({ companyName: lead.empresa, websiteContent: content });
+        if (!contactResult.output) throw new Error("Fase 4 (Inteligencia de Contacto) fallida: La IA no devolvió una estructura válida.");
+        const contactIntelligence = ContactIntelligenceSchema.parse(contactResult.output);
+        await updateDoc(leadRef, contactIntelligence as any);
+        
+        // --- FASE 5: Financial Analysis ---
+        await logEvent("Fase 5: Análisis Financiero", "Estimando métricas financieras.", 75);
+        const financialResult = await financialAnalysisPrompt({ companyName: lead.empresa, businessProfile, operationsAnalysis });
+        if (!financialResult.output) throw new Error("Fase 5 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
         const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
         await updateDoc(leadRef, financialAnalysis as any);
-        await logEvent("Fase 2: Financiero", "Métricas financieras guardadas.", 70);
 
-        // --- FASE 3: ANÁLISIS DE RIESGO Y SCORE FINAL ---
-        await logEvent("Fase 3: Riesgo y Score", "La IA está evaluando el riesgo y calculando el score final.", 80);
-        const fullAnalysis = { ...businessAnalysis, ...financialAnalysis };
-        const riskAndScoreResult = await riskAndScorePrompt({
-            companyName: lead.empresa,
-            fullAnalysis,
-        });
-        if (!riskAndScoreResult.output) {
-            throw new Error("Fase 3 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
-        }
+        // --- FASE 6: Risk and Final Score ---
+        await logEvent("Fase 6: Riesgo y Score", "Calculando el score final.", 90);
+        const fullAnalysis = { ...businessProfile, ...operationsAnalysis, ...digitalFootprint, ...contactIntelligence, ...financialAnalysis };
+        const riskAndScoreResult = await riskAndScorePrompt({ companyName: lead.empresa, fullAnalysis });
+        if (!riskAndScoreResult.output) throw new Error("Fase 6 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
         await updateDoc(leadRef, riskAndScore as any);
-        await logEvent("Fase 3: Riesgo y Score", "Score y riesgo final guardados.", 95);
-
 
         // --- FINALIZACIÓN ---
         await updateDoc(leadRef, {
             enriquecidoEn: new Date().toISOString(),
-            enrichmentStatus: 'done' as const,
+            enrichmentStatus: 'done',
             enrichmentProgress: 100,
             enrichmentStep: 'Completado',
         });
@@ -199,7 +245,6 @@ const enrichLeadFlow = ai.defineFlow(
             enrichmentStep: 'Error',
         });
         console.error(`[enrichLeadFlow] Error processing lead ${leadId}:`, e);
-        // Re-throw the error so the calling action knows it failed
         throw e;
     }
   }
