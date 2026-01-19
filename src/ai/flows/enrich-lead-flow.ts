@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { initializeServerApp } from '@/firebase/server-init';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput } from '@/lib/types';
+import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, type Fuente } from '@/lib/types';
 
 // --- Schemas for Sequential Analysis ---
 
@@ -242,15 +242,29 @@ const enrichLeadFlow = ai.defineFlow(
         });
         if (!riskAndScoreResult.output) throw new Error("Fase 6 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
-        await updateDoc(leadRef, riskAndScore as any);
 
-        // --- FINALIZACIÓN ---
-        await updateDoc(leadRef, {
+        const existingFuentes = lead.fuentes || [];
+        const newFuentes = riskAndScore.fuentes || [];
+
+        const fuentesByURL = new Map(existingFuentes.map(f => [f.url, f]));
+        newFuentes.forEach(f => {
+            if (f.url && !fuentesByURL.has(f.url)) {
+                fuentesByURL.set(f.url, f);
+            }
+        });
+        const finalFuentes = Array.from(fuentesByURL.values());
+
+        const finalUpdateData = {
+            ...riskAndScore,
+            fuentes: finalFuentes,
             enriquecidoEn: new Date().toISOString(),
             enrichmentStatus: 'done',
             enrichmentProgress: 100,
             enrichmentStep: 'Completado',
-        });
+        };
+
+        // --- FINALIZACIÓN ---
+        await updateDoc(leadRef, finalUpdateData as any);
         await logEvent("Finalizado", "Proceso de enriquecimiento completado con éxito.", 100);
 
     } catch (e: any) {

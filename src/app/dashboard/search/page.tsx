@@ -43,6 +43,7 @@ import type {
   Coordenadas,
   FindSourcesOutput,
   FindContactOutput,
+  Fuente,
 } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -72,6 +73,7 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSourcesForCandidate, getContactForCandidate } from './actions';
 import { useTaskManager } from '@/hooks/use-task-manager';
+import { v4 as uuidv4 } from 'uuid';
 
 
 const Header = () => (
@@ -149,7 +151,7 @@ const ContactItem = ({ item, type }: { item: { value: string; source: string }; 
 
 const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: { 
     candidate: ProspectCandidate | null; 
-    onSave: (coords?: Coordenadas, contact?: FindContactOutput) => void; 
+    onSave: (coords?: Coordenadas, contact?: FindContactOutput, sources?: FindSourcesOutput) => void; 
     isSaving: boolean; 
     isSaved: boolean; 
 }) => {
@@ -161,12 +163,12 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
 
     const sourcesTask = candidate ? getTaskForCandidate(candidate.id, 'Fuentes') : undefined;
     const isFetchingSources = sourcesTask?.status === 'running';
-    const sourcesResult = sourcesTask?.status === 'completed' ? sourcesTask.result : null;
+    const sourcesResult = sourcesTask?.status === 'completed' ? sourcesTask.result as { data?: FindSourcesOutput } : null;
     const sourcesError = sourcesTask?.status === 'error' ? sourcesTask.error : null;
 
     const contactTask = candidate ? getTaskForCandidate(candidate.id, 'Contacto') : undefined;
     const isFetchingContact = contactTask?.status === 'running';
-    const contactResult = contactTask?.status === 'completed' ? contactTask.result : null;
+    const contactResult = contactTask?.status === 'completed' ? contactTask.result as { data?: FindContactOutput } : null;
     const contactError = contactTask?.status === 'error' ? contactTask.error : null;
 
 
@@ -438,7 +440,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                 </TabsContent>
             </div>
             <div className="p-4 border-t bg-card">
-                 <Button size="lg" onClick={() => onSave(leadCoords || undefined, contact || undefined)} disabled={isSaving || isSaved} className="w-full">
+                 <Button size="lg" onClick={() => onSave(leadCoords || undefined, contactResult?.data, sourcesResult?.data)} disabled={isSaving || isSaved} className="w-full">
                     {isSaving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
                 </Button>
             </div>
@@ -607,7 +609,7 @@ function SearchPage() {
     prospectMore();
   };
 
-  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput) => {
+  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput, sources?: FindSourcesOutput) => {
     if (!firestore) {
       toast({
         variant: 'destructive',
@@ -619,6 +621,12 @@ function SearchPage() {
     
     setSavingStates(prev => ({...prev, [candidate.id]: true}));
 
+    const newFuentes: Fuente[] = sources?.sources.map(s => ({
+        id: uuidv4(),
+        nombre: s.name,
+        url: s.url
+    })) || [];
+
     const newLead: Lead = {
         id: candidate.id,
         empresa: candidate.empresa,
@@ -629,6 +637,7 @@ function SearchPage() {
         coordenadas: coords || null,
         etapa: 'Nuevo',
         score: candidate.preliminaryScore,
+        fuentes: newFuentes,
         enrichmentStatus: 'idle',
         icpFit: {
             madrid_operativo: { value: candidate.analysis.madrid_operativo },
@@ -834,7 +843,7 @@ function SearchPage() {
         <SheetContent className="w-full sm:max-w-md p-0 border-l overflow-hidden">
             <CandidateDetailPanel 
                 candidate={selectedCandidate}
-                onSave={(coords, contact) => selectedCandidate && handleSaveLead(selectedCandidate, coords, contact)}
+                onSave={(coords, contact, sources) => selectedCandidate && handleSaveLead(selectedCandidate, coords, contact, sources)}
                 isSaving={selectedCandidate ? !!savingStates[selectedCandidate.id] : false}
                 isSaved={selectedCandidate ? savedLeads.includes(selectedCandidate.id) : false}
             />
