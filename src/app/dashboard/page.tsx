@@ -586,6 +586,14 @@ const ScoreExplanationCard = () => (
         </div>
       </div>
     </div>
+    <div className="mt-6 flex justify-end">
+        <Link href="/dashboard/tour">
+            <Button variant="outline" className="text-primary border-primary/20 hover:bg-primary/10 hover:text-primary">
+                Ver el proceso completo de la IA
+                <ArrowRight className="w-4 h-4 ml-2" />
+            </Button>
+        </Link>
+    </div>
   </div>
 );
 
