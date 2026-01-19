@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   Calendar,
+  NotebookText,
 } from 'lucide-react';
 import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button';
@@ -99,11 +100,14 @@ const KpiCard = ({
   change: string;
   isLoading?: boolean;
 }) => {
-  const colors: Record<string, string> = {
-    verde: 'from-emerald-500 to-green-500',
-    azul: 'from-blue-500 to-cyan-400',
-    morado: 'from-purple-500 to-indigo-500',
+  const colorStyles: Record<string, { text: string; bg: string; }> = {
+    verde: { text: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+    azul: { text: 'text-blue-500', bg: 'bg-blue-500/10' },
+    morado: { text: 'text-purple-500', bg: 'bg-purple-500/10' },
+    ambar: { text: 'text-amber-500', bg: 'bg-amber-500/10' },
   };
+
+  const selectedStyle = colorStyles[color] || colorStyles.azul;
 
   if (isLoading) {
     return (
@@ -118,11 +122,10 @@ const KpiCard = ({
   return (
     <div
       className={cn(
-        'relative p-6 rounded-2xl bg-card border border-border shadow-lg shadow-black/5 overflow-hidden',
-        color
+        'relative p-6 rounded-2xl bg-card border border-border shadow-lg shadow-black/5 overflow-hidden'
       )}
     >
-      <div className="absolute top-0 right-0 h-24 w-24 bg-white/10 rounded-bl-full"></div>
+      <div className="absolute top-0 right-0 h-24 w-24 bg-primary/5 rounded-bl-full"></div>
       <div className="relative z-10">
         <div className="flex justify-between items-start">
           <div className="space-y-1">
@@ -131,8 +134,8 @@ const KpiCard = ({
               <AnimatedCounter to={value} />
             </p>
           </div>
-          <div className={cn('p-3 rounded-xl', `bg-${color}/10`)}>
-            <Icon className={cn('w-6 h-6', `text-${color}`)} />
+          <div className={cn('p-3 rounded-xl', selectedStyle.bg)}>
+            <Icon className={cn('w-6 h-6', selectedStyle.text)} />
           </div>
         </div>
         <p className="text-xs text-muted-foreground/80 mt-1">{description}</p>
@@ -590,13 +593,14 @@ export default function DashboardPage() {
   const { data: leads, isLoading } = useCollection<Lead>(leadsCollection);
 
   const kpis = useMemo(() => {
-    if (!leads) return { total: 0, potenciales: 0, pendientes: 0 };
+    if (!leads) return { total: 0, potenciales: 0, pendientes: 0, llamadasProgramadas: 0 };
     return {
       total: leads.length,
       potenciales: leads.filter((l) => l.score >= 80).length,
       pendientes: leads.filter(
         (l) => l.score >= 80 && (l.etapa === 'Nuevo' || l.etapa === 'Investigando')
       ).length,
+      llamadasProgramadas: leads.filter(l => l.etapa === 'Contactado').length,
     }
   }, [leads]);
 
@@ -609,7 +613,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <KpiCard
           title="Total Empresas"
           description="Todos los leads en BBDD"
@@ -629,12 +633,21 @@ export default function DashboardPage() {
           isLoading={isLoading}
         />
         <KpiCard
-          title="Pendientes de Llamar"
+          title="Pendientes de Calificar"
           description="Potenciales en etapa 'Nuevo' o 'Investigando'"
           value={kpis.pendientes}
-          icon={Phone}
+          icon={NotebookText}
           color="morado"
           change="+1"
+          isLoading={isLoading}
+        />
+        <KpiCard
+          title="Llamadas Programadas"
+          description="Leads en la etapa de 'Contactado'"
+          value={kpis.llamadasProgramadas}
+          icon={Phone}
+          color="ambar"
+          change="+5"
           isLoading={isLoading}
         />
       </div>
