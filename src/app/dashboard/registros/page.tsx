@@ -394,9 +394,9 @@ const EvidencePopover = ({ evidenceIds, sources }: { evidenceIds?: string[]; sou
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="ml-1.5 text-muted-foreground hover:text-primary transition-colors">
+        <Button variant="ghost" size="icon" className="ml-1.5 h-5 w-5 text-muted-foreground hover:text-primary transition-colors">
           <LinkIcon className="w-3 h-3" />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent className="w-96 text-sm">
         <div className="grid gap-4">
@@ -463,10 +463,12 @@ const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { lab
   
   if (tooltip) {
     return (
-      <Tooltip>
-        <TooltipTrigger className="w-full text-left">{content}</TooltipTrigger>
-        <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
-      </Tooltip>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <div className="w-full text-left cursor-help">{content}</div>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
+        </Tooltip>
     );
   }
 
@@ -492,7 +494,9 @@ const MetricItem = ({ label, value, metric, isCurrency = false, tooltip, sources
     if (tooltip) {
         return (
             <Tooltip>
-                <TooltipTrigger className="w-full text-left">{content}</TooltipTrigger>
+                <TooltipTrigger asChild>
+                    <div className="w-full text-left cursor-help">{content}</div>
+                </TooltipTrigger>
                 <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
             </Tooltip>
         );
@@ -531,7 +535,9 @@ const RiskMetricItem = ({ label, value, metric, children, tooltip, sources }: { 
     if (tooltip) {
         return (
             <Tooltip>
-                <TooltipTrigger className="w-full text-left">{content}</TooltipTrigger>
+                <TooltipTrigger asChild>
+                    <div className="w-full text-left cursor-help">{content}</div>
+                </TooltipTrigger>
                 <TooltipContent className="max-w-xs"><p>{tooltip}</p></TooltipContent>
             </Tooltip>
         );
