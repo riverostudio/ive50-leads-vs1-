@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -58,7 +57,18 @@ import {
   Plus,
   Minus,
   Link as LinkIcon,
-  FileBadge
+  FileBadge,
+  BadgeEuro,
+  Coins,
+  Wallet,
+  Landmark,
+  PiggyBank,
+  Banknote,
+  Receipt,
+  FileClock,
+  CircleDollarSign,
+  ShieldAlert,
+  ShieldCheck as ShieldCheckIcon,
 } from 'lucide-react';
 import { cn, translateGoogleApiTypes } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -475,7 +485,7 @@ const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { lab
     <div className="flex items-start gap-3 text-sm py-1.5 border-b border-border/50">
       {Icon && <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />}
       <div className="flex-1 flex justify-between items-center">
-        <span className="text-muted-foreground">{label}</span>
+        <div className="text-muted-foreground flex items-center gap-1">{label}</div>
         <div className="flex items-center gap-1">
           <span className="font-semibold text-foreground text-right">{displayValue}</span>
           {metric && sources && <EvidencePopover evidenceIds={metric.evidenceIds || []} sources={sources} />}
@@ -499,14 +509,15 @@ const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { lab
 };
 
 
-const MetricItem = ({ label, value, metric, isCurrency = false, tooltip, sources }: { label: string, value?: number | string | undefined | null, metric?: Metric<number>, isCurrency?: boolean, tooltip?: string, sources?: Fuente[] }) => {
+const MetricItem = ({ label, value, metric, isCurrency = false, tooltip, sources, icon: Icon }: { label: string, value?: number | string | undefined | null, metric?: Metric<number>, isCurrency?: boolean, tooltip?: string, sources?: Fuente[], icon?: React.ElementType }) => {
     const displayValue = metric?.value !== undefined ? metric.value : value;
 
     const content = (
         <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-            <p className="text-muted-foreground flex items-center">
+            <div className="text-muted-foreground flex items-center gap-2">
+                {Icon && <Icon className="w-4 h-4" />}
                 {label}
-            </p>
+            </div>
             <div className="font-semibold text-foreground text-right flex items-center gap-1">
                 {typeof displayValue === 'number' ? <AnimatedCounter to={displayValue} isCurrency={isCurrency} /> : (displayValue || <span className="text-muted-foreground/70">N/A</span>)}
                 {metric && sources && <EvidencePopover evidenceIds={metric.evidenceIds || []} sources={sources} />}
@@ -527,7 +538,7 @@ const MetricItem = ({ label, value, metric, isCurrency = false, tooltip, sources
     return content;
 };
 
-const RiskMetricItem = ({ label, value, metric, children, tooltip, sources }: { label: string, value?: React.ReactNode, metric?: Metric<any>, children?: React.ReactNode, tooltip?: string, sources?: Fuente[] }) => {
+const RiskMetricItem = ({ label, value, metric, children, tooltip, sources, icon: Icon }: { label: string, value?: React.ReactNode, metric?: Metric<any>, children?: React.ReactNode, tooltip?: string, sources?: Fuente[], icon?: React.ElementType }) => {
     let displayValue: React.ReactNode = children || value;
     if (metric?.value !== undefined && metric.value !== null) {
         if (typeof metric.value === 'boolean') {
@@ -545,7 +556,10 @@ const RiskMetricItem = ({ label, value, metric, children, tooltip, sources }: { 
     
     const content = (
       <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-        <p className="text-muted-foreground flex items-center">{label}</p>
+        <div className="text-muted-foreground flex items-center gap-2">
+            {Icon && <Icon className="w-4 h-4" />}
+            {label}
+        </div>
         <div className="font-semibold text-foreground text-right flex items-center gap-1">
           {displayValue}
           {metric && sources && <EvidencePopover evidenceIds={metric.evidenceIds || []} sources={sources} />}
@@ -573,10 +587,10 @@ const ScoreBreakdownItem = ({ factor, sources }: { factor: ScoreBreakdownFactor,
       <TooltipTrigger asChild>
         <div className="w-full cursor-help">
           <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-            <p className="text-muted-foreground text-left flex items-center gap-1">
+            <div className="text-muted-foreground text-left flex items-center gap-1">
               {factor.label}
               {factor.evidenceIds && factor.evidenceIds.length > 0 && <EvidencePopover evidenceIds={factor.evidenceIds} sources={sources} />}
-            </p>
+            </div>
             <div className={cn("font-semibold flex items-center gap-1", isPositive ? "text-emerald-500" : "text-red-500")}>
               {isPositive ? <Plus className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
               {Math.abs(factor.impact)}
@@ -913,31 +927,31 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <TabsContent value="finance" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                         <InfoCard icon={BarChart} title="Salud Financiera">
-                            <MetricItem label="Facturación Anual" value={fin?.facturacionAnual?.value ?? lead.facturacionAnual} metric={fin?.facturacionAnual} sources={sources} isCurrency tooltip="Tamaño y capacidad de pago."/>
-                            <MetricItem label="Beneficio Neto" metric={fin?.resultadoEjercicio} sources={sources} isCurrency tooltip="Mide la rentabilidad real."/>
-                            <MetricItem label="EBITDA" metric={fin?.ebitda} sources={sources} isCurrency tooltip="Beneficio antes de intereses, impuestos, etc."/>
-                            <MetricItem label="Activo Total" metric={fin?.activoTotal} sources={sources} isCurrency tooltip="Valor total de los bienes de la empresa."/>
-                            <MetricItem label="Patrimonio Neto" metric={fin?.patrimonioNeto} sources={sources} isCurrency tooltip="Capital propio de la empresa."/>
-                            <MetricItem label="Deuda Financiera" metric={fin?.deudaFinanciera} sources={sources} isCurrency tooltip="Nivel de endeudamiento."/>
-                            <MetricItem label="Fondo de Maniobra" metric={fin?.fondoManiobra} sources={sources} isCurrency tooltip="Liquidez a corto plazo."/>
-                            <RiskMetricItem label="Crec. Ventas" tooltip="Crecimiento de la facturación respecto al año anterior.">
+                            <MetricItem icon={CircleDollarSign} label="Facturación Anual" value={fin?.facturacionAnual?.value ?? lead.facturacionAnual} metric={fin?.facturacionAnual} sources={sources} isCurrency tooltip="Ingresos totales de la empresa en un año. Mide el tamaño y la capacidad de gasto."/>
+                            <MetricItem icon={PiggyBank} label="Beneficio Neto" metric={fin?.resultadoEjercicio} sources={sources} isCurrency tooltip="El beneficio real después de todos los gastos e impuestos. Mide la rentabilidad."/>
+                            <MetricItem icon={Banknote} label="EBITDA" metric={fin?.ebitda} sources={sources} isCurrency tooltip="Beneficio antes de intereses, impuestos, depreciación y amortización. Mide la rentabilidad operativa."/>
+                            <MetricItem icon={Landmark} label="Activo Total" metric={fin?.activoTotal} sources={sources} isCurrency tooltip="Valor de todos los bienes y derechos que posee la empresa."/>
+                            <MetricItem icon={Wallet} label="Patrimonio Neto" metric={fin?.patrimonioNeto} sources={sources} isCurrency tooltip="Capital propio de la empresa (Activos - Pasivos). Mide la solidez financiera."/>
+                            <MetricItem icon={Coins} label="Deuda Financiera" metric={fin?.deudaFinanciera} sources={sources} isCurrency tooltip="Total de la deuda con bancos y entidades financieras. Mide el nivel de apalancamiento."/>
+                            <MetricItem icon={Receipt} label="Fondo de Maniobra" metric={fin?.fondoManiobra} sources={sources} isCurrency tooltip="Capital disponible a corto plazo para operar (Activo Corriente - Pasivo Corriente). Mide la liquidez."/>
+                            <RiskMetricItem icon={TrendingUp} label="Crec. Ventas" tooltip="Crecimiento de la facturación respecto al año anterior.">
                                 <TrendIndicator value={fin?.crecimientoVentas?.value} />
                             </RiskMetricItem>
-                            <RiskMetricItem label="Crec. Beneficios" tooltip="Crecimiento del beneficio neto.">
+                            <RiskMetricItem icon={TrendingUp} label="Crec. Beneficios" tooltip="Crecimiento del beneficio neto respecto al año anterior.">
                                 <TrendIndicator value={fin?.crecimientoBeneficios?.value} />
                             </RiskMetricItem>
                         </InfoCard>
                         <InfoCard icon={Shield} title="Indicadores de Riesgo">
                             <RatingCircle score={risk?.ratingPredictivo?.value} />
-                            <RiskMetricItem label="Rating Predictivo" metric={risk?.ratingPredictivo} sources={sources} tooltip="Puntuación de 0 a 100 que predice la probabilidad de impago." />
-                            <RiskMetricItem label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa.">
+                            <RiskMetricItem icon={ShieldCheckIcon} label="Rating Predictivo" metric={risk?.ratingPredictivo} sources={sources} tooltip="Puntuación de 0 a 100 que predice la probabilidad de impago en los próximos 12 meses." />
+                            <RiskMetricItem icon={BadgeEuro} label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa sin asumir un riesgo excesivo.">
                                 <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
                             </RiskMetricItem>
-                            <RiskMetricItem label="Retraso Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Media de días que tarda la empresa en pagar sus facturas.">
+                            <RiskMetricItem icon={FileClock} label="Retraso Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Media de días que tarda la empresa en pagar sus facturas a proveedores.">
                                 <span>{risk?.paydex?.value ? `${risk.paydex.value} días` : 'N/A'}</span>
                             </RiskMetricItem>
-                            <RiskMetricItem label="Impagos Registrados" metric={risk?.impagosRegistrados} sources={sources} tooltip="Indica si existen deudas impagadas registradas oficialmente." />
-                            <RiskMetricItem label="Reclamaciones Adm." metric={risk?.reclamacionesAdministrativas} sources={sources} tooltip="Indica si la empresa tiene reclamaciones de organismos públicos." />
+                            <RiskMetricItem icon={ShieldAlert} label="Impagos Registrados" metric={risk?.impagosRegistrados} sources={sources} tooltip="Indica si existen deudas impagadas registradas oficialmente en ficheros de morosidad." />
+                            <RiskMetricItem icon={FileBadge} label="Reclamaciones Adm." metric={risk?.reclamacionesAdministrativas} sources={sources} tooltip="Indica si la empresa tiene reclamaciones de pago por parte de organismos públicos." />
                         </InfoCard>
                     </div>
                 </TabsContent>
@@ -971,7 +985,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                         </div>
                     </InfoCard>
                     <InfoCard icon={PhoneForwarded} title="Contactabilidad">
-                        <DataPoint icon={CheckCircle} label="Nivel de Preparación" metric={contact?.call_readiness} sources={sources} tooltip="Puntuación que mide si el lead está listo para ser contactado." />
+                        <DataPoint icon={Activity} label="Nivel de Preparación" metric={contact?.call_readiness} sources={sources} tooltip="Puntuación que mide si el lead está listo para ser contactado, basada en la disponibilidad de información." />
                         <DataPoint icon={Phone} label="Teléfono Público" metric={contact?.canales?.telefono_publico} sources={sources} tooltip="Indica si se ha encontrado un teléfono de contacto público." />
                         <DataPoint icon={Mail} label="Email Público" metric={contact?.canales?.email_publico} sources={sources} tooltip="Indica si se ha encontrado un email de contacto público." />
                         <DataPoint icon={NotebookText} label="Formulario de Contacto" metric={contact?.canales?.formulario_contacto} sources={sources} tooltip="Indica si la web tiene un formulario de contacto." />
@@ -1297,3 +1311,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
