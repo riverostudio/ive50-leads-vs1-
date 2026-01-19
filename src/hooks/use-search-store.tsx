@@ -47,6 +47,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
+    setProcessedTaskIds(new Set());
     
     const allLeadIds = leads?.map(l => l.id) || [];
     
@@ -124,7 +125,6 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
-    setProcessedTaskIds(new Set());
   }, []);
   
   const clearSearchNotification = useCallback(() => {
