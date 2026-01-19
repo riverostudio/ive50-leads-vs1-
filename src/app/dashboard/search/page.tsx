@@ -502,7 +502,7 @@ const DiagnosticsSummary = ({ report }: { report: ProspectOutput['report'] | nul
     )
 }
 
-const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, onSelect: () => void }) => {
+const CandidateCard = ({ candidate, onSelect, isSaved }: { candidate: ProspectCandidate, onSelect: () => void, isSaved: boolean }) => {
     
     const statusConfig = {
         'Cualificado': 'emerald',
@@ -537,9 +537,16 @@ const CandidateCard = ({ candidate, onSelect }: { candidate: ProspectCandidate, 
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
-                 <Badge variant="outline" className={cn(`border-${color}-500/50 bg-${color}-500/10 text-${color}-600`)}>
-                    {candidate.status}
-                </Badge>
+                 {isSaved ? (
+                    <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 font-semibold">
+                        <CheckCircle className="w-4 h-4 mr-1.5" />
+                        Guardado
+                    </Badge>
+                 ) : (
+                    <Badge variant="outline" className={cn(`border-${color}-500/50 bg-${color}-500/10 text-${color}-600`)}>
+                        {candidate.status}
+                    </Badge>
+                 )}
                 {candidate.analysis.gigante_obvio && (
                     <Badge variant="destructive" className="border-red-500/50 bg-red-500/10 text-red-600">Gigante Obvio</Badge>
                 )}
@@ -773,6 +780,7 @@ function SearchPage() {
                                             key={candidate.id} 
                                             candidate={candidate} 
                                             onSelect={() => setSelectedCandidate(candidate)}
+                                            isSaved={savedLeads.includes(candidate.id)}
                                         />
                                     ))}
                                 </div>
@@ -868,4 +876,5 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
+
 
