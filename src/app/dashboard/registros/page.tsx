@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -542,15 +543,17 @@ const ScoreBreakdownItem = ({ factor, sources }: { factor: ScoreBreakdownFactor,
   const isPositive = factor.impact > 0;
   return (
     <Tooltip>
-      <TooltipTrigger className="w-full">
-        <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-          <p className="text-muted-foreground text-left flex items-center gap-1">
-            {factor.label}
-            {factor.evidenceIds && factor.evidenceIds.length > 0 && <EvidencePopover evidenceIds={factor.evidenceIds} sources={sources} />}
-          </p>
-          <div className={cn("font-semibold flex items-center gap-1", isPositive ? "text-emerald-500" : "text-red-500")}>
-            {isPositive ? <Plus className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
-            {Math.abs(factor.impact)}
+      <TooltipTrigger asChild>
+        <div className="w-full cursor-help">
+          <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+            <p className="text-muted-foreground text-left flex items-center gap-1">
+              {factor.label}
+              {factor.evidenceIds && factor.evidenceIds.length > 0 && <EvidencePopover evidenceIds={factor.evidenceIds} sources={sources} />}
+            </p>
+            <div className={cn("font-semibold flex items-center gap-1", isPositive ? "text-emerald-500" : "text-red-500")}>
+              {isPositive ? <Plus className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+              {Math.abs(factor.impact)}
+            </div>
           </div>
         </div>
       </TooltipTrigger>
@@ -1227,7 +1230,7 @@ function RegistrosPage() {
                    {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
                    {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
+                      <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                               <MoreHorizontal className="h-4 w-4" />
                           </Button>
