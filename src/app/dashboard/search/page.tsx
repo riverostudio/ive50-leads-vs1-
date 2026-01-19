@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, Suspense, useTransition } from 'react';
@@ -660,7 +661,7 @@ function SearchPage() {
             volumen_estimado_tier: { value: candidate.analysis.volumen_estimado_tier }
         },
         callPrep: {
-            contacto_sugerido: contact?.contacto_sugerido,
+            contacto_sugerido: contact?.contacto_sugerido ?? null,
         }
     };
 
@@ -859,3 +860,4 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
+
