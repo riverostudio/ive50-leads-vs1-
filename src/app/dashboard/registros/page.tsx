@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -510,7 +509,7 @@ const DataPoint = ({ label, value, icon: Icon, tooltip, metric, sources }: { lab
 
 
 const MetricItem = ({ label, value, metric, isCurrency = false, tooltip, sources, icon: Icon }: { label: string, value?: number | string | undefined | null, metric?: Metric<number>, isCurrency?: boolean, tooltip?: string, sources?: Fuente[], icon?: React.ElementType }) => {
-    const displayValue = metric?.value !== undefined ? metric.value : value;
+    const displayValue = metric?.value;
 
     const content = (
         <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
@@ -625,9 +624,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     }
     
     const isEnrichingNow = isEnriching || lead.enrichmentStatus === 'running';
-    const isEnriched = lead.enrichmentStatus === 'done' && !isEnrichingNow;
-    const needsEnrichment = !isEnriched && !isEnrichingNow;
-    const enrichmentFailed = lead.enrichmentStatus === 'error';
+    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle';
+    const enrichmentPanelVisible = lead.enrichmentStatus && lead.enrichmentStatus !== 'idle';
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = async () => {
@@ -735,14 +733,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     <p
                     className={cn(
                         'text-3xl md:text-4xl font-bold cursor-pointer',
-                        isEnriched ? `text-${scoreColor}-500` : 'text-muted-foreground'
+                        lead.enrichmentStatus === 'done' ? `text-${scoreColor}-500` : 'text-muted-foreground'
                     )}
                     >
                     {lead.score}
                     </p>
                 </TooltipTrigger>
                 <TooltipContent>
-                    <p className="font-semibold">{isEnriched ? 'Score Definitivo' : 'Score Preliminar'}</p>
+                    <p className="font-semibold">{lead.enrichmentStatus === 'done' ? 'Score Definitivo' : 'Score Preliminar'}</p>
                 </TooltipContent>
             </Tooltip>
 
@@ -779,10 +777,18 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             </div>
             
             <div className="p-4 md:p-6 max-w-4xl mx-auto w-full">
-                {(isEnrichingNow || enrichmentFailed) && (
-                    <InfoCard icon={Bot} title="Estado de la Investigación" className='mb-6'>
+                {enrichmentPanelVisible && (
+                    <InfoCard 
+                        icon={Bot} 
+                        title={
+                            lead.enrichmentStatus === 'done' ? "Investigación Completada" :
+                            lead.enrichmentStatus === 'error' ? "Investigación Fallida" :
+                            "Estado de la Investigación"
+                        }
+                        className='mb-6'
+                    >
                         <div className='flex items-center gap-4 mb-2'>
-                            <Progress value={lead.enrichmentProgress || 0} className='h-2' />
+                            <Progress value={lead.enrichmentProgress || 0} className={cn('h-2', {'[&>div]:bg-emerald-500': lead.enrichmentStatus === 'done'})} />
                             <span className='font-bold text-lg text-primary'>{lead.enrichmentProgress || 0}%</span>
                         </div>
                         <p className='text-sm font-semibold mb-2'>{lead.enrichmentStep || 'Iniciando...'}</p>
@@ -795,11 +801,11 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             </div>
                         ))}
                         </div>
-                        {enrichmentFailed && (
-                        <Button onClick={handleEnrich} disabled={isEnrichingNow} className='w-full mt-4'>
-                            {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
-                            Reintentar Investigación
-                        </Button>
+                        {lead.enrichmentStatus === 'error' && (
+                            <Button onClick={handleEnrich} disabled={isEnrichingNow} className='w-full mt-4'>
+                                {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                                Reintentar Investigación
+                            </Button>
                         )}
                     </InfoCard>
                 )}
@@ -974,7 +980,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                                     </div>
                                 </div>
                             ) : (
-                                isEnriched && <div>
+                                (lead.enrichmentStatus === 'done') && <div>
                                     <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
                                     <p className="text-sm text-muted-foreground italic">No se encontraron perfiles relevantes.</p>
                                 </div>
