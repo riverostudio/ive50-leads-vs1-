@@ -24,7 +24,6 @@ const OperationsAnalysisSchema = LeadEnrichmentSchema.pick({
 });
 type OperationsAnalysis = z.infer<typeof OperationsAnalysisSchema>;
 
-// Splitting DigitalFootprint into two more manageable schemas
 const DigitalEvidenceSchema = LeadEnrichmentSchema.pick({
     evidencias: true,
 });
@@ -42,6 +41,11 @@ const ContactIntelligenceSchema = LeadEnrichmentSchema.pick({
 });
 type ContactIntelligence = z.infer<typeof ContactIntelligenceSchema>;
 
+const SourcesAnalysisSchema = LeadEnrichmentSchema.pick({
+    fuentes: true,
+});
+type SourcesAnalysis = z.infer<typeof SourcesAnalysisSchema>;
+
 const FinancialAnalysisSchema = LeadEnrichmentSchema.pick({
     metricasFinancieras: true,
 });
@@ -51,7 +55,6 @@ const RiskAndScoreSchema = LeadEnrichmentSchema.pick({
     score: true,
     scoreBreakdown: true,
     decision: true,
-    fuentes: true,
     metricasRiesgo: true,
 });
 type RiskAndScore = z.infer<typeof RiskAndScoreSchema>;
@@ -87,7 +90,6 @@ Contenido Web (primeras 25000 palabras):
 Rellena TODOS los campos del esquema JSON: logistica, exclusiones, pesoVolumetrico, saturacion.`,
 });
 
-// New, more focused prompt for digital evidence
 const digitalEvidencePrompt = ai.definePrompt({
   name: 'digitalEvidencePrompt',
   model: 'googleai/gemini-2.5-pro',
@@ -102,7 +104,6 @@ Contenido Web (primeras 25000 palabras):
 Rellena TODOS los campos del esquema JSON para 'evidencias'.`,
 });
 
-// New, more focused prompt for operational status
 const operationalStatusPrompt = ai.definePrompt({
   name: 'operationalStatusPrompt',
   model: 'googleai/gemini-2.5-pro',
@@ -156,13 +157,31 @@ Análisis de Operaciones:
 Rellena TODOS los campos del esquema JSON para las métricas financieras. Sé realista en tus estimaciones.`,
 });
 
+const sourcesAnalysisPrompt = ai.definePrompt({
+    name: 'sourcesAnalysisPrompt',
+    model: 'googleai/gemini-2.5-pro',
+    input: { schema: z.object({ companyName: z.string(), websiteUrl: z.string() }) },
+    output: { format: 'json', schema: SourcesAnalysisSchema },
+    prompt: `Eres un asistente de investigación. Tu tarea es encontrar fuentes online clave para una empresa.
+  Dado el nombre de la empresa y su web, encuentra URLs para:
+  - Perfil oficial de LinkedIn
+  - Página "Sobre Nosotros" o "Quiénes Somos"
+  - Página de "Contacto"
+  - Un artículo de noticias o nota de prensa reciente sobre la empresa
+  
+  Empresa: {{companyName}}
+  Web: {{websiteUrl}}
+  
+  Devuelve una lista de las fuentes encontradas como un objeto JSON con la clave 'fuentes'. Solo devuelve URLs que estés seguro que pertenecen a la empresa. No inventes URLs. Si no encuentras una fuente específica, no la incluyas.`,
+});
+
 const riskAndScorePrompt = ai.definePrompt({
   name: 'riskAndScorePrompt',
   model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ companyName: z.string(), fullAnalysisJson: z.string() }) },
   output: { format: 'json', schema: RiskAndScoreSchema },
   prompt: `Eres un experto en calificación de leads y evaluación de riesgos.
-Con el análisis completo de una empresa, tu tarea es realizar el análisis de riesgo final, calcular el score definitivo y citar tus fuentes.
+Con el análisis completo de una empresa, tu tarea es realizar el análisis de riesgo final y calcular el score definitivo.
 
 Empresa: {{companyName}}
 Análisis Completo:
@@ -170,10 +189,10 @@ Análisis Completo:
 
 Realiza estas tareas:
 1. Rellena TODOS los campos del esquema JSON para 'metricasRiesgo'.
-2. Rellena las 'fuentes' usadas.
-3. Calcula el 'score' final de 0 a 100, ponderando todos los datos disponibles.
-4. Crea el 'scoreBreakdown' que justifique el score.
-5. Escribe la 'decision.razon' final.`,
+2. Calcula el 'score' final de 0 a 100, ponderando todos los datos disponibles.
+3. Crea el 'scoreBreakdown' que justifique el score.
+4. Escribe la 'decision.razon' final.
+No te preocupes por las fuentes, ya han sido recopiladas.`,
 });
 
 const enrichLeadFlow = ai.defineFlow(
@@ -262,30 +281,41 @@ const enrichLeadFlow = ai.defineFlow(
         const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
         await updateDoc(leadRef, financialAnalysis as any);
 
-        // --- FASE 7: Risk and Final Score ---
-        await logEvent("Fase 7: Riesgo y Score", "Calculando el score final.", 90);
-        const fullAnalysis = { ...businessProfile, ...operationsAnalysis, ...digitalEvidence, ...operationalStatus, ...contactIntelligence, ...financialAnalysis };
+        // --- FASE 7: Búsqueda de Fuentes ---
+        await logEvent("Fase 7: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes de información.", 85);
+        const sourcesResult = await sourcesAnalysisPrompt({ companyName: lead.empresa, websiteUrl: lead.web });
+        if (sourcesResult.output) {
+            const sourcesAnalysis = SourcesAnalysisSchema.parse(sourcesResult.output);
+
+            const updatedLeadSnap = await getDoc(leadRef);
+            const currentLead = updatedLeadSnap.data() as Lead;
+            const existingFuentes = currentLead.fuentes || [];
+            const newFuentes = sourcesAnalysis.fuentes || [];
+
+            const fuentesByURL = new Map(existingFuentes.map(f => [f.url, f]));
+            newFuentes.forEach(f => {
+                if (f.url && !fuentesByURL.has(f.url)) {
+                    fuentesByURL.set(f.url, f);
+                }
+            });
+            const finalFuentes = Array.from(fuentesByURL.values());
+            await updateDoc(leadRef, { fuentes: finalFuentes });
+        }
+        
+        // --- FASE 8: Risk and Final Score ---
+        await logEvent("Fase 8: Riesgo y Score", "Calculando el score final.", 95);
+        const fullAnalysisSnap = await getDoc(leadRef);
+        const fullAnalysis = fullAnalysisSnap.data();
+
         const riskAndScoreResult = await riskAndScorePrompt({
             companyName: lead.empresa,
             fullAnalysisJson: JSON.stringify(fullAnalysis),
         });
-        if (!riskAndScoreResult.output) throw new Error("Fase 7 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
+        if (!riskAndScoreResult.output) throw new Error("Fase 8 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
-
-        const existingFuentes = lead.fuentes || [];
-        const newFuentes = riskAndScore.fuentes || [];
-
-        const fuentesByURL = new Map(existingFuentes.map(f => [f.url, f]));
-        newFuentes.forEach(f => {
-            if (f.url && !fuentesByURL.has(f.url)) {
-                fuentesByURL.set(f.url, f);
-            }
-        });
-        const finalFuentes = Array.from(fuentesByURL.values());
 
         const finalUpdateData = {
             ...riskAndScore,
-            fuentes: finalFuentes,
             enriquecidoEn: new Date().toISOString(),
             enrichmentStatus: 'done',
             enrichmentProgress: 100,
