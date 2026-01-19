@@ -103,6 +103,7 @@ import { runLeadEnrichment } from './actions';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { APIProvider, AdvancedMarker, Map, Pin } from '@vis.gl/react-google-maps';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -780,8 +781,9 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         
         <Tabs defaultValue="overview" className="w-full">
             <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-sm border-b border-t px-4 md:px-6">
-                <TabsList className="grid w-full max-w-5xl mx-auto grid-cols-2 md:grid-cols-5 h-auto p-1">
+                <TabsList className="grid w-full max-w-5xl mx-auto grid-cols-3 md:grid-cols-6 h-auto p-1">
                     <TabsTrigger value="overview"><FileText className="w-4 h-4 mr-2" /> Visión General</TabsTrigger>
+                    <TabsTrigger value="ubicacion"><MapPin className="w-4 h-4 mr-2" /> Ubicación</TabsTrigger>
                     <TabsTrigger value="profile"><Bot className="w-4 h-4 mr-2" /> Análisis de Perfil</TabsTrigger>
                     <TabsTrigger value="finance"><Shield className="w-4 h-4 mr-2" /> Financiero y Riesgo</TabsTrigger>
                     <TabsTrigger value="contact"><Handshake className="w-4 h-4 mr-2" /> Contacto</TabsTrigger>
@@ -894,6 +896,41 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     </InfoCard>
                 </TabsContent>
                 
+                 <TabsContent value="ubicacion" className="mt-0">
+                    <InfoCard icon={MapPin} title="Geolocalización del Lead">
+                        {lead.coordenadas && process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? (
+                            <div className="h-80 w-full rounded-lg overflow-hidden border">
+                                <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+                                    <Map
+                                        defaultCenter={lead.coordenadas}
+                                        defaultZoom={15}
+                                        mapId="lead_detail_map"
+                                        gestureHandling={'greedy'}
+                                        disableDefaultUI={true}
+                                        zoomControl
+                                    >
+                                        <AdvancedMarker position={lead.coordenadas} title={lead.empresa}>
+                                            <Pin background={'#10B981'} glyphColor={'#FFFFFF'} borderColor={'#FFFFFF'}>
+                                                <Building className="w-5 h-5"/>
+                                            </Pin>
+                                        </AdvancedMarker>
+                                    </Map>
+                                </APIProvider>
+                            </div>
+                        ) : (
+                            <div className="h-80 flex flex-col items-center justify-center text-center text-muted-foreground bg-secondary/50 rounded-lg">
+                                <MapPin className="w-8 h-8 mb-2" />
+                                <p className="font-semibold">Ubicación no disponible</p>
+                                {!lead.direccion ? (
+                                    <p className="text-sm mt-1">Este lead no tiene una dirección postal registrada.</p>
+                                ) : (
+                                    <p className="text-sm mt-1">Ejecuta la 'Investigación Profunda' para geocodificar la dirección.</p>
+                                )}
+                            </div>
+                        )}
+                    </InfoCard>
+                </TabsContent>
+
                 <TabsContent value="profile" className="mt-0 space-y-6">
                     <InfoCard icon={Target} title="ICP Fit (Checklist)">
                         <div className="space-y-1.5">

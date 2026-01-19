@@ -53,6 +53,7 @@ import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { isToday, isPast, parseISO } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import { Badge } from '@/components/ui/badge';
 
 const AnimatedCounter = ({to}: {to: number}) => {
   const [count, setCount] = useState(0);
@@ -369,7 +370,10 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
   return (
     <div className="bg-card border border-border rounded-2xl p-6 flex flex-col h-[600px]">
       <div className="flex justify-between items-center mb-4">
-        <h3 className="font-semibold text-lg">Radar Madrid</h3>
+        <div className="flex items-center gap-2">
+            <h3 className="font-semibold text-lg">Radar Madrid</h3>
+            <Badge variant="secondary">{filteredLeads.length}</Badge>
+        </div>
         <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
           {['Todas', 'Potenciales', 'Para Hoy'].map((f) => (
             <button

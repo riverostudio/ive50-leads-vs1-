@@ -6,7 +6,27 @@ import { z } from 'zod';
 import { getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
 import { initializeServerApp } from '@/firebase/server-init';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, type Fuente } from '@/lib/types';
+import { type Lead, LeadEnrichmentSchema, EnrichLeadInputSchema, type EnrichLeadInput, type Fuente, type Coordenadas } from '@/lib/types';
+
+
+async function geocodeLeadAddress(address: string): Promise<Coordenadas | null> {
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    if (!apiKey) return null;
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${apiKey}&region=ES`;
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+        if (data.status === 'OK' && data.results.length > 0) {
+            const location = data.results[0].geometry.location;
+            return { lat: location.lat, lng: location.lng };
+        }
+        return null;
+    } catch (error) {
+        console.error('Geocoding error in flow:', error);
+        return null;
+    }
+}
+
 
 // --- Schemas for Sequential Analysis ---
 
@@ -226,9 +246,25 @@ const enrichLeadFlow = ai.defineFlow(
         });
         await logEvent("Preparación", "Iniciando proceso de investigación por fases.", 5);
 
-        const leadSnap = await getDoc(leadRef);
+        let leadSnap = await getDoc(leadRef);
         if (!leadSnap.exists()) throw new Error(`Lead with ID ${leadId} not found.`);
-        const lead = leadSnap.data() as Lead;
+        let lead = leadSnap.data() as Lead;
+
+        // --- FASE 1.5: Geocodificación ---
+        if (!lead.coordenadas && lead.direccion) {
+            await logEvent("Geocodificación", "Buscando coordenadas de la dirección.", 8);
+            const coords = await geocodeLeadAddress(lead.direccion);
+            if (coords) {
+                await updateDoc(leadRef, { coordenadas: coords });
+                const updatedSnap = await getDoc(leadRef); // re-fetch lead
+                lead = updatedSnap.data() as Lead;
+            } else {
+                await logEvent("Geocodificación", `No se pudo geocodificar la dirección.`, 10, true);
+            }
+        }
+        await updateDoc(leadRef, { enrichmentProgress: 10 });
+
+
         if (!lead.web) throw new Error(`Lead ${leadId} no tiene una web para analizar.`);
 
         const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
@@ -237,54 +273,54 @@ const enrichLeadFlow = ai.defineFlow(
         }
         const content = websiteContent.textContent.substring(0, 25000);
 
-        // --- FASE 1: Business Profile ---
-        await logEvent("Fase 1: Perfil de Negocio", "La IA está analizando el modelo de negocio.", 15);
+        // --- FASE 2: Business Profile ---
+        await logEvent("Fase 2: Perfil de Negocio", "La IA está analizando el modelo de negocio.", 20);
         const businessProfileResult = await businessProfilePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!businessProfileResult.output) throw new Error("Fase 1 (Perfil de Negocio) fallida: La IA no devolvió una estructura válida.");
+        if (!businessProfileResult.output) throw new Error("Fase 2 (Perfil de Negocio) fallida: La IA no devolvió una estructura válida.");
         const businessProfile = BusinessProfileSchema.parse(businessProfileResult.output);
         await updateDoc(leadRef, businessProfile as any);
 
-        // --- FASE 2: Operations Analysis ---
-        await logEvent("Fase 2: Operaciones", "Analizando logística y exclusiones.", 30);
+        // --- FASE 3: Operations Analysis ---
+        await logEvent("Fase 3: Operaciones", "Analizando logística y exclusiones.", 30);
         const operationsResult = await operationsAnalysisPrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!operationsResult.output) throw new Error("Fase 2 (Operaciones) fallida: La IA no devolvió una estructura válida.");
+        if (!operationsResult.output) throw new Error("Fase 3 (Operaciones) fallida: La IA no devolvió una estructura válida.");
         const operationsAnalysis = OperationsAnalysisSchema.parse(operationsResult.output);
         await updateDoc(leadRef, operationsAnalysis as any);
 
-        // --- FASE 3: Digital Evidence ---
-        await logEvent("Fase 3: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
+        // --- FASE 4: Digital Evidence ---
+        await logEvent("Fase 4: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
         const digitalEvidenceResult = await digitalEvidencePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!digitalEvidenceResult.output) throw new Error("Fase 3 (Evidencias Digitales) fallida: La IA no devolvió una estructura válida.");
+        if (!digitalEvidenceResult.output) throw new Error("Fase 4 (Evidencias Digitales) fallida: La IA no devolvió una estructura válida.");
         const digitalEvidence = DigitalEvidenceSchema.parse(digitalEvidenceResult.output);
         await updateDoc(leadRef, digitalEvidence as any);
         
-        // --- FASE 4: Operational Status ---
-        await logEvent("Fase 4: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
+        // --- FASE 5: Operational Status ---
+        await logEvent("Fase 5: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
         const operationalStatusResult = await operationalStatusPrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!operationalStatusResult.output) throw new Error("Fase 4 (Estado Operativo) fallida: La IA no devolvió una estructura válida.");
+        if (!operationalStatusResult.output) throw new Error("Fase 5 (Estado Operativo) fallida: La IA no devolvió una estructura válida.");
         const operationalStatus = OperationalStatusSchema.parse(operationalStatusResult.output);
         await updateDoc(leadRef, operationalStatus as any);
 
-        // --- FASE 5: Contact Intelligence ---
-        await logEvent("Fase 5: Inteligencia de Contacto", "Buscando información de contacto.", 60);
+        // --- FASE 6: Contact Intelligence ---
+        await logEvent("Fase 6: Inteligencia de Contacto", "Buscando información de contacto.", 60);
         const contactResult = await contactIntelligencePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!contactResult.output) throw new Error("Fase 5 (Inteligencia de Contacto) fallida: La IA no devolvió una estructura válida.");
+        if (!contactResult.output) throw new Error("Fase 6 (Inteligencia de Contacto) fallida: La IA no devolvió una estructura válida.");
         const contactIntelligence = ContactIntelligenceSchema.parse(contactResult.output);
         await updateDoc(leadRef, contactIntelligence as any);
         
-        // --- FASE 6: Financial Analysis ---
-        await logEvent("Fase 6: Análisis Financiero", "Estimando métricas financieras.", 75);
+        // --- FASE 7: Financial Analysis ---
+        await logEvent("Fase 7: Análisis Financiero", "Estimando métricas financieras.", 70);
         const financialResult = await financialAnalysisPrompt({
             companyName: lead.empresa,
             businessProfileJson: JSON.stringify(businessProfile),
             operationsAnalysisJson: JSON.stringify(operationsAnalysis),
         });
-        if (!financialResult.output) throw new Error("Fase 6 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
+        if (!financialResult.output) throw new Error("Fase 7 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
         const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
         await updateDoc(leadRef, financialAnalysis as any);
 
-        // --- FASE 7: Búsqueda de Fuentes ---
-        await logEvent("Fase 7: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes de información.", 85);
+        // --- FASE 8: Búsqueda de Fuentes ---
+        await logEvent("Fase 8: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes de información.", 80);
         const sourcesResult = await sourcesAnalysisPrompt({ companyName: lead.empresa, websiteUrl: lead.web });
         if (sourcesResult.output) {
             const sourcesAnalysis = SourcesAnalysisSchema.parse(sourcesResult.output);
@@ -304,8 +340,8 @@ const enrichLeadFlow = ai.defineFlow(
             await updateDoc(leadRef, { fuentes: finalFuentes });
         }
         
-        // --- FASE 8: Risk and Final Score ---
-        await logEvent("Fase 8: Riesgo y Score", "Calculando el score final.", 95);
+        // --- FASE 9: Risk and Final Score ---
+        await logEvent("Fase 9: Riesgo y Score", "Calculando el score final.", 90);
         const fullAnalysisSnap = await getDoc(leadRef);
         const fullAnalysis = fullAnalysisSnap.data();
 
@@ -313,7 +349,7 @@ const enrichLeadFlow = ai.defineFlow(
             companyName: lead.empresa,
             fullAnalysisJson: JSON.stringify(fullAnalysis),
         });
-        if (!riskAndScoreResult.output) throw new Error("Fase 8 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
+        if (!riskAndScoreResult.output) throw new Error("Fase 9 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
 
         const finalUpdateData = {
