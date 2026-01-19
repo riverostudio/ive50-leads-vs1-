@@ -100,14 +100,21 @@ const contactIntelligencePrompt = ai.definePrompt({
   model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
   output: { format: 'json', schema: ContactIntelligenceSchema },
-  prompt: `Analiza la web para encontrar información de contacto y preparar la llamada.
+  prompt: `Eres un comercial de Hive50, una empresa de logística y paquetería. Analiza la web de la empresa para preparar la primera llamada.
+
 Empresa: {{companyName}}
 Contenido Web (primeras 25000 palabras):
 """
 {{websiteContent}}
 """
-Rellena TODOS los campos del esquema JSON: contactabilidad, callPrep. 
-IMPORTANTE: Si no encuentras una URL de LinkedIn válida para el campo 'linkedin_empresa', OMITE el campo por completo en tu respuesta JSON. No lo incluyas con una cadena vacía.`,
+
+Tu tarea es:
+1. Rellenar TODOS los campos de 'contactabilidad'.
+2. Rellenar TODOS los campos de 'callPrep':
+   - Busca el LinkedIn de la empresa. Si no lo encuentras, OMITE el campo 'linkedin_empresa'.
+   - Infiere el 'contacto_sugerido' (puesto ideal, ej: "Director de Logística").
+   - Busca perfiles de LinkedIn para 'linkedinDirectivos'.
+   - Crea un 'guion' de llamada corto. Debe presentarte como de Hive50 y mencionar cómo podéis ayudarles con su logística, personalizándolo a las señales que veas (ej: si exportan, menciona envíos internacionales).`,
 });
 
 const financialAnalysisPrompt = ai.definePrompt({

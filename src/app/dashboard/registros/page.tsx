@@ -337,7 +337,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead }: { onOpenChange: (open: boolean
 }
 
 const InfoCard = ({ icon: Icon, title, children, className }: { icon: React.ElementType, title: string, children: React.ReactNode, className?: string }) => (
-    <div className={cn("bg-card/80 border border-border rounded-xl p-4 shadow-sm", className)}>
+    <div className={cn("relative bg-card/80 border border-border rounded-xl p-4 shadow-sm", className)}>
         <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
             <Icon className="w-5 h-5 text-primary" /> {title}
         </h3>
@@ -927,7 +927,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 <TabsContent value="finance" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                         <InfoCard icon={BarChart} title="Salud Financiera">
-                            <MetricItem icon={CircleDollarSign} label="Facturación Anual" value={fin?.facturacionAnual?.value ?? lead.facturacionAnual} metric={fin?.facturacionAnual} sources={sources} isCurrency tooltip="Ingresos totales de la empresa en un año. Mide el tamaño y la capacidad de gasto."/>
+                            <Badge variant="outline" className="absolute top-4 right-4 text-amber-600 border-amber-500/50 bg-amber-500/10">Estimación IA</Badge>
+                            <MetricItem icon={CircleDollarSign} label="Facturación Anual" value={fin?.facturacionAnual?.value} metric={fin?.facturacionAnual} sources={sources} isCurrency tooltip="Ingresos totales de la empresa en un año. Mide el tamaño y la capacidad de gasto."/>
                             <MetricItem icon={PiggyBank} label="Beneficio Neto" metric={fin?.resultadoEjercicio} sources={sources} isCurrency tooltip="El beneficio real después de todos los gastos e impuestos. Mide la rentabilidad."/>
                             <MetricItem icon={Banknote} label="EBITDA" metric={fin?.ebitda} sources={sources} isCurrency tooltip="Beneficio antes de intereses, impuestos, depreciación y amortización. Mide la rentabilidad operativa."/>
                             <MetricItem icon={Landmark} label="Activo Total" metric={fin?.activoTotal} sources={sources} isCurrency tooltip="Valor de todos los bienes y derechos que posee la empresa."/>
@@ -942,13 +943,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             </RiskMetricItem>
                         </InfoCard>
                         <InfoCard icon={Shield} title="Indicadores de Riesgo">
+                            <Badge variant="outline" className="absolute top-4 right-4 text-amber-600 border-amber-500/50 bg-amber-500/10">Estimación IA</Badge>
                             <RatingCircle score={risk?.ratingPredictivo?.value} />
                             <RiskMetricItem icon={ShieldCheckIcon} label="Rating Predictivo" metric={risk?.ratingPredictivo} sources={sources} tooltip="Puntuación de 0 a 100 que predice la probabilidad de impago en los próximos 12 meses." />
                             <RiskMetricItem icon={BadgeEuro} label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa sin asumir un riesgo excesivo.">
                                 <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
                             </RiskMetricItem>
-                            <RiskMetricItem icon={FileClock} label="Retraso Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Media de días que tarda la empresa en pagar sus facturas a proveedores.">
-                                <span>{risk?.paydex?.value ? `${risk.paydex.value} días` : 'N/A'}</span>
+                            <RiskMetricItem icon={FileClock} label="Índice de Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Índice de 0 a 100 que mide el comportamiento de pago de una empresa. Más alto es mejor.">
+                                <span>{risk?.paydex?.value ?? 'N/A'}</span>
                             </RiskMetricItem>
                             <RiskMetricItem icon={ShieldAlert} label="Impagos Registrados" metric={risk?.impagosRegistrados} sources={sources} tooltip="Indica si existen deudas impagadas registradas oficialmente en ficheros de morosidad." />
                             <RiskMetricItem icon={FileBadge} label="Reclamaciones Adm." metric={risk?.reclamacionesAdministrativas} sources={sources} tooltip="Indica si la empresa tiene reclamaciones de pago por parte de organismos públicos." />
