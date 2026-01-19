@@ -768,7 +768,7 @@ export default function PipelinePage() {
     let targetStage: Etapa | null = null;
     const leadCard = document.querySelector(`[data-lead-id="${lead.id}"]`);
     if (leadCard) {
-        leadCard.style.zIndex = 'auto';
+        (leadCard as HTMLElement).style.zIndex = 'auto';
     }
 
 
@@ -880,16 +880,17 @@ export default function PipelinePage() {
                                     stageLeads.map(lead => (
                                         <motion.div
                                             key={lead.id}
+                                            layout
                                             layoutId={lead.id}
                                             drag
-                                            dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
-                                            dragElastic={0.2}
+                                            dragMomentum={false}
                                             onDragStart={(e, info) => {
                                                 const leadCard = (e.target as HTMLElement).closest(`[data-lead-id="${lead.id}"]`);
                                                 if (leadCard) {
                                                     (leadCard as HTMLElement).style.zIndex = '100';
                                                 }
                                             }}
+                                            whileDrag={{ scale: 1.05, rotate: 2, boxShadow: "0px 10px 30px rgba(0,0,0,0.2)" }}
                                             onDragEnd={(event, info) => handleDragEnd(lead, info)}
                                             className="cursor-grab active:cursor-grabbing"
                                             data-lead-id={lead.id}
@@ -931,5 +932,7 @@ export default function PipelinePage() {
     </Dialog>
   );
 }
+
+    
 
     
