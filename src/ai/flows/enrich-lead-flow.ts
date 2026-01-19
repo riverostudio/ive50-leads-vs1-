@@ -24,11 +24,17 @@ const OperationsAnalysisSchema = LeadEnrichmentSchema.pick({
 });
 type OperationsAnalysis = z.infer<typeof OperationsAnalysisSchema>;
 
-const DigitalFootprintSchema = LeadEnrichmentSchema.pick({
+// Splitting DigitalFootprint into two more manageable schemas
+const DigitalEvidenceSchema = LeadEnrichmentSchema.pick({
     evidencias: true,
+});
+type DigitalEvidence = z.infer<typeof DigitalEvidenceSchema>;
+
+const OperationalStatusSchema = LeadEnrichmentSchema.pick({
     estadoOperativo: true,
 });
-type DigitalFootprint = z.infer<typeof DigitalFootprintSchema>;
+type OperationalStatus = z.infer<typeof OperationalStatusSchema>;
+
 
 const ContactIntelligenceSchema = LeadEnrichmentSchema.pick({
     contactabilidad: true,
@@ -81,18 +87,34 @@ Contenido Web (primeras 25000 palabras):
 Rellena TODOS los campos del esquema JSON: logistica, exclusiones, pesoVolumetrico, saturacion.`,
 });
 
-const digitalFootprintPrompt = ai.definePrompt({
-  name: 'digitalFootprintPrompt',
+// New, more focused prompt for digital evidence
+const digitalEvidencePrompt = ai.definePrompt({
+  name: 'digitalEvidencePrompt',
   model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
-  output: { format: 'json', schema: DigitalFootprintSchema },
-  prompt: `Analiza la web para encontrar evidencias digitales y el estado operativo.
+  output: { format: 'json', schema: DigitalEvidenceSchema },
+  prompt: `Analiza la web para encontrar evidencias digitales (stack de e-commerce, idiomas, páginas de envío, etc.).
 Empresa: {{companyName}}
 Contenido Web (primeras 25000 palabras):
 """
 {{websiteContent}}
 """
-Rellena TODOS los campos del esquema JSON: evidencias, estadoOperativo.`,
+Rellena TODOS los campos del esquema JSON para 'evidencias'.`,
+});
+
+// New, more focused prompt for operational status
+const operationalStatusPrompt = ai.definePrompt({
+  name: 'operationalStatusPrompt',
+  model: 'googleai/gemini-2.5-pro',
+  input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+  output: { format: 'json', schema: OperationalStatusSchema },
+  prompt: `Analiza la web para determinar el estado operativo actual de la empresa (si la web está activa, señales recientes, etc.).
+Empresa: {{companyName}}
+Contenido Web (primeras 25000 palabras):
+"""
+{{websiteContent}}
+"""
+Rellena TODOS los campos del esquema JSON para 'estadoOperativo'.`,
 });
 
 const contactIntelligencePrompt = ai.definePrompt({
@@ -208,39 +230,46 @@ const enrichLeadFlow = ai.defineFlow(
         const operationsAnalysis = OperationsAnalysisSchema.parse(operationsResult.output);
         await updateDoc(leadRef, operationsAnalysis as any);
 
-        // --- FASE 3: Digital Footprint ---
-        await logEvent("Fase 3: Huella Digital", "Investigando evidencias digitales y estado.", 45);
-        const digitalFootprintResult = await digitalFootprintPrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!digitalFootprintResult.output) throw new Error("Fase 3 (Huella Digital) fallida: La IA no devolvió una estructura válida.");
-        const digitalFootprint = DigitalFootprintSchema.parse(digitalFootprintResult.output);
-        await updateDoc(leadRef, digitalFootprint as any);
+        // --- FASE 3: Digital Evidence ---
+        await logEvent("Fase 3: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
+        const digitalEvidenceResult = await digitalEvidencePrompt({ companyName: lead.empresa, websiteContent: content });
+        if (!digitalEvidenceResult.output) throw new Error("Fase 3 (Evidencias Digitales) fallida: La IA no devolvió una estructura válida.");
+        const digitalEvidence = DigitalEvidenceSchema.parse(digitalEvidenceResult.output);
+        await updateDoc(leadRef, digitalEvidence as any);
+        
+        // --- FASE 4: Operational Status ---
+        await logEvent("Fase 4: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
+        const operationalStatusResult = await operationalStatusPrompt({ companyName: lead.empresa, websiteContent: content });
+        if (!operationalStatusResult.output) throw new Error("Fase 4 (Estado Operativo) fallida: La IA no devolvió una estructura válida.");
+        const operationalStatus = OperationalStatusSchema.parse(operationalStatusResult.output);
+        await updateDoc(leadRef, operationalStatus as any);
 
-        // --- FASE 4: Contact Intelligence ---
-        await logEvent("Fase 4: Inteligencia de Contacto", "Buscando información de contacto.", 60);
+        // --- FASE 5: Contact Intelligence ---
+        await logEvent("Fase 5: Inteligencia de Contacto", "Buscando información de contacto.", 60);
         const contactResult = await contactIntelligencePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!contactResult.output) throw new Error("Fase 4 (Inteligencia de Contacto) fallida: La IA no devolvió una estructura válida.");
+        if (!contactResult.output) throw new Error("Fase 5 (Inteligencia de Contacto) fallida: La IA no devolvió una estructura válida.");
         const contactIntelligence = ContactIntelligenceSchema.parse(contactResult.output);
         await updateDoc(leadRef, contactIntelligence as any);
         
-        // --- FASE 5: Financial Analysis ---
-        await logEvent("Fase 5: Análisis Financiero", "Estimando métricas financieras.", 75);
+        // --- FASE 6: Financial Analysis ---
+        await logEvent("Fase 6: Análisis Financiero", "Estimando métricas financieras.", 75);
         const financialResult = await financialAnalysisPrompt({
             companyName: lead.empresa,
             businessProfileJson: JSON.stringify(businessProfile),
             operationsAnalysisJson: JSON.stringify(operationsAnalysis),
         });
-        if (!financialResult.output) throw new Error("Fase 5 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
+        if (!financialResult.output) throw new Error("Fase 6 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
         const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
         await updateDoc(leadRef, financialAnalysis as any);
 
-        // --- FASE 6: Risk and Final Score ---
-        await logEvent("Fase 6: Riesgo y Score", "Calculando el score final.", 90);
-        const fullAnalysis = { ...businessProfile, ...operationsAnalysis, ...digitalFootprint, ...contactIntelligence, ...financialAnalysis };
+        // --- FASE 7: Risk and Final Score ---
+        await logEvent("Fase 7: Riesgo y Score", "Calculando el score final.", 90);
+        const fullAnalysis = { ...businessProfile, ...operationsAnalysis, ...digitalEvidence, ...operationalStatus, ...contactIntelligence, ...financialAnalysis };
         const riskAndScoreResult = await riskAndScorePrompt({
             companyName: lead.empresa,
             fullAnalysisJson: JSON.stringify(fullAnalysis),
         });
-        if (!riskAndScoreResult.output) throw new Error("Fase 6 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
+        if (!riskAndScoreResult.output) throw new Error("Fase 7 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
 
         const existingFuentes = lead.fuentes || [];
