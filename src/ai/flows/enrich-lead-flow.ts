@@ -44,13 +44,15 @@ const OperationsAnalysisSchema = LeadEnrichmentSchema.pick({
 });
 type OperationsAnalysis = z.infer<typeof OperationsAnalysisSchema>;
 
+const evidenciasShape = LeadEnrichmentSchema.shape.evidencias.unwrap().shape;
+
 // Schemas for Fase 4 sub-steps
 const DigitalEvidenceTechSchema = LeadEnrichmentSchema.pick({
     evidencias: true
 }).deepPartial().extend({
     evidencias: z.object({
-        stack_ecommerce: LeadEnrichmentSchema.shape.evidencias.shape.stack_ecommerce.optional(),
-        idiomas: LeadEnrichmentSchema.shape.evidencias.shape.idiomas.optional(),
+        stack_ecommerce: evidenciasShape.stack_ecommerce.optional(),
+        idiomas: evidenciasShape.idiomas.optional(),
     }).optional()
 });
 
@@ -58,9 +60,9 @@ const DigitalEvidenceLogisticsPoliciesSchema = LeadEnrichmentSchema.pick({
     evidencias: true
 }).deepPartial().extend({
     evidencias: z.object({
-        shipping_page: LeadEnrichmentSchema.shape.evidencias.shape.shipping_page.optional(),
-        returns_page: LeadEnrichmentSchema.shape.evidencias.shape.returns_page.optional(),
-        tracking: LeadEnrichmentSchema.shape.evidencias.shape.tracking.optional(),
+        shipping_page: evidenciasShape.shipping_page.optional(),
+        returns_page: evidenciasShape.returns_page.optional(),
+        tracking: evidenciasShape.tracking.optional(),
     }).optional()
 });
 
@@ -68,11 +70,11 @@ const DigitalEvidenceOperationsSchema = LeadEnrichmentSchema.pick({
     evidencias: true
 }).deepPartial().extend({
      evidencias: z.object({
-        señales_almacen: LeadEnrichmentSchema.shape.evidencias.shape.señales_almacen.optional(),
-        partner_3pl: LeadEnrichmentSchema.shape.evidencias.shape.partner_3pl.optional(),
-        mencion_envios_diarios: LeadEnrichmentSchema.shape.evidencias.shape.mencion_envios_diarios.optional(),
-        ops_team_size_tier: LeadEnrichmentSchema.shape.evidencias.shape.ops_team_size_tier.optional(),
-        alta_frecuencia_devoluciones: LeadEnrichmentSchema.shape.evidencias.shape.alta_frecuencia_devoluciones.optional(),
+        señales_almacen: evidenciasShape.señales_almacen.optional(),
+        partner_3pl: evidenciasShape.partner_3pl.optional(),
+        mencion_envios_diarios: evidenciasShape.mencion_envios_diarios.optional(),
+        ops_team_size_tier: evidenciasShape.ops_team_size_tier.optional(),
+        alta_frecuencia_devoluciones: evidenciasShape.alta_frecuencia_devoluciones.optional(),
      }).optional()
 });
 
@@ -579,5 +581,13 @@ const enrichLeadFlow = ai.defineFlow(
 
 
 export async function runLeadEnrichmentFlow(input: EnrichLeadInput): Promise<{ error?: string }> {
-    return await enrichLeadFlow(input);
+    try {
+        const result = await enrichLeadFlow(input);
+        if (result && result.error) {
+            return { error: result.error };
+        }
+        return {};
+    } catch (e: any) {
+        return { error: e.message || "An unexpected error occurred in the flow." };
+    }
 }
