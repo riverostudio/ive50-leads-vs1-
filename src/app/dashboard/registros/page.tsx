@@ -70,9 +70,10 @@ import {
   ShieldAlert,
   ShieldCheck as ShieldCheckIcon,
   Archive,
+  Trash2,
 } from 'lucide-react';
 import { cn, translateGoogleApiTypes } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -84,6 +85,16 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -93,7 +104,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { doc, setDoc, collection, updateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -128,7 +139,7 @@ const stageColors: Record<string, { bg: string; text: string; border: string }> 
   slate: { bg: "bg-slate-500/10", text: "text-slate-600", border: "border-slate-500" },
 };
 
-const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode }) => {
+const StageSelector = ({ lead, onUpdateLead, children, onDelete }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode, onDelete?: () => void }) => {
     const config = stageConfig[lead.etapa] || stageConfig['Descartado'];
     const colors = stageColors[config.color];
     const firestore = useFirestore();
@@ -152,12 +163,29 @@ const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateL
                 )}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Cambiar Etapa</DropdownMenuLabel>
+                <DropdownMenuSeparator />
                 {ETAPAS.map((etapa) => (
                     <DropdownMenuItem key={etapa} onClick={() => handleSelectStage(etapa)}>
                         {etapa}
                         {lead.etapa === etapa && <Check className="w-4 h-4 ml-auto" />}
                     </DropdownMenuItem>
                 ))}
+                {onDelete && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem 
+                            className="text-red-500 focus:bg-red-500/10 focus:text-red-600"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDelete();
+                            }}
+                        >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            <span>Eliminar Lead</span>
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -611,7 +639,7 @@ const ScoreBreakdownItem = ({ factor, sources }: { factor: ScoreBreakdownFactor,
   );
 };
 
-const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void }) => {
+const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void, onDeleteLead: (lead: Lead) => void }) => {
     const [newNote, setNewNote] = useState('');
     const { toast } = useToast();
     const firestore = useFirestore();
@@ -770,7 +798,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         </div>
         <div className="flex items-center justify-between flex-wrap gap-2 mt-4 text-sm">
            <div className='flex items-center gap-2'>
-                <StageSelector lead={leadToDisplay} onUpdateLead={onUpdateLead} />
+                <StageSelector lead={leadToDisplay} onUpdateLead={onUpdateLead} onDelete={() => onDeleteLead(leadToDisplay)} />
                 <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
                     {translateGoogleApiTypes(leadToDisplay.sector)}
                 </span>
@@ -1202,6 +1230,8 @@ function RegistrosPage() {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
+
   
   const firestore = useFirestore();
   const leadsCollection = useMemoFirebase(() => {
@@ -1213,6 +1243,7 @@ function RegistrosPage() {
   const [localLeads, setLocalLeads] = useState<Lead[]>([]);
   
   const isMobile = useIsMobile();
+  const { toast } = useToast();
 
   const defaultFilters = {
     scoreRange: [0, 100],
@@ -1238,6 +1269,25 @@ function RegistrosPage() {
     setLocalLeads(prevLeads => [newLead, ...prevLeads]);
     setSelectedLeadId(newLead.id);
   }
+
+  const handleDeleteLead = () => {
+    if (!leadToDelete || !firestore) return;
+
+    const leadRef = doc(firestore, 'leads', leadToDelete.id);
+    deleteDocumentNonBlocking(leadRef);
+
+    toast({
+        title: 'Lead eliminado',
+        description: `${leadToDelete.empresa} ha sido eliminado de tus registros.`,
+    });
+
+    setLocalLeads(prev => prev.filter(l => l.id !== leadToDelete.id));
+
+    if (selectedLeadId === leadToDelete.id) {
+        setSelectedLeadId(null); // Clear selection if the deleted lead was selected
+    }
+    setLeadToDelete(null); // Close dialog
+  };
 
   useEffect(() => {
     const leadId = searchParams.get('id');
@@ -1370,11 +1420,11 @@ function RegistrosPage() {
                    {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
                    {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
-                              <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                      </StageSelector>
+                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead} onDelete={() => setLeadToDelete(lead)}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </StageSelector>
                   </div>
                 </div>
               );
@@ -1396,10 +1446,28 @@ function RegistrosPage() {
                   lead={selectedLead} 
                   onUpdateLead={handleUpdateLead} 
                   onClose={() => setSelectedLeadId(null)}
+                  onDeleteLead={setLeadToDelete}
               />
           )}
         </div>
       </div>
+      <AlertDialog open={!!leadToDelete} onOpenChange={(open) => !open && setLeadToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Esta acción no se puede deshacer. Esto eliminará permanentemente el lead de
+                    "{leadToDelete?.empresa}" de nuestros servidores.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeleteLead} className={cn(buttonVariants({ variant: "destructive" }))}>
+                    Eliminar Definitivamente
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </TooltipProvider>
   );
 }
