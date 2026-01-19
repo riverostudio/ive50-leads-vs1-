@@ -648,6 +648,12 @@ function SearchPage() {
             exclusiones_detectadas: candidate.analysis.exclusiones_detectadas,
             gigante_obvio: candidate.analysis.gigante_obvio,
         },
+        contactabilidad: {
+            canales: {
+                email_publico: { value: (contact?.emails && contact.emails.length > 0) ? 'true' : 'false' },
+                telefono_publico: { value: (contact?.telefonos && contact.telefonos.length > 0) ? 'true' : 'false' },
+            }
+        },
         decision: {
             razon: candidate.analysis.why_this_lead,
             confianza: 'Media',
@@ -662,6 +668,8 @@ function SearchPage() {
         },
         callPrep: {
             contacto_sugerido: contact?.contacto_sugerido ?? null,
+            emails: contact?.emails ?? [],
+            telefonos: contact?.telefonos ?? [],
         }
     };
 

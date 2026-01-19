@@ -625,7 +625,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     }
     
     const isEnrichingNow = isEnriching || lead.enrichmentStatus === 'running';
-    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle' || lead.enrichmentStatus === 'error';
+    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle';
     const enrichmentPanelVisible = lead.enrichmentStatus && lead.enrichmentStatus !== 'idle';
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
@@ -983,8 +983,37 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                                 <p className="text-muted-foreground flex items-center gap-1"><User className="w-4 h-4"/> Posible Contacto Objetivo:</p>
                                 <p className="font-semibold text-foreground text-base">{callPrep?.contacto_sugerido || 'Análisis pendiente...'}</p>
                             </div>
+
+                            {callPrep?.emails && callPrep.emails.length > 0 && (
+                                <div className="mt-2">
+                                    <p className="text-muted-foreground flex items-center gap-1"><Mail className="w-4 h-4"/> Emails Encontrados:</p>
+                                    <div className="flex flex-col gap-1 mt-1">
+                                        {callPrep.emails.map((email, i) => (
+                                            <div key={i} className="flex items-center justify-between p-2 rounded-md bg-background">
+                                                <a href={`mailto:${email.value}`} className="text-sm font-mono text-foreground hover:text-primary transition-colors">{email.value}</a>
+                                                <Badge variant="outline" className="text-xs">{email.source}</Badge>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {callPrep?.telefonos && callPrep.telefonos.length > 0 && (
+                                <div className="mt-2">
+                                    <p className="text-muted-foreground flex items-center gap-1"><Phone className="w-4 h-4"/> Teléfonos Encontrados:</p>
+                                    <div className="flex flex-col gap-1 mt-1">
+                                        {callPrep.telefonos.map((telefono, i) => (
+                                            <div key={i} className="flex items-center justify-between p-2 rounded-md bg-background">
+                                                <a href={`tel:${telefono.value}`} className="text-sm font-mono text-foreground hover:text-primary transition-colors">{telefono.value}</a>
+                                                <Badge variant="outline" className="text-xs">{telefono.source}</Badge>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             {callPrep?.linkedinDirectivos && callPrep.linkedinDirectivos.length > 0 ? (
-                                <div>
+                                <div className="mt-2">
                                     <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
                                     <div className="flex flex-wrap gap-2 mt-1">
                                         {callPrep.linkedinDirectivos.map((url, i) => (
@@ -998,7 +1027,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                                     <p className="text-sm text-muted-foreground italic">No se encontraron perfiles relevantes.</p>
                                 </div>
                             )}
-                            <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50">
+                            <div className="p-3 bg-background rounded-lg border border-dashed border-primary/50 mt-2">
                                 <h5 className='font-semibold text-primary mb-1'>Guion de Llamada Rápido</h5>
                                 <p className='text-sm text-foreground/90'>{callPrep?.guion || 'Análisis pendiente...'}</p>
                             </div>

@@ -133,9 +133,11 @@ Contenido Web (primeras 25000 palabras):
 
 Tu tarea es:
 1.  **Analizar el contenido de la web que te he proporcionado.** Busca nombres de personas, sus cargos (CEO, Director de Operaciones, Jefe de Logística, etc.) y cualquier información de contacto relevante que aparezca en el texto.
-2.  **Rellenar TODOS los campos de 'contactabilidad'.**
+2.  **Rellenar TODOS los campos de 'contactabilidad'.** Si encuentras un email, pon 'email_publico' a 'true'. Si encuentras un teléfono, pon 'telefono_publico' a 'true'.
 3.  **Rellenar TODOS los campos de 'callPrep' basado en tu análisis:**
     *   Usa la información del texto para inferir el 'contacto_sugerido' (puesto ideal, ej: "Director de Logística" o el nombre de una persona si lo encuentras).
+    *   Extrae todos los **emails** que encuentres en el texto. Para cada uno, indica como 'source' la página donde lo encontraste (si lo sabes) o 'Web' en general.
+    *   Extrae todos los **teléfonos** que encuentres. Para cada uno, indica como 'source' la página donde lo encontraste o 'Web' en general.
     *   **Como tarea secundaria**, intenta encontrar las URLs de los perfiles de LinkedIn de la empresa y de los directivos. Si no encuentras una URL **válida y completa**, deja el campo vacío. **NO INVENTES URLs**.
     *   Crea un 'guion' de llamada corto. Debe presentarte como de Hive50 y mencionar cómo podéis ayudarles con su logística, personalizándolo a las señales que veas en su web (ej: si exportan, menciona los envíos internacionales).`,
 });

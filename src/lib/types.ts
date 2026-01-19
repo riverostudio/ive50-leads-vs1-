@@ -169,9 +169,11 @@ export const LeadEnrichmentSchema = z.object({
   }).optional(),
   callPrep: z.object({
       linkedin_empresa: z.string().optional().describe("URL del perfil de LinkedIn de la empresa."),
-      contacto_sugerido: z.string().optional().describe("Nombre y/o puesto del contacto ideal para una primera llamada."),
+      contacto_sugerido: z.string().nullable().optional().describe("Nombre y/o puesto del contacto ideal para una primera llamada."),
       linkedinDirectivos: z.array(z.string()).optional().describe("URLs a perfiles de LinkedIn de directivos relevantes."),
       guion: z.string().optional().describe("Una frase o idea para iniciar la conversación en una llamada fría."),
+      emails: z.array(z.object({ value: z.string(), source: z.string() })).optional().describe("Lista de emails encontrados."),
+      telefonos: z.array(z.object({ value: z.string(), source: z.string() })).optional().describe("Lista de teléfonos encontrados."),
   }).describe("Información para preparar la llamada."),
   metricasFinancieras: z.object({
       facturacionAnual: createMetricSchema(z.number()).optional(),
