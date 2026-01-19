@@ -46,9 +46,15 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
         setTasks(prev => [...prev, newTask]);
 
         promise.then(result => {
-            setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'completed', result, completedAt: new Date() } : t));
+            // Server actions can resolve with an object containing an 'error' property
+            if (result && result.error) {
+                setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'error', error: result.error, completedAt: new Date() } : t));
+            } else {
+                setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'completed', result, completedAt: new Date() } : t));
+            }
         }).catch(error => {
-            setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'error', error: error.message || 'Unknown error', completedAt: new Date() } : t));
+            // This catches network errors or unhandled exceptions from the server action
+            setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'error', error: error.message || 'An unexpected error occurred.', completedAt: new Date() } : t));
         });
 
         return taskId;
