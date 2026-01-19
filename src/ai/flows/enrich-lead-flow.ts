@@ -113,16 +113,16 @@ IMPORTANTE: Si no encuentras una URL de LinkedIn válida para el campo 'linkedin
 const financialAnalysisPrompt = ai.definePrompt({
   name: 'financialAnalysisPrompt',
   model: 'googleai/gemini-2.5-pro',
-  input: { schema: z.object({ companyName: z.string(), businessProfile: BusinessProfileSchema, operationsAnalysis: OperationsAnalysisSchema }) },
+  input: { schema: z.object({ companyName: z.string(), businessProfileJson: z.string(), operationsAnalysisJson: z.string() }) },
   output: { format: 'json', schema: FinancialAnalysisSchema },
   prompt: `Eres un analista financiero. Basado en el nombre de la empresa y su perfil de negocio y operaciones, infiere sus métricas financieras.
 No tienes acceso a datos privados, así que estima basándote en el tamaño percibido, sector y escala operativa del lead.
 
 Empresa: {{companyName}}
 Perfil de Negocio:
-{{jsonStringify businessProfile}}
+{{{businessProfileJson}}}
 Análisis de Operaciones:
-{{jsonStringify operationsAnalysis}}
+{{{operationsAnalysisJson}}}
 
 Rellena TODOS los campos del esquema JSON para las métricas financieras. Sé realista en tus estimaciones.`,
 });
@@ -130,14 +130,14 @@ Rellena TODOS los campos del esquema JSON para las métricas financieras. Sé re
 const riskAndScorePrompt = ai.definePrompt({
   name: 'riskAndScorePrompt',
   model: 'googleai/gemini-2.5-pro',
-  input: { schema: z.object({ companyName: z.string(), fullAnalysis: BusinessProfileSchema.merge(OperationsAnalysisSchema).merge(DigitalFootprintSchema).merge(ContactIntelligenceSchema).merge(FinancialAnalysisSchema) }) },
+  input: { schema: z.object({ companyName: z.string(), fullAnalysisJson: z.string() }) },
   output: { format: 'json', schema: RiskAndScoreSchema },
   prompt: `Eres un experto en calificación de leads y evaluación de riesgos.
 Con el análisis completo de una empresa, tu tarea es realizar el análisis de riesgo final, calcular el score definitivo y citar tus fuentes.
 
 Empresa: {{companyName}}
 Análisis Completo:
-{{jsonStringify fullAnalysis}}
+{{{fullAnalysisJson}}}
 
 Realiza estas tareas:
 1. Rellena TODOS los campos del esquema JSON para 'metricasRiesgo'.
@@ -217,7 +217,11 @@ const enrichLeadFlow = ai.defineFlow(
         
         // --- FASE 5: Financial Analysis ---
         await logEvent("Fase 5: Análisis Financiero", "Estimando métricas financieras.", 75);
-        const financialResult = await financialAnalysisPrompt({ companyName: lead.empresa, businessProfile, operationsAnalysis });
+        const financialResult = await financialAnalysisPrompt({
+            companyName: lead.empresa,
+            businessProfileJson: JSON.stringify(businessProfile),
+            operationsAnalysisJson: JSON.stringify(operationsAnalysis),
+        });
         if (!financialResult.output) throw new Error("Fase 5 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
         const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
         await updateDoc(leadRef, financialAnalysis as any);
@@ -225,7 +229,10 @@ const enrichLeadFlow = ai.defineFlow(
         // --- FASE 6: Risk and Final Score ---
         await logEvent("Fase 6: Riesgo y Score", "Calculando el score final.", 90);
         const fullAnalysis = { ...businessProfile, ...operationsAnalysis, ...digitalFootprint, ...contactIntelligence, ...financialAnalysis };
-        const riskAndScoreResult = await riskAndScorePrompt({ companyName: lead.empresa, fullAnalysis });
+        const riskAndScoreResult = await riskAndScorePrompt({
+            companyName: lead.empresa,
+            fullAnalysisJson: JSON.stringify(fullAnalysis),
+        });
         if (!riskAndScoreResult.output) throw new Error("Fase 6 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
         const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
         await updateDoc(leadRef, riskAndScore as any);
