@@ -1,7 +1,7 @@
 
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideProps } from "lucide-react";
@@ -9,6 +9,7 @@ import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useSearch } from "@/hooks/use-search-store";
 import { Loader2 } from "lucide-react";
+import { useTaskManager } from "@/hooks/use-task-manager";
 
 interface NavButtonProps {
   href: string;
@@ -21,7 +22,15 @@ export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
   const pathname = usePathname();
   const activo = pathname === href;
   const { isSearching, hasUnseenResults } = useSearch();
+  const { tasks } = useTaskManager();
+  
   const isSearchButton = href === '/dashboard/search';
+  const isRegistrosButton = href === '/dashboard/registros';
+
+  const isInvestigating = useMemo(() => 
+    tasks.some(task => task.name.startsWith('Investigación') && task.status === 'running'),
+    [tasks]
+  );
 
   return (
     <Link href={href} passHref>
@@ -49,8 +58,16 @@ export function NavButton({ href, icon: Icon, label, badge }: NavButtonProps) {
             <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground" />
           )}
 
+          {isRegistrosButton && isInvestigating && activo && (
+            <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground" />
+          )}
+
           {isSearchButton && hasUnseenResults && !isSearching && !activo && (
              <span className="absolute right-3 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_theme(colors.emerald.500)]"></span>
+          )}
+
+          {isRegistrosButton && isInvestigating && !activo && (
+             <span className="absolute right-3 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_8px_theme(colors.blue.500)]"></span>
           )}
 
           {badge && (

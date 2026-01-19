@@ -104,6 +104,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { APIProvider, AdvancedMarker, Map, Pin } from '@vis.gl/react-google-maps';
+import { useTaskManager } from '@/hooks/use-task-manager';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string }> = {
@@ -612,7 +613,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
-    const [isEnriching, setIsEnriching] = useState(false);
+    const { runTask } = useTaskManager();
     
     if (!lead) {
         return (
@@ -625,7 +626,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         );
     }
     
-    const isEnrichingNow = isEnriching || lead.enrichmentStatus === 'running';
+    const isEnrichingNow = lead.enrichmentStatus === 'running';
     const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle';
     const enrichmentPanelVisible = lead.enrichmentStatus && lead.enrichmentStatus !== 'idle';
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
@@ -642,28 +643,16 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             return;
         }
 
-        setIsEnriching(true);
         toast({
             title: 'Iniciando Investigación...',
             description: 'La IA está analizando el lead. Este proceso puede tardar unos minutos.',
         });
 
-        // Optimistic UI update
-        const leadRef = doc(firestore, 'leads', lead.id);
-        await updateDoc(leadRef, { enrichmentStatus: 'running', enrichmentProgress: 0, enrichmentLog: [] });
-
-        try {
-            const result = await runLeadEnrichment(lead.id);
-            if (result.error) {
-               // The backend flow already handles setting the error state in Firestore
-               // so we don't need to throw an error here which would crash the client
-            }
-        } catch (error: any) {
-            console.error('Enrichment failed:', error);
-            // No need to toast here, the flow itself will update the status to 'error' which the UI will pick up.
-        } finally {
-            setIsEnriching(false);
-        }
+        runTask(
+            `Investigación: ${lead.empresa}`,
+            { leadId: lead.id },
+            runLeadEnrichment(lead.id)
+        );
     };
 
     const handleSaveNote = () => {
@@ -969,7 +958,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             <IcpChecklistItem label="Alimentación Fresca" value={exclus?.alimentacion_fresca?.value} tooltip="Excluir si es producto fresco." />
                             <IcpChecklistItem label="Carga Industrial Pesada" value={exclus?.carga_industrial_pesada?.value} tooltip="Normalmente no es paquetería." />
                             <IcpChecklistItem label="Paletización Sistemática" value={exclus?.paletizacion_sistematica?.value} tooltip="Excluir si operan con palets como norma." />
-                            <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={exclus?.señales_freight?.value} tooltip="Excluir si aparece carga/FTL/LTL." />
+                            <IcpChecklistItem label="Señales Freight (LTL/FTL)" value={exclus?.señales_freight?.value} tooltip="Excluir si es carga/FTL/LTL." />
                         </div>
                     </InfoCard>
                     <InfoCard icon={Activity} title="Estado Operativo">
