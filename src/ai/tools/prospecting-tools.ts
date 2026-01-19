@@ -163,7 +163,7 @@ export const getCompanyWebsiteContentTool = ai.defineTool(
         headers: {
             'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
         },
-        signal: AbortSignal.timeout(5000), // 5-second timeout
+        signal: AbortSignal.timeout(8000), // 8-second timeout
       });
 
       if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
