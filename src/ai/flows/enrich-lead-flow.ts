@@ -270,6 +270,7 @@ const enrichLeadFlow = ai.defineFlow(
                 }
             } catch (e: any) {
                 await logEvent("Geocodificación", `Error: ${e.message}`, 8, true);
+                throw e;
             }
         }
         await updateDoc(leadRef, { enrichmentProgress: 10 });
@@ -287,6 +288,7 @@ const enrichLeadFlow = ai.defineFlow(
                 content = websiteContent.textContent.substring(0, 25000);
             } catch (e: any) {
                 await logEvent("Obtención Web", `Error: ${e.message}`, 15, true);
+                throw e;
             }
 
             if (content) {
@@ -301,6 +303,7 @@ const enrichLeadFlow = ai.defineFlow(
                     await updateDoc(leadRef, businessProfile as any);
                 } catch (e: any) {
                     await logEvent("Fase 2: Perfil de Negocio", `Error: ${e.message}`, 20, true);
+                    throw e;
                 }
 
                 await logEvent("Fase 3: Operaciones", "Analizando logística y exclusiones.", 30);
@@ -311,6 +314,7 @@ const enrichLeadFlow = ai.defineFlow(
                     await updateDoc(leadRef, operationsAnalysis as any);
                 } catch (e: any) {
                     await logEvent("Fase 3: Operaciones", `Error: ${e.message}`, 30, true);
+                    throw e;
                 }
                 
                 await logEvent("Fase 4: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
@@ -321,6 +325,7 @@ const enrichLeadFlow = ai.defineFlow(
                     await updateDoc(leadRef, digitalEvidence as any);
                 } catch (e: any) {
                     await logEvent("Fase 4: Evidencias Digitales", `Error: ${e.message}`, 40, true);
+                    throw e;
                 }
 
                 await logEvent("Fase 5: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
@@ -331,6 +336,7 @@ const enrichLeadFlow = ai.defineFlow(
                     await updateDoc(leadRef, operationalStatus as any);
                 } catch (e: any) {
                     await logEvent("Fase 5: Estado Operativo", `Error: ${e.message}`, 50, true);
+                    throw e;
                 }
                 
                 await logEvent("Fase 6: Inteligencia de Contacto", "Buscando información de contacto.", 60);
@@ -341,6 +347,7 @@ const enrichLeadFlow = ai.defineFlow(
                     await updateDoc(leadRef, contactIntelligence as any);
                 } catch (e: any) {
                     await logEvent("Fase 6: Inteligencia de Contacto", `Error: ${e.message}`, 60, true);
+                    throw e;
                 }
 
                 await logEvent("Fase 7: Análisis Financiero", "Estimando métricas financieras.", 70);
@@ -355,6 +362,7 @@ const enrichLeadFlow = ai.defineFlow(
                     await updateDoc(leadRef, financialAnalysis as any);
                 } catch (e: any) {
                     await logEvent("Fase 7: Análisis Financiero", `Error: ${e.message}`, 70, true);
+                    throw e;
                 }
                 
                 await logEvent("Fase 8: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes.", 80);
@@ -379,6 +387,7 @@ const enrichLeadFlow = ai.defineFlow(
                     }
                 } catch (e: any) {
                     await logEvent("Fase 8: Búsqueda de Fuentes", `Error: ${e.message}`, 80, true);
+                    throw e;
                 }
             }
         }
@@ -401,6 +410,7 @@ const enrichLeadFlow = ai.defineFlow(
             } as any);
         } catch (e: any) {
             await logEvent("Fase 9: Riesgo y Score", `Error: ${e.message}`, 90, true);
+            throw e;
         }
 
         // --- FINALIZACIÓN ---
