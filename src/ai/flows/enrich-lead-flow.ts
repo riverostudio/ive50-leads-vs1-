@@ -115,13 +115,16 @@ const digitalEvidencePrompt = ai.definePrompt({
   model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
   output: { format: 'json', schema: DigitalEvidenceSchema },
-  prompt: `Analiza la web para encontrar evidencias digitales (stack de e-commerce, idiomas, páginas de envío, etc.).
+  prompt: `Analiza la web para encontrar evidencias digitales (stack de e-commerce, idiomas, etc.).
 Empresa: {{companyName}}
 Contenido Web (primeras 25000 palabras):
 """
 {{websiteContent}}
 """
-Rellena TODOS los campos del esquema JSON para 'evidencias'.`,
+
+Tu tarea es rellenar TODOS los campos del esquema JSON para 'evidencias'.
+**REGLA CRÍTICA:** Para todos los campos que son una pregunta de sí/no (como 'shipping_page', 'returns_page', 'tracking', etc.), estás OBLIGADO a responder ÚNICAMENTE con uno de estos tres valores de texto exactos: "true", "false", o "unknown".
+No uses "Sí", "No", "?", o cualquier otra variación. El incumplimiento de esta regla hará que el análisis falle.`,
 });
 
 const operationalStatusPrompt = ai.definePrompt({
@@ -221,7 +224,7 @@ const enrichLeadFlow = ai.defineFlow(
   {
     name: 'enrichLeadFlow',
     inputSchema: EnrichLeadInputSchema,
-    outputSchema: z.void(),
+    outputSchema: z.object({ error: z.string().optional() }),
   },
   async ({ leadId }) => {
     const { firestore } = initializeServerApp();
@@ -249,7 +252,9 @@ const enrichLeadFlow = ai.defineFlow(
         await logEvent("Preparación", "Iniciando proceso de investigación por fases.", 5);
 
         const leadSnap = await getDoc(leadRef);
-        if (!leadSnap.exists()) throw new Error(`Lead con ID ${leadId} no encontrado.`);
+        if (!leadSnap.exists()) {
+             throw new Error(`Lead con ID ${leadId} no encontrado.`);
+        }
         let lead = leadSnap.data() as Lead;
 
         // --- FASE 1.5: Geocodificación ---
@@ -408,6 +413,7 @@ const enrichLeadFlow = ai.defineFlow(
             enrichmentStep: finalStep,
         });
         await logEvent("Finalizado", `Proceso de enriquecimiento finalizado.`, 100, hasErrors);
+        return { error: hasErrors ? 'El proceso de enriquecimiento ha finalizado con uno o más errores.' : undefined };
 
     } catch (e: any) {
         // This will only catch catastrophic errors like the lead not existing or Firestore being down.
@@ -433,12 +439,13 @@ const enrichLeadFlow = ai.defineFlow(
             // If even updating the doc fails, there's nothing more we can do server-side.
             console.error(`[enrichLeadFlow] Failed to update lead ${leadId} with error state:`, updateError);
         }
-        // Do NOT re-throw the error. The flow is considered "handled" by setting the error state in Firestore.
+        
+        return { error: errorMessage };
     }
   }
 );
 
 
-export async function runLeadEnrichmentFlow(input: EnrichLeadInput): Promise<void> {
-    await enrichLeadFlow(input);
+export async function runLeadEnrichmentFlow(input: EnrichLeadInput): Promise<{ error?: string }> {
+    return await enrichLeadFlow(input);
 }
