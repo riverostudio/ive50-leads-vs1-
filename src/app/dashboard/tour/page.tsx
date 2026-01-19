@@ -29,7 +29,7 @@ const tourSteps = [
   {
     icon: Database,
     title: "Paso 3: Registros (Tu Base de Datos Inteligente)",
-    description: "Aquí viven todos tus leads. Cada ficha es un dossier completo que puedes enriquecer con el poder de la IA. Al hacer clic en 'Investigación Completa', desatas un análisis profundo que te da una ventaja competitiva única.",
+    description: "Aquí viven todos tus leads. Es tu base de datos central, donde puedes enriquecer, gestionar y eliminar leads para mantener tu información siempre limpia y relevante. Al hacer clic en 'Investigación Completa', desatas un análisis profundo que te da una ventaja competitiva única.",
     href: "/dashboard/registros"
   },
   {

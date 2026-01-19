@@ -411,12 +411,29 @@ const enrichLeadFlow = ai.defineFlow(
 
     } catch (e: any) {
         // This will only catch catastrophic errors like the lead not existing or Firestore being down.
-        await updateDoc(leadRef, {
-            enrichmentStatus: 'error',
-            enrichmentStep: 'Error catastrófico en el flujo',
-        }).catch(() => {}); // Avoid error loops if updateDoc also fails
+        const errorMessage = e instanceof Error ? e.message : 'Error desconocido en el flujo principal.';
         console.error(`[enrichLeadFlow] Catastrophic error processing lead ${leadId}:`, e);
-        throw e; // Re-throw to signal a complete flow failure.
+
+        // Try to update the document with the final error state.
+        try {
+            const currentSnap = await getDoc(leadRef);
+            const currentLog = currentSnap.exists() ? currentSnap.data().enrichmentLog || [] : [];
+            await updateDoc(leadRef, {
+                enrichmentStatus: 'error',
+                enrichmentStep: 'Error catastrófico en el flujo',
+                enrichmentLog: [...currentLog, {
+                    timestamp: new Date().toISOString(),
+                    step: "Error Catastrófico",
+                    summary: errorMessage,
+                    error: true,
+                }],
+                enrichmentProgress: 100, // Mark as finished, but with error
+            });
+        } catch (updateError) {
+            // If even updating the doc fails, there's nothing more we can do server-side.
+            console.error(`[enrichLeadFlow] Failed to update lead ${leadId} with error state:`, updateError);
+        }
+        // Do NOT re-throw the error. The flow is considered "handled" by setting the error state in Firestore.
     }
   }
 );
