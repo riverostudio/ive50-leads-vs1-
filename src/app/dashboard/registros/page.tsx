@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -624,12 +625,21 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     }
     
     const isEnrichingNow = isEnriching || lead.enrichmentStatus === 'running';
-    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle';
+    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle' || lead.enrichmentStatus === 'error';
     const enrichmentPanelVisible = lead.enrichmentStatus && lead.enrichmentStatus !== 'idle';
     const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = async () => {
         if (!firestore || !lead) return;
+
+        if (!lead.web) {
+            toast({
+                variant: "destructive",
+                title: "Falta la Web",
+                description: "Es necesario añadir una página web al lead para poder enriquecerlo.",
+            });
+            return;
+        }
 
         setIsEnriching(true);
         toast({
@@ -643,7 +653,10 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
 
         try {
             const result = await runLeadEnrichment(lead.id);
-            if (result.error) throw new Error(result.error);
+            if (result.error) {
+               // The backend flow already handles setting the error state in Firestore
+               // so we don't need to throw an error here which would crash the client
+            }
         } catch (error: any) {
             console.error('Enrichment failed:', error);
             // No need to toast here, the flow itself will update the status to 'error' which the UI will pick up.
@@ -952,11 +965,11 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                         <InfoCard icon={Shield} title="Indicadores de Riesgo">
                             <Badge variant="outline" className="absolute top-4 right-4 text-amber-600 border-amber-500/50 bg-amber-500/10">Estimación IA</Badge>
                             <RatingCircle score={risk?.ratingPredictivo?.value} />
-                            <RiskMetricItem icon={ShieldCheckIcon} label="Rating Predictivo" metric={risk?.ratingPredictivo} sources={sources} tooltip="Puntuación de 0 a 100 que predice la probabilidad de impago en los próximos 12 meses." />
+                            <RiskMetricItem icon={ShieldCheckIcon} label="Índice Paydex" metric={risk?.paydex} sources={sources} tooltip="Índice de 0 a 100 que mide el comportamiento de pago de una empresa. Más alto es mejor." />
                             <RiskMetricItem icon={BadgeEuro} label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa sin asumir un riesgo excesivo.">
                                 <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
                             </RiskMetricItem>
-                            <RiskMetricItem icon={FileClock} label="Índice de Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Índice de 0 a 100 que mide el comportamiento de pago de una empresa. Más alto es mejor." />
+                            <RiskMetricItem icon={FileClock} label="Retraso Pago (Paydex)" metric={risk?.paydex} sources={sources} tooltip="Índice de 0 a 100 que mide el comportamiento de pago de una empresa. Más alto es mejor." />
                             <RiskMetricItem icon={ShieldAlert} label="Impagos Registrados" metric={risk?.impagosRegistrados} sources={sources} tooltip="Indica si existen deudas impagadas registradas oficialmente en ficheros de morosidad." />
                             <RiskMetricItem icon={FileBadge} label="Reclamaciones Adm." metric={risk?.reclamacionesAdministrativas} sources={sources} tooltip="Indica si la empresa tiene reclamaciones de pago por parte de organismos públicos." />
                         </InfoCard>
@@ -1327,3 +1340,5 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
+
+    
