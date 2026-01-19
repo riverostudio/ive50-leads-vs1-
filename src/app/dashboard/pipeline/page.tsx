@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useMemo, useEffect, useTransition } from 'react';
+import React, { useState, useMemo, useEffect, useTransition, useRef } from 'react';
 import Link from 'next/link';
 import type { Etapa, Lead, Fuente } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, setDoc, updateDoc, collection } from 'firebase/firestore';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from '@/components/ui/label';
+import { v4 as uuidv4 } from 'uuid';
 
 
 const stageConfig: Record<Etapa, { title: string; color: string; icon: React.ElementType }> = {
@@ -214,14 +225,9 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
 
 
   return (
-    <motion.div 
-        layout
-        initial={{ opacity: 0, y: 50, scale: 0.9 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.8 }}
-        transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+    <div 
         className={cn(
-            "bg-card border-l-4 rounded-lg p-4 transition-all duration-200 group relative shadow-md hover:shadow-lg hover:-translate-y-0.5",
+            "bg-card border-l-4 rounded-lg p-4 transition-all duration-200 group relative shadow-md",
             colors.border
         )}
     >
@@ -262,7 +268,7 @@ const LeadCard = ({ lead, onSelect, onUpdateLead }: { lead: Lead, onSelect: (lea
             <ContactPopover lead={lead} icon={Globe} type="web" value={lead.web} />
             <ContactPopover lead={lead} icon={Linkedin} type="linkedin" value={lead.callPrep?.linkedin_empresa} />
         </div>
-    </motion.div>
+    </div>
   );
 };
 
@@ -629,10 +635,102 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
     );
 };
 
+const AddLeadForm = ({ onOpenChange, onAddLead, stage }: { onOpenChange: (open: boolean) => void, onAddLead: (newLead: Lead) => void, stage: Etapa }) => {
+    const [isPending, startTransition] = useTransition();
+    const { toast } = useToast();
+    const firestore = useFirestore();
+  
+    const [empresa, setEmpresa] = useState('');
+    const [web, setWeb] = useState('');
+    const [sector, setSector] = useState('');
+    const [zona, setZona] = useState('');
+  
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!empresa || !web) {
+        toast({
+          variant: 'destructive',
+          title: 'Campos requeridos',
+          description: 'El nombre de la empresa y la web son obligatorios.',
+        });
+        return;
+      }
+      
+      startTransition(() => {
+        if (!firestore) {
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'No se ha podido conectar con la base de datos.',
+          });
+          return;
+        }
+        
+        const newLead: Lead = {
+            id: uuidv4(),
+            empresa,
+            web,
+            sector: sector || 'Desconocido',
+            zona: zona || 'Otro',
+            etapa: stage,
+            score: 0,
+            enrichmentStatus: 'idle',
+        };
+  
+        const leadsCollection = collection(firestore, 'leads');
+        const leadDocRef = doc(leadsCollection, newLead.id);
+        
+        setDoc(leadDocRef, newLead).then(() => {
+            toast({
+                variant: 'default',
+                title: "Lead añadido",
+                description: `${empresa} ha sido añadido. ¡Ahora puedes enriquecerlo con IA!`,
+            });
+            onAddLead(newLead);
+            onOpenChange(false);
+        }).catch(error => {
+            toast({
+                variant: 'destructive',
+                title: 'Error al guardar',
+                description: 'No se pudo guardar el lead en la base de datos.',
+            });
+        });
+      });
+    };
+  
+    return (
+      <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+          <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="empresa" className="text-right">Empresa</Label>
+              <Input id="empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="col-span-3" placeholder="Nombre de la empresa" required/>
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="web" className="text-right">Web</Label>
+              <Input id="web" value={web} onChange={(e) => setWeb(e.target.value)} className="col-span-3" placeholder="ejemplo.com" required/>
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="sector" className="text-right">Sector</Label>
+              <Input id="sector" value={sector} onChange={(e) => setSector(e.target.value)} className="col-span-3" placeholder="Opcional (Ej: Moda, Cosmética...)" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="zona" className="text-right">Zona</Label>
+              <Input id="zona" value={zona} onChange={(e) => setZona(e.target.value)} className="col-span-3" placeholder="Opcional (Ej: Fuenlabrada, Centro...)" />
+          </div>
+          <DialogFooter>
+              <Button type="submit" disabled={isPending}>
+                  {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Guardar Lead
+              </Button>
+          </DialogFooter>
+      </form>
+    )
+}
 
 export default function PipelinePage() {
   const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
+  const [stageForNewLead, setStageForNewLead] = useState<Etapa>('Nuevo');
 
   const firestore = useFirestore();
   const leadsCollection = useMemoFirebase(() => {
@@ -642,6 +740,8 @@ export default function PipelinePage() {
   const { data: leads, isLoading, error: leadsError } = useCollection<Lead>(leadsCollection);
 
   const [localLeads, setLocalLeads] = useState<Lead[]>([]);
+  const columnRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const { toast } = useToast();
 
   const [isCallMode, setIsCallMode] = useState(false);
   const [callQueue, setCallQueue] = useState<Lead[]>([]);
@@ -657,6 +757,59 @@ export default function PipelinePage() {
     setLocalLeads(prevLeads => prevLeads.map(l => l.id === updatedLead.id ? updatedLead : l));
     if (selectedLead && selectedLead.id === updatedLead.id) {
         setSelectedLead(updatedLead); // Keep the panel open with updated info
+    }
+  };
+
+  const handleAddLead = (newLead: Lead) => {
+    setLocalLeads(prevLeads => [newLead, ...prevLeads]);
+  };
+
+  const handleDragEnd = async (lead: Lead, info: { point: { x: number, y: number } }) => {
+    let targetStage: Etapa | null = null;
+    const leadCard = document.querySelector(`[data-lead-id="${lead.id}"]`);
+    if (leadCard) {
+        leadCard.style.zIndex = 'auto';
+    }
+
+
+    pipelineStages.forEach((stage, index) => {
+        const columnEl = columnRefs.current[index];
+        if (columnEl) {
+            const rect = columnEl.getBoundingClientRect();
+            if (
+                info.point.x >= rect.left &&
+                info.point.x <= rect.right &&
+                info.point.y >= rect.top &&
+                info.point.y <= rect.bottom
+            ) {
+                targetStage = stage;
+            }
+        }
+    });
+
+    if (targetStage && targetStage !== lead.etapa) {
+        const originalStage = lead.etapa;
+        const updatedLead: Lead = { ...lead, etapa: targetStage };
+        
+        handleUpdateLead(updatedLead);
+
+        if (firestore) {
+            const leadRef = doc(firestore, 'leads', lead.id);
+            try {
+                await updateDoc(leadRef, { etapa: targetStage });
+                toast({
+                    title: 'Lead actualizado',
+                    description: `${lead.empresa} se ha movido a la etapa "${targetStage}".`,
+                });
+            } catch (error) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Error al actualizar',
+                    description: `No se pudo mover ${lead.empresa}.`,
+                });
+                handleUpdateLead({ ...lead, etapa: originalStage }); // Revert on error
+            }
+        }
     }
   };
 
@@ -676,31 +829,6 @@ export default function PipelinePage() {
     setIsCallMode(true);
   };
 
-  const handleSaveAndNext = (leadId: string, note: string) => {
-    const updatedHistory = [
-        ...(callQueue[currentCallIndex].historial || []),
-        { fecha: new Date().toISOString(), usuario: 'Álvaro', nota: note }
-    ];
-    
-    const updatedLead = { 
-        ...callQueue[currentCallIndex], 
-        historial: updatedHistory 
-    };
-
-    handleUpdateLead(updatedLead);
-     if (firestore) {
-        const leadRef = doc(firestore, 'leads', updatedLead.id);
-        updateDoc(leadRef, { historial: updatedHistory });
-     }
-
-    if (currentCallIndex < callQueue.length - 1) {
-        setCurrentCallIndex(prev => prev + 1);
-    } else {
-        alert("¡Has terminado la cola de llamadas!");
-        setIsCallMode(false);
-    }
-  };
-
   if (isCallMode) {
       if (callQueue.length === 0) return null;
       const currentLead = callQueue[currentCallIndex];
@@ -710,66 +838,98 @@ export default function PipelinePage() {
   }
   
   return (
-    <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
-        <div className="h-[calc(100vh-140px)] flex flex-col animate-in fade-in duration-500">
-            <div className="px-2 pb-4 flex justify-between items-center">
-                 <h2 className="text-xl font-semibold text-foreground">Flujo de Ventas</h2>
-                 <Button onClick={startCallMode} className="bg-primary/90 hover:bg-primary">
-                    <Phone className="w-4 h-4 mr-2" /> Modo Llamadas
-                 </Button>
-            </div>
-            <div className="flex-1 overflow-x-auto pb-4">
-              <div className="flex gap-4 min-w-max px-2 h-full">
-                {isLoading ? (
-                     <div className='w-full flex items-center justify-center gap-2 text-muted-foreground'>
-                        <Loader2 className="w-6 h-6 animate-spin" />
-                        <span>Cargando leads...</span>
-                    </div>
-                ) : (
-                pipelineStages.map((etapa) => {
-                  const stageLeads = (localLeads || []).filter(l => l.etapa === etapa);
-                  const config = stageConfig[etapa] || stageConfig['Descartado'];
-                  const colors = stageColors[config.color];
-                  
-                  return (
-                    <div key={etapa} className="w-80 flex-shrink-0 flex flex-col">
-                      <div className={cn("flex justify-between items-center mb-4 px-2 pb-2 border-b-2", colors.border)}>
-                        <h3 className={`font-bold uppercase text-sm tracking-wider flex items-center gap-2 ${colors.text}`}>
-                          <config.icon className="w-4 h-4" />
-                          {config.title}
-                        </h3>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${colors.bg} ${colors.text}`}>{stageLeads.length}</span>
-                      </div>
-                      <div className='px-2 mb-3'>
-                         <p className="text-lg font-bold text-foreground/90">{stageLeads.length} leads</p>
-                         <p className="text-xs text-muted-foreground -mt-1">en esta etapa</p>
-                      </div>
+    <Dialog open={isAddLeadOpen} onOpenChange={setIsAddLeadOpen}>
+        <Sheet open={!!selectedLead} onOpenChange={(open) => !open && setSelectedLead(null)}>
+            <div className="h-[calc(100vh-140px)] flex flex-col animate-in fade-in duration-500">
+                <div className="px-2 pb-4 flex justify-between items-center">
+                    <h2 className="text-xl font-semibold text-foreground">Flujo de Ventas</h2>
+                    <Button onClick={startCallMode} className="bg-primary/90 hover:bg-primary">
+                        <Phone className="w-4 h-4 mr-2" /> Modo Llamadas
+                    </Button>
+                </div>
+                <div className="flex-1 overflow-x-auto pb-4">
+                <div className="flex gap-4 min-w-max px-2 h-full">
+                    {isLoading ? (
+                        <div className='w-full flex items-center justify-center gap-2 text-muted-foreground'>
+                            <Loader2 className="w-6 h-6 animate-spin" />
+                            <span>Cargando leads...</span>
+                        </div>
+                    ) : (
+                    pipelineStages.map((etapa, index) => {
+                    const stageLeads = (localLeads || []).filter(l => l.etapa === etapa);
+                    const config = stageConfig[etapa] || stageConfig['Descartado'];
+                    const colors = stageColors[config.color];
+                    
+                    return (
+                        <div key={etapa} className="w-80 flex-shrink-0 flex flex-col" ref={el => columnRefs.current[index] = el}>
+                        <div className={cn("flex justify-between items-center mb-4 px-2 pb-2 border-b-2", colors.border)}>
+                            <h3 className={`font-bold uppercase text-sm tracking-wider flex items-center gap-2 ${colors.text}`}>
+                            <config.icon className="w-4 h-4" />
+                            {config.title}
+                            </h3>
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${colors.bg} ${colors.text}`}>{stageLeads.length}</span>
+                        </div>
+                        <div className='px-2 mb-3'>
+                            <p className="text-lg font-bold text-foreground/90">{stageLeads.length} leads</p>
+                            <p className="text-xs text-muted-foreground -mt-1">en esta etapa</p>
+                        </div>
 
-                       <div className="space-y-3 h-full overflow-y-auto custom-scrollbar pr-2 pb-10 bg-secondary/30 rounded-lg p-2">
-                        <AnimatePresence>
-                            {stageLeads.length > 0 ? (
-                                stageLeads.map(lead => (
-                                    <LeadCard key={lead.id} lead={lead} onSelect={setSelectedLead} onUpdateLead={handleUpdateLead} />
-                                ))
-                            ) : (
-                              <div className="text-center text-xs text-muted-foreground py-10 px-4">
-                                Arrastra un lead aquí o cambia su etapa para añadirlo.
-                              </div>
-                            )}
-                        </AnimatePresence>
-                        <Button variant="ghost" className='w-full text-muted-foreground hover:text-primary mt-2'>
-                            <Plus className="w-4 h-4 mr-2"/> Añadir lead
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                }))}
-              </div>
+                        <div className="space-y-3 h-full overflow-y-auto custom-scrollbar pr-2 pb-10 bg-secondary/30 rounded-lg p-2">
+                            <AnimatePresence>
+                                {stageLeads.length > 0 ? (
+                                    stageLeads.map(lead => (
+                                        <motion.div
+                                            key={lead.id}
+                                            layoutId={lead.id}
+                                            drag
+                                            dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
+                                            dragElastic={0.2}
+                                            onDragStart={(e, info) => {
+                                                const leadCard = (e.target as HTMLElement).closest(`[data-lead-id="${lead.id}"]`);
+                                                if (leadCard) {
+                                                    (leadCard as HTMLElement).style.zIndex = '100';
+                                                }
+                                            }}
+                                            onDragEnd={(event, info) => handleDragEnd(lead, info)}
+                                            className="cursor-grab active:cursor-grabbing"
+                                            data-lead-id={lead.id}
+                                        >
+                                            <LeadCard lead={lead} onSelect={setSelectedLead} onUpdateLead={handleUpdateLead} />
+                                        </motion.div>
+                                    ))
+                                ) : (
+                                <div className="text-center text-xs text-muted-foreground py-10 px-4">
+                                    Arrastra un lead aquí o cambia su etapa para añadirlo.
+                                </div>
+                                )}
+                            </AnimatePresence>
+                            <DialogTrigger asChild>
+                                <Button variant="ghost" className='w-full text-muted-foreground hover:text-primary mt-2' onClick={() => setStageForNewLead(etapa)}>
+                                    <Plus className="w-4 h-4 mr-2"/> Añadir lead
+                                </Button>
+                            </DialogTrigger>
+                        </div>
+                        </div>
+                    )
+                    }))}
+                </div>
+                </div>
             </div>
-        </div>
-        <SheetContent className="w-full sm:max-w-xl md:max-w-2xl p-0 bg-card border-l overflow-hidden">
-            <LeadDetailPanel lead={selectedLead} onUpdateLead={handleUpdateLead} onSelect={setSelectedLead} />
-        </SheetContent>
-    </Sheet>
+            <SheetContent className="w-full sm:max-w-xl md:max-w-2xl p-0 bg-card border-l overflow-hidden">
+                <LeadDetailPanel lead={selectedLead} onUpdateLead={handleUpdateLead} onSelect={setSelectedLead} />
+            </SheetContent>
+        </Sheet>
+        <DialogContent className="sm:max-w-[480px]">
+            <DialogHeader>
+                <DialogTitle>Añadir Lead a "{stageForNewLead}"</DialogTitle>
+                <DialogDescription>
+                    Introduce la información básica de la empresa. Podrás enriquecerla con IA más tarde.
+                </DialogDescription>
+            </DialogHeader>
+            <AddLeadForm onOpenChange={setIsAddLeadOpen} onAddLead={handleAddLead} stage={stageForNewLead} />
+        </DialogContent>
+    </Dialog>
   );
 }
+
+    
