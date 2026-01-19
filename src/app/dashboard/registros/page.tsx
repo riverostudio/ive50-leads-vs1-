@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { Lead, Etapa, ZonaMadrid, Fuente, ScoreBreakdownFactor, Metric } from '@/lib/types';
 import {
@@ -1357,6 +1356,7 @@ function RegistrosPage() {
   
   const isMobile = useIsMobile();
   const { toast } = useToast();
+  const initialSelectionDone = useRef(false);
 
   const defaultFilters = {
     scoreRange: [0, 100],
@@ -1403,15 +1403,24 @@ function RegistrosPage() {
   };
 
   useEffect(() => {
-    const leadId = searchParams.get('id');
-    if (leadId) {
-      setSelectedLeadId(leadId);
-    } else if (localLeads && localLeads.length > 0 && !selectedLeadId && !isMobile) {
-      // Automatically select the first lead if none is selected on desktop
+    const leadIdFromUrl = searchParams.get('id');
+
+    // Priority 1: Select lead from URL if it's not already selected.
+    if (leadIdFromUrl) {
+      if (selectedLeadId !== leadIdFromUrl) {
+        setSelectedLeadId(leadIdFromUrl);
+      }
+      initialSelectionDone.current = true;
+      return;
+    }
+
+    // Priority 2: Auto-select the first lead only on the initial load for desktop.
+    if (!initialSelectionDone.current && localLeads && localLeads.length > 0 && !isMobile) {
       const sortedLeads = [...localLeads].sort((a, b) => b.score - a.score);
       setSelectedLeadId(sortedLeads[0].id);
+      initialSelectionDone.current = true; // Mark that auto-selection has been done.
     }
-  }, [searchParams, localLeads, selectedLeadId, isMobile]);
+  }, [searchParams, localLeads, isMobile, selectedLeadId]);
 
   const filteredLeads = useMemo(() => {
     if (!localLeads) return [];
@@ -1533,7 +1542,7 @@ function RegistrosPage() {
                    {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
                    {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                    <StageSelector lead={lead} onUpdateLead={handleUpdateLead} onDelete={() => setLeadToDelete(lead)}>
+                    <StageSelector lead={lead} onUpdateLead={onUpdateLead} onDelete={() => setLeadToDelete(lead)}>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
