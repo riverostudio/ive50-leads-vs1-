@@ -44,10 +44,38 @@ const OperationsAnalysisSchema = LeadEnrichmentSchema.pick({
 });
 type OperationsAnalysis = z.infer<typeof OperationsAnalysisSchema>;
 
-const DigitalEvidenceSchema = LeadEnrichmentSchema.pick({
-    evidencias: true,
+// Schemas for Fase 4 sub-steps
+const DigitalEvidenceTechSchema = LeadEnrichmentSchema.pick({
+    evidencias: true
+}).deepPartial().extend({
+    evidencias: z.object({
+        stack_ecommerce: LeadEnrichmentSchema.shape.evidencias.shape.stack_ecommerce.optional(),
+        idiomas: LeadEnrichmentSchema.shape.evidencias.shape.idiomas.optional(),
+    }).optional()
 });
-type DigitalEvidence = z.infer<typeof DigitalEvidenceSchema>;
+
+const DigitalEvidenceLogisticsPoliciesSchema = LeadEnrichmentSchema.pick({
+    evidencias: true
+}).deepPartial().extend({
+    evidencias: z.object({
+        shipping_page: LeadEnrichmentSchema.shape.evidencias.shape.shipping_page.optional(),
+        returns_page: LeadEnrichmentSchema.shape.evidencias.shape.returns_page.optional(),
+        tracking: LeadEnrichmentSchema.shape.evidencias.shape.tracking.optional(),
+    }).optional()
+});
+
+const DigitalEvidenceOperationsSchema = LeadEnrichmentSchema.pick({
+    evidencias: true
+}).deepPartial().extend({
+     evidencias: z.object({
+        señales_almacen: LeadEnrichmentSchema.shape.evidencias.shape.señales_almacen.optional(),
+        partner_3pl: LeadEnrichmentSchema.shape.evidencias.shape.partner_3pl.optional(),
+        mencion_envios_diarios: LeadEnrichmentSchema.shape.evidencias.shape.mencion_envios_diarios.optional(),
+        ops_team_size_tier: LeadEnrichmentSchema.shape.evidencias.shape.ops_team_size_tier.optional(),
+        alta_frecuencia_devoluciones: LeadEnrichmentSchema.shape.evidencias.shape.alta_frecuencia_devoluciones.optional(),
+     }).optional()
+});
+
 
 const OperationalStatusSchema = LeadEnrichmentSchema.pick({
     estadoOperativo: true,
@@ -110,22 +138,84 @@ Contenido Web (primeras 25000 palabras):
 Rellena TODOS los campos del esquema JSON: logistica, exclusiones, pesoVolumetrico, saturacion.`,
 });
 
-const digitalEvidencePrompt = ai.definePrompt({
-  name: 'digitalEvidencePrompt',
-  model: 'googleai/gemini-2.5-pro',
-  input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
-  output: { format: 'json', schema: DigitalEvidenceSchema },
-  prompt: `Analiza la web para encontrar evidencias digitales (stack de e-commerce, idiomas, etc.).
-Empresa: {{companyName}}
-Contenido Web (primeras 25000 palabras):
-"""
-{{websiteContent}}
-"""
-
-Tu tarea es rellenar TODOS los campos del esquema JSON para 'evidencias'.
-**REGLA CRÍTICA:** Para todos los campos que son una pregunta de sí/no (como 'shipping_page', 'returns_page', 'tracking', etc.), estás OBLIGADO a responder ÚNICAMENTE con uno de estos tres valores de texto exactos: "true", "false", o "unknown".
-No uses "Sí", "No", "?", o cualquier otra variación. El incumplimiento de esta regla hará que el análisis falle.`,
+// Prompts for Fase 4 sub-steps
+const digitalEvidenceTechPrompt = ai.definePrompt({
+    name: 'digitalEvidenceTechPrompt',
+    model: 'googleai/gemini-2.5-pro',
+    input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+    output: { format: 'json', schema: DigitalEvidenceTechSchema },
+    prompt: `Analiza la web para identificar la tecnología y los idiomas.
+  Empresa: {{companyName}}
+  Contenido Web (primeras 25000 palabras):
+  """
+  {{websiteContent}}
+  """
+  
+  Tu tarea es rellenar los siguientes campos del esquema JSON para 'evidencias': 'stack_ecommerce', 'idiomas'.
+  **REGLA CRÍTICA:** Cada campo DEBE ser un objeto con una clave "value".
+  
+  EJEMPLO CORRECTO:
+  "evidencias": {
+    "stack_ecommerce": { "value": "Shopify" },
+    "idiomas": { "value": ["Español", "Inglés"] }
+  }
+  
+  EJEMPLO INCORRECTO:
+  "evidencias": {
+    "stack_ecommerce": "Shopify"
+  }`,
 });
+  
+const digitalEvidenceLogisticsPoliciesPrompt = ai.definePrompt({
+    name: 'digitalEvidenceLogisticsPoliciesPrompt',
+    model: 'googleai/gemini-2.5-pro',
+    input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+    output: { format: 'json', schema: DigitalEvidenceLogisticsPoliciesSchema },
+    prompt: `Analiza la web para encontrar políticas de logística.
+  Empresa: {{companyName}}
+  Contenido Web (primeras 25000 palabras):
+  """
+  {{websiteContent}}
+  """
+  
+  Tu tarea es rellenar los siguientes campos del esquema JSON para 'evidencias': 'shipping_page', 'returns_page', 'tracking'.
+  **REGLA CRÍTICA:** Cada campo DEBE ser un objeto con una clave "value". El valor de esta clave "value" DEBE ser una de estas tres cadenas de texto exactas: "true", "false", o "unknown".
+  
+  EJEMPLO CORRECTO:
+  "evidencias": {
+    "shipping_page": { "value": "true" },
+    "returns_page": { "value": "false" },
+    "tracking": { "value": "unknown" }
+  }
+  
+  EJEMPLO INCORRECTO:
+  "evidencias": {
+    "shipping_page": "true"
+  }`,
+});
+
+const digitalEvidenceOperationsPrompt = ai.definePrompt({
+    name: 'digitalEvidenceOperationsPrompt',
+    model: 'googleai/gemini-2.5-pro',
+    input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
+    output: { format: 'json', schema: DigitalEvidenceOperationsSchema },
+    prompt: `Analiza la web para encontrar señales operativas de logística.
+  Empresa: {{companyName}}
+  Contenido Web (primeras 25000 palabras):
+  """
+  {{websiteContent}}
+  """
+  
+  Tu tarea es rellenar los siguientes campos del esquema JSON para 'evidencias': 'señales_almacen', 'partner_3pl', 'mencion_envios_diarios', 'ops_team_size_tier', 'alta_frecuencia_devoluciones'.
+  **REGLA CRÍTICA:** Cada campo DEBE ser un objeto con una clave "value". Para los campos que son una pregunta de sí/no, el valor de "value" DEBE ser una de estas tres cadenas de texto exactas: "true", "false", o "unknown".
+  
+  EJEMPLO CORRECTO:
+  "evidencias": {
+    "señales_almacen": { "value": "true" },
+    "ops_team_size_tier": { "value": "1-5" }
+  }`,
+});
+
 
 const operationalStatusPrompt = ai.definePrompt({
   name: 'operationalStatusPrompt',
@@ -179,6 +269,8 @@ Perfil de Negocio:
 Análisis de Operaciones:
 {{{operationsAnalysisJson}}}
 
+**REGLA CRÍTICA:** Todos los valores numéricos, como la facturación o el EBITDA, deben ser devueltos como números enteros (integer), SIN comas, puntos, símbolos de moneda (€, $) o texto adicional. Por ejemplo, para cinco millones de euros, debes devolver 5000000.
+
 Rellena TODOS los campos del esquema JSON para las métricas financieras. Sé realista en tus estimaciones.`,
 });
 
@@ -213,10 +305,11 @@ Análisis Completo:
 {{{fullAnalysisJson}}}
 
 Realiza estas tareas:
-1. Rellena TODOS los campos del esquema JSON para 'metricasRiesgo'.
-2. Calcula el 'score' final de 0 a 100, ponderando todos los datos disponibles.
-3. Crea el 'scoreBreakdown' que justifique el score.
-4. Escribe la 'decision.razon' final.
+1.  **REGLA CRÍTICA:** Todos los valores numéricos (score, impact, rating, etc.) deben ser devueltos como **números enteros (integer)** sin símbolos ni texto.
+2. Rellena TODOS los campos del esquema JSON para 'metricasRiesgo'.
+3. Calcula el 'score' final de 0 a 100, ponderando todos los datos disponibles.
+4. Crea el 'scoreBreakdown' que justifique el score.
+5. Escribe la 'decision.razon' final.
 No te preocupes por las fuentes, ya han sido recopiladas.`,
 });
 
@@ -317,14 +410,43 @@ const enrichLeadFlow = ai.defineFlow(
                     throw e;
                 }
                 
-                await logEvent("Fase 4: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
+                // Sub-phases for Digital Evidence
+                await logEvent("Fase 4.1: Tecnología Web", "Investigando stack tecnológico e idiomas.", 40);
                 try {
-                    const digitalEvidenceResult = await digitalEvidencePrompt({ companyName: lead.empresa, websiteContent: content });
-                    if (!digitalEvidenceResult.output) throw new Error("La IA no devolvió una estructura válida.");
-                    const digitalEvidence = DigitalEvidenceSchema.parse(digitalEvidenceResult.output);
-                    await updateDoc(leadRef, digitalEvidence as any);
+                    const result = await digitalEvidenceTechPrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!result.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const data = DigitalEvidenceTechSchema.parse(result.output);
+                    await updateDoc(leadRef, data as any);
                 } catch (e: any) {
-                    await logEvent("Fase 4: Evidencias Digitales", `Error: ${e.message}`, 40, true);
+                    await logEvent("Fase 4.1: Tecnología Web", `Error: ${e.message}`, 40, true);
+                    throw e;
+                }
+                
+                await logEvent("Fase 4.2: Políticas Logísticas", "Buscando políticas de envío y devolución.", 43);
+                try {
+                    const result = await digitalEvidenceLogisticsPoliciesPrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!result.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const data = DigitalEvidenceLogisticsPoliciesSchema.parse(result.output);
+                    await updateDoc(leadRef, { 'evidencias.shipping_page': data.evidencias?.shipping_page, 'evidencias.returns_page': data.evidencias?.returns_page, 'evidencias.tracking': data.evidencias?.tracking });
+                } catch (e: any) {
+                    await logEvent("Fase 4.2: Políticas Logísticas", `Error: ${e.message}`, 43, true);
+                    throw e;
+                }
+
+                await logEvent("Fase 4.3: Señales Operativas", "Analizando señales de operación y equipo.", 46);
+                try {
+                    const result = await digitalEvidenceOperationsPrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!result.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const data = DigitalEvidenceOperationsSchema.parse(result.output);
+                    await updateDoc(leadRef, { 
+                        'evidencias.señales_almacen': data.evidencias?.señales_almacen, 
+                        'evidencias.partner_3pl': data.evidencias?.partner_3pl,
+                        'evidencias.mencion_envios_diarios': data.evidencias?.mencion_envios_diarios,
+                        'evidencias.ops_team_size_tier': data.evidencias?.ops_team_size_tier,
+                        'evidencias.alta_frecuencia_devoluciones': data.evidencias?.alta_frecuencia_devoluciones
+                    });
+                } catch (e: any) {
+                    await logEvent("Fase 4.3: Señales Operativas", `Error: ${e.message}`, 46, true);
                     throw e;
                 }
 
