@@ -100,7 +100,7 @@ const contactIntelligencePrompt = ai.definePrompt({
   model: 'googleai/gemini-2.5-pro',
   input: { schema: z.object({ companyName: z.string(), websiteContent: z.string() }) },
   output: { format: 'json', schema: ContactIntelligenceSchema },
-  prompt: `Eres un comercial de Hive50, una empresa de logística y paquetería. Analiza la web de la empresa para preparar la primera llamada.
+  prompt: `Eres un comercial de Hive50, una empresa de logística y paquetería. Tu objetivo es analizar el contenido de la web de una empresa para preparar la primera llamada.
 
 Empresa: {{companyName}}
 Contenido Web (primeras 25000 palabras):
@@ -109,12 +109,12 @@ Contenido Web (primeras 25000 palabras):
 """
 
 Tu tarea es:
-1. Rellenar TODOS los campos de 'contactabilidad'.
-2. Rellenar TODOS los campos de 'callPrep':
-   - Busca el LinkedIn de la empresa. Si no lo encuentras, OMITE el campo 'linkedin_empresa'.
-   - Infiere el 'contacto_sugerido' (puesto ideal, ej: "Director de Logística").
-   - Busca perfiles de LinkedIn para 'linkedinDirectivos'.
-   - Crea un 'guion' de llamada corto. Debe presentarte como de Hive50 y mencionar cómo podéis ayudarles con su logística, personalizándolo a las señales que veas (ej: si exportan, menciona envíos internacionales).`,
+1.  **Analizar el contenido de la web que te he proporcionado.** Busca nombres de personas, sus cargos (CEO, Director de Operaciones, Jefe de Logística, etc.) y cualquier información de contacto relevante que aparezca en el texto.
+2.  **Rellenar TODOS los campos de 'contactabilidad'.**
+3.  **Rellenar TODOS los campos de 'callPrep' basado en tu análisis:**
+    *   Usa la información del texto para inferir el 'contacto_sugerido' (puesto ideal, ej: "Director de Logística" o el nombre de una persona si lo encuentras).
+    *   **Como tarea secundaria**, intenta encontrar las URLs de los perfiles de LinkedIn de la empresa y de los directivos. Si no encuentras una URL **válida y completa**, deja el campo vacío. **NO INVENTES URLs**.
+    *   Crea un 'guion' de llamada corto. Debe presentarte como de Hive50 y mencionar cómo podéis ayudarles con su logística, personalizándolo a las señales que veas en su web (ej: si exportan, menciona los envíos internacionales).`,
 });
 
 const financialAnalysisPrompt = ai.definePrompt({
