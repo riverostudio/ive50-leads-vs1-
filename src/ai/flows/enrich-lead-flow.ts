@@ -226,8 +226,10 @@ const enrichLeadFlow = ai.defineFlow(
   async ({ leadId }) => {
     const { firestore } = initializeServerApp();
     const leadRef = doc(firestore, 'leads', leadId);
+    let hasErrors = false;
 
     const logEvent = async (step: string, summary: string, progress: number, error?: boolean) => {
+        if (error) hasErrors = true;
         const logEntry = { timestamp: new Date().toISOString(), step, summary, error: !!error };
         const currentSnap = await getDoc(leadRef);
         const currentLog = currentSnap.data()?.enrichmentLog || [];
@@ -246,132 +248,175 @@ const enrichLeadFlow = ai.defineFlow(
         });
         await logEvent("Preparación", "Iniciando proceso de investigación por fases.", 5);
 
-        let leadSnap = await getDoc(leadRef);
-        if (!leadSnap.exists()) throw new Error(`Lead with ID ${leadId} not found.`);
+        const leadSnap = await getDoc(leadRef);
+        if (!leadSnap.exists()) throw new Error(`Lead con ID ${leadId} no encontrado.`);
         let lead = leadSnap.data() as Lead;
 
         // --- FASE 1.5: Geocodificación ---
         if (!lead.coordenadas && lead.direccion) {
             await logEvent("Geocodificación", "Buscando coordenadas de la dirección.", 8);
-            const coords = await geocodeLeadAddress(lead.direccion);
-            if (coords) {
-                await updateDoc(leadRef, { coordenadas: coords });
-                const updatedSnap = await getDoc(leadRef); // re-fetch lead
-                lead = updatedSnap.data() as Lead;
-            } else {
-                await logEvent("Geocodificación", `No se pudo geocodificar la dirección.`, 10, true);
+            try {
+                const coords = await geocodeLeadAddress(lead.direccion);
+                if (coords) {
+                    await updateDoc(leadRef, { coordenadas: coords });
+                    lead = (await getDoc(leadRef)).data() as Lead;
+                } else {
+                    throw new Error("No se pudo geocodificar la dirección.");
+                }
+            } catch (e: any) {
+                await logEvent("Geocodificación", `Error: ${e.message}`, 8, true);
             }
         }
         await updateDoc(leadRef, { enrichmentProgress: 10 });
 
 
-        if (!lead.web) throw new Error(`Lead ${leadId} no tiene una web para analizar.`);
-
-        const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
-        if (websiteContent.textContent.length < 150 || websiteContent.textContent.startsWith('Error:')) {
-            throw new Error(`No se pudo obtener contenido válido de ${lead.web}.`);
-        }
-        const content = websiteContent.textContent.substring(0, 25000);
-
-        // --- FASE 2: Business Profile ---
-        await logEvent("Fase 2: Perfil de Negocio", "La IA está analizando el modelo de negocio.", 20);
-        const businessProfileResult = await businessProfilePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!businessProfileResult.output) throw new Error("Fase 2 (Perfil de Negocio) fallida: La IA no devolvió una estructura válida.");
-        const businessProfile = BusinessProfileSchema.parse(businessProfileResult.output);
-        await updateDoc(leadRef, businessProfile as any);
-
-        // --- FASE 3: Operations Analysis ---
-        await logEvent("Fase 3: Operaciones", "Analizando logística y exclusiones.", 30);
-        const operationsResult = await operationsAnalysisPrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!operationsResult.output) throw new Error("Fase 3 (Operaciones) fallida: La IA no devolvió una estructura válida.");
-        const operationsAnalysis = OperationsAnalysisSchema.parse(operationsResult.output);
-        await updateDoc(leadRef, operationsAnalysis as any);
-
-        // --- FASE 4: Digital Evidence ---
-        await logEvent("Fase 4: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
-        const digitalEvidenceResult = await digitalEvidencePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!digitalEvidenceResult.output) throw new Error("Fase 4 (Evidencias Digitales) fallida: La IA no devolvió una estructura válida.");
-        const digitalEvidence = DigitalEvidenceSchema.parse(digitalEvidenceResult.output);
-        await updateDoc(leadRef, digitalEvidence as any);
-        
-        // --- FASE 5: Operational Status ---
-        await logEvent("Fase 5: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
-        const operationalStatusResult = await operationalStatusPrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!operationalStatusResult.output) throw new Error("Fase 5 (Estado Operativo) fallida: La IA no devolvió una estructura válida.");
-        const operationalStatus = OperationalStatusSchema.parse(operationalStatusResult.output);
-        await updateDoc(leadRef, operationalStatus as any);
-
-        // --- FASE 6: Contact Intelligence ---
-        await logEvent("Fase 6: Inteligencia de Contacto", "Buscando información de contacto.", 60);
-        const contactResult = await contactIntelligencePrompt({ companyName: lead.empresa, websiteContent: content });
-        if (!contactResult.output) throw new Error("Fase 6 (Inteligencia de Contacto) fallida: La IA no devolvió una estructura válida.");
-        const contactIntelligence = ContactIntelligenceSchema.parse(contactResult.output);
-        await updateDoc(leadRef, contactIntelligence as any);
-        
-        // --- FASE 7: Financial Analysis ---
-        await logEvent("Fase 7: Análisis Financiero", "Estimando métricas financieras.", 70);
-        const financialResult = await financialAnalysisPrompt({
-            companyName: lead.empresa,
-            businessProfileJson: JSON.stringify(businessProfile),
-            operationsAnalysisJson: JSON.stringify(operationsAnalysis),
-        });
-        if (!financialResult.output) throw new Error("Fase 7 (Análisis Financiero) fallida: La IA no devolvió una estructura válida.");
-        const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
-        await updateDoc(leadRef, financialAnalysis as any);
-
-        // --- FASE 8: Búsqueda de Fuentes ---
-        await logEvent("Fase 8: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes de información.", 80);
-        const sourcesResult = await sourcesAnalysisPrompt({ companyName: lead.empresa, websiteUrl: lead.web });
-        if (sourcesResult.output) {
-            const sourcesAnalysis = SourcesAnalysisSchema.parse(sourcesResult.output);
-
-            const updatedLeadSnap = await getDoc(leadRef);
-            const currentLead = updatedLeadSnap.data() as Lead;
-            const existingFuentes = currentLead.fuentes || [];
-            const newFuentes = sourcesAnalysis.fuentes || [];
-
-            const fuentesByURL = new Map(existingFuentes.map(f => [f.url, f]));
-            newFuentes.forEach(f => {
-                if (f.url && !fuentesByURL.has(f.url)) {
-                    fuentesByURL.set(f.url, f);
+        if (!lead.web) {
+            await logEvent("Análisis Web", "Lead no tiene una web para analizar. Saltando fases de análisis web.", 15, true);
+        } else {
+            let content = '';
+            try {
+                const websiteContent = await getCompanyWebsiteContentTool({ url: lead.web });
+                if (websiteContent.textContent.length < 150 || websiteContent.textContent.startsWith('Error:')) {
+                    throw new Error(`No se pudo obtener contenido válido de ${lead.web}.`);
                 }
-            });
-            const finalFuentes = Array.from(fuentesByURL.values());
-            await updateDoc(leadRef, { fuentes: finalFuentes });
+                content = websiteContent.textContent.substring(0, 25000);
+            } catch (e: any) {
+                await logEvent("Obtención Web", `Error: ${e.message}`, 15, true);
+            }
+
+            if (content) {
+                let businessProfile: BusinessProfile | null = null;
+                let operationsAnalysis: OperationsAnalysis | null = null;
+                
+                await logEvent("Fase 2: Perfil de Negocio", "Analizando el modelo de negocio.", 20);
+                try {
+                    const businessProfileResult = await businessProfilePrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!businessProfileResult.output) throw new Error("La IA no devolvió una estructura válida.");
+                    businessProfile = BusinessProfileSchema.parse(businessProfileResult.output);
+                    await updateDoc(leadRef, businessProfile as any);
+                } catch (e: any) {
+                    await logEvent("Fase 2: Perfil de Negocio", `Error: ${e.message}`, 20, true);
+                }
+
+                await logEvent("Fase 3: Operaciones", "Analizando logística y exclusiones.", 30);
+                try {
+                    const operationsResult = await operationsAnalysisPrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!operationsResult.output) throw new Error("La IA no devolvió una estructura válida.");
+                    operationsAnalysis = OperationsAnalysisSchema.parse(operationsResult.output);
+                    await updateDoc(leadRef, operationsAnalysis as any);
+                } catch (e: any) {
+                    await logEvent("Fase 3: Operaciones", `Error: ${e.message}`, 30, true);
+                }
+                
+                await logEvent("Fase 4: Evidencias Digitales", "Investigando el stack tecnológico y señales web.", 40);
+                try {
+                    const digitalEvidenceResult = await digitalEvidencePrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!digitalEvidenceResult.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const digitalEvidence = DigitalEvidenceSchema.parse(digitalEvidenceResult.output);
+                    await updateDoc(leadRef, digitalEvidence as any);
+                } catch (e: any) {
+                    await logEvent("Fase 4: Evidencias Digitales", `Error: ${e.message}`, 40, true);
+                }
+
+                await logEvent("Fase 5: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
+                try {
+                    const operationalStatusResult = await operationalStatusPrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!operationalStatusResult.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const operationalStatus = OperationalStatusSchema.parse(operationalStatusResult.output);
+                    await updateDoc(leadRef, operationalStatus as any);
+                } catch (e: any) {
+                    await logEvent("Fase 5: Estado Operativo", `Error: ${e.message}`, 50, true);
+                }
+                
+                await logEvent("Fase 6: Inteligencia de Contacto", "Buscando información de contacto.", 60);
+                try {
+                    const contactResult = await contactIntelligencePrompt({ companyName: lead.empresa, websiteContent: content });
+                    if (!contactResult.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const contactIntelligence = ContactIntelligenceSchema.parse(contactResult.output);
+                    await updateDoc(leadRef, contactIntelligence as any);
+                } catch (e: any) {
+                    await logEvent("Fase 6: Inteligencia de Contacto", `Error: ${e.message}`, 60, true);
+                }
+
+                await logEvent("Fase 7: Análisis Financiero", "Estimando métricas financieras.", 70);
+                try {
+                    const financialResult = await financialAnalysisPrompt({
+                        companyName: lead.empresa,
+                        businessProfileJson: JSON.stringify(businessProfile || {}),
+                        operationsAnalysisJson: JSON.stringify(operationsAnalysis || {}),
+                    });
+                    if (!financialResult.output) throw new Error("La IA no devolvió una estructura válida.");
+                    const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
+                    await updateDoc(leadRef, financialAnalysis as any);
+                } catch (e: any) {
+                    await logEvent("Fase 7: Análisis Financiero", `Error: ${e.message}`, 70, true);
+                }
+                
+                await logEvent("Fase 8: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes.", 80);
+                try {
+                    const sourcesResult = await sourcesAnalysisPrompt({ companyName: lead.empresa, websiteUrl: lead.web });
+                    if (sourcesResult.output) {
+                        const sourcesAnalysis = SourcesAnalysisSchema.parse(sourcesResult.output);
+
+                        const updatedLeadSnap = await getDoc(leadRef);
+                        const currentLead = updatedLeadSnap.data() as Lead;
+                        const existingFuentes = currentLead.fuentes || [];
+                        const newFuentes = sourcesAnalysis.fuentes || [];
+                        
+                        const fuentesByURL = new Map(existingFuentes.map(f => [f.url, f]));
+                        newFuentes.forEach(f => {
+                            if (f.url && !fuentesByURL.has(f.url)) {
+                                fuentesByURL.set(f.url, f);
+                            }
+                        });
+                        const finalFuentes = Array.from(fuentesByURL.values());
+                        await updateDoc(leadRef, { fuentes: finalFuentes });
+                    }
+                } catch (e: any) {
+                    await logEvent("Fase 8: Búsqueda de Fuentes", `Error: ${e.message}`, 80, true);
+                }
+            }
         }
         
-        // --- FASE 9: Risk and Final Score ---
         await logEvent("Fase 9: Riesgo y Score", "Calculando el score final.", 90);
-        const fullAnalysisSnap = await getDoc(leadRef);
-        const fullAnalysis = fullAnalysisSnap.data();
+        try {
+            const fullAnalysisSnap = await getDoc(leadRef);
+            const fullAnalysis = fullAnalysisSnap.data();
 
-        const riskAndScoreResult = await riskAndScorePrompt({
-            companyName: lead.empresa,
-            fullAnalysisJson: JSON.stringify(fullAnalysis),
-        });
-        if (!riskAndScoreResult.output) throw new Error("Fase 9 (Riesgo y Score) fallida: La IA no devolvió una estructura válida.");
-        const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
-
-        const finalUpdateData = {
-            ...riskAndScore,
-            enriquecidoEn: new Date().toISOString(),
-            enrichmentStatus: 'done',
-            enrichmentProgress: 100,
-            enrichmentStep: 'Completado',
-        };
+            const riskAndScoreResult = await riskAndScorePrompt({
+                companyName: lead.empresa,
+                fullAnalysisJson: JSON.stringify(fullAnalysis),
+            });
+            if (!riskAndScoreResult.output) throw new Error("La IA no devolvió una estructura válida.");
+            const riskAndScore = RiskAndScoreSchema.parse(riskAndScoreResult.output);
+            
+            await updateDoc(leadRef, {
+                ...riskAndScore,
+                enriquecidoEn: new Date().toISOString(),
+            } as any);
+        } catch (e: any) {
+            await logEvent("Fase 9: Riesgo y Score", `Error: ${e.message}`, 90, true);
+        }
 
         // --- FINALIZACIÓN ---
-        await updateDoc(leadRef, finalUpdateData as any);
-        await logEvent("Finalizado", "Proceso de enriquecimiento completado con éxito.", 100);
+        const finalStatus = hasErrors ? 'error' : 'done';
+        const finalStep = hasErrors ? 'Completado con errores' : 'Completado';
+        
+        await updateDoc(leadRef, {
+            enrichmentStatus: finalStatus,
+            enrichmentProgress: 100,
+            enrichmentStep: finalStep,
+        });
+        await logEvent("Finalizado", `Proceso de enriquecimiento finalizado.`, 100, hasErrors);
 
     } catch (e: any) {
-        await logEvent("Error", e.message, 100, true);
+        // This will only catch catastrophic errors like the lead not existing or Firestore being down.
         await updateDoc(leadRef, {
             enrichmentStatus: 'error',
-            enrichmentStep: 'Error',
-        });
-        console.error(`[enrichLeadFlow] Error processing lead ${leadId}:`, e);
-        throw e;
+            enrichmentStep: 'Error catastrófico en el flujo',
+        }).catch(() => {}); // Avoid error loops if updateDoc also fails
+        console.error(`[enrichLeadFlow] Catastrophic error processing lead ${leadId}:`, e);
+        throw e; // Re-throw to signal a complete flow failure.
     }
   }
 );
