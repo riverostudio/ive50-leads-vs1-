@@ -1394,12 +1394,10 @@ function RegistrosPage() {
         description: `${leadToDelete.empresa} ha sido eliminado de tus registros.`,
     });
 
-    setLocalLeads(prev => prev.filter(l => l.id !== leadToDelete.id));
-
     if (selectedLeadId === leadToDelete.id) {
-        setSelectedLeadId(null); // Clear selection if the deleted lead was selected
+        setSelectedLeadId(null);
     }
-    setLeadToDelete(null); // Close dialog
+    setLeadToDelete(null);
   };
 
   useEffect(() => {
