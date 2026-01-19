@@ -53,13 +53,13 @@ export function TaskCompletionDialog() {
                         {isError ? <AlertTriangle className="w-6 h-6 text-destructive" /> : <CheckCircle className="w-6 h-6 text-emerald-500" />}
                         {isError ? 'Tarea fallida' : 'Tarea Completada'}
                     </DialogTitle>
-                    <DialogDescription className="pt-2">
+                    <div className="text-sm text-muted-foreground pt-2">
                         {isError 
                             ? `La tarea "${completedTask.name}" ha fallado.`
                             : `La tarea "${completedTask.name}" se ha completado.`
                         }
-                        {isError && <p className="mt-2 text-red-500 bg-red-500/10 p-2 rounded-md">{completedTask.error}</p>}
-                    </DialogDescription>
+                        {isError && <div className="mt-2 text-red-500 bg-red-500/10 p-2 rounded-md">{completedTask.error}</div>}
+                    </div>
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="ghost" onClick={handleClose}>Cerrar</Button>
