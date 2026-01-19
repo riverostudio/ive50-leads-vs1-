@@ -72,6 +72,7 @@ import {
   Archive,
   Trash2,
   RefreshCw,
+  BrainCircuit,
 } from 'lucide-react';
 import { cn, translateGoogleApiTypes } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -640,6 +641,37 @@ const ScoreBreakdownItem = ({ factor, sources }: { factor: ScoreBreakdownFactor,
   );
 };
 
+const AiFinanceExplanationCard = () => (
+    <InfoCard icon={BrainCircuit} title="Entendiendo la Estimación de la IA">
+        <p className="text-sm text-muted-foreground mb-4">
+            Las siguientes métricas financieras y de riesgo no son datos reales, sino una **estimación informada** generada por la IA para evaluar el potencial del lead. Así es como funciona el proceso:
+        </p>
+        <div className="space-y-3 text-xs">
+            <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 mt-1 size-4 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary">1</div>
+                <div>
+                    <h4 className="font-semibold text-foreground">Creación de 'Huella Digital'</h4>
+                    <p className="text-muted-foreground">La IA analiza todo el contenido de la web, el sector, el tamaño aparente y otras señales para crear un perfil único de la empresa.</p>
+                </div>
+            </div>
+            <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 mt-1 size-4 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary">2</div>
+                <div>
+                    <h4 className="font-semibold text-foreground">Comparación con el Mercado</h4>
+                    <p className="text-muted-foreground">Compara esta "huella" con patrones de miles de empresas similares para encontrar un punto de referencia.</p>
+                </div>
+            </div>
+            <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 mt-1 size-4 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary">3</div>
+                <div>
+                    <h4 className="font-semibold text-foreground">Estimación Educada</h4>
+                    <p className="text-muted-foreground">El resultado es una estimación probabilística. Su principal valor no es la exactitud, sino la **capacidad de comparar un lead con otro** y priorizar esfuerzos.</p>
+                </div>
+            </div>
+        </div>
+    </InfoCard>
+);
+
 const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void, onDeleteLead: (lead: Lead) => void }) => {
     const [newNote, setNewNote] = useState('');
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -1053,6 +1085,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
                 </TabsContent>
                 
                 <TabsContent value="finance" className="mt-0 space-y-6">
+                    <AiFinanceExplanationCard />
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                         <InfoCard icon={BarChart} title="Salud Financiera">
                             <Badge variant="outline" className="absolute top-4 right-4 text-amber-600 border-amber-500/50 bg-amber-500/10">Estimación IA</Badge>
