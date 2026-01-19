@@ -60,7 +60,7 @@ import {
   Link as LinkIcon,
   FileBadge
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, translateGoogleApiTypes } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -348,39 +348,62 @@ const TrendIndicator = ({ value }: { value: number | undefined }) => {
     );
 };
 
-const RiskGauge = ({ score }: { score: number | undefined }) => {
-    if (score === undefined || score === null) return <div className='text-center text-muted-foreground py-8'>N/A</div>;
-    const [animatedScore, setAnimatedScore] = useState(0);
-    useEffect(() => {
-        const animation = requestAnimationFrame(() => setAnimatedScore(score));
-        return () => cancelAnimationFrame(animation);
-    }, [score]);
-
-    const rotation = (animatedScore / 100) * 180 - 90;
-    let color = 'hsl(var(--primary))';
-    if (animatedScore < 40) color = 'hsl(var(--destructive))';
-    else if (animatedScore < 70) color = '#f59e0b'; // amber-500
-  
-    return (
-        <div className="relative w-40 h-20 mx-auto">
-            <div className="absolute inset-0 overflow-hidden rounded-t-full">
-                <div className="absolute w-full h-full bg-muted rounded-t-full"></div>
-                <div className="absolute w-full h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-red-500 rounded-t-full opacity-70"></div>
-            </div>
-            <motion.div 
-                className="absolute bottom-0 left-1/2 w-1 h-1/2 bg-foreground origin-bottom"
-                initial={{ transform: 'translateX(-50%) rotate(-90deg)' }}
-                animate={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
-                transition={{ type: "spring", stiffness: 100, damping: 15 }}
-            >
-                <div className='absolute -top-1 -left-1 w-3 h-3 rounded-full bg-foreground border-2 border-card'></div>
-            </motion.div>
-            <div className="absolute bottom-0 left-0 right-0 h-4 bg-card"></div>
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
-                <div className="text-2xl font-bold" style={{ color }}><AnimatedCounter to={score} /></div>
-                <div className="text-xs text-muted-foreground uppercase">Riesgo</div>
-            </div>
+const RatingCircle = ({ score }: { score: number | undefined }) => {
+    if (score === undefined || score === null) {
+      return (
+        <div className="flex items-center justify-center w-32 h-32 mx-auto my-4 text-muted-foreground bg-secondary/50 rounded-full">
+          N/A
         </div>
+      );
+    }
+    const circumference = 2 * Math.PI * 45; // radius is 45
+    const offset = circumference - (score / 100) * circumference;
+
+    let color = 'text-emerald-500';
+    let ringColor = 'stroke-emerald-500';
+    if (score < 40) {
+      color = 'text-red-500';
+      ringColor = 'stroke-red-500';
+    } else if (score < 70) {
+      color = 'text-amber-500';
+      ringColor = 'stroke-amber-500';
+    }
+
+    return (
+      <div className="relative w-32 h-32 mx-auto my-4">
+        <svg className="w-full h-full" viewBox="0 0 100 100">
+          {/* Background circle */}
+          <circle
+            className="stroke-current text-border"
+            strokeWidth="8"
+            cx="50"
+            cy="50"
+            r="45"
+            fill="transparent"
+          ></circle>
+          {/* Progress circle */}
+          <motion.circle
+            className={cn("transform -rotate-90 origin-center", ringColor)}
+            strokeWidth="8"
+            strokeLinecap="round"
+            cx="50"
+            cy="50"
+            r="45"
+            fill="transparent"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            initial={{ strokeDashoffset: circumference }}
+            animate={{ strokeDashoffset: offset }}
+            transition={{ duration: 1, ease: "easeOut" }}
+          ></motion.circle>
+        </svg>
+        <div className={cn("absolute inset-0 flex flex-col items-center justify-center", color)}>
+          <span className="text-4xl font-bold tracking-tighter">
+            <AnimatedCounter to={score} />
+          </span>
+          <span className="text-xs font-semibold uppercase -mt-1">Rating</span>
+        </div>
+      </div>
     );
 };
 
@@ -521,15 +544,13 @@ const RiskMetricItem = ({ label, value, metric, children, tooltip, sources }: { 
     }
     
     const content = (
-        <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
-            <p className="text-muted-foreground flex items-center">
-                {label}
-            </p>
-            <div className="font-semibold text-foreground text-right flex items-center gap-1">
-                {displayValue}
-                {metric && sources && <EvidencePopover evidenceIds={metric.evidenceIds || []} sources={sources} />}
-            </div>
+      <div className="flex justify-between items-center text-sm py-1.5 border-b border-border/50">
+        <p className="text-muted-foreground flex items-center">{label}</p>
+        <div className="font-semibold text-foreground text-right flex items-center gap-1">
+          {displayValue}
+          {metric && sources && <EvidencePopover evidenceIds={metric.evidenceIds || []} sources={sources} />}
         </div>
+      </div>
     );
 
     if (tooltip) {
@@ -720,7 +741,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
            <div className='flex items-center gap-2'>
                 <StageSelector lead={lead} onUpdateLead={onUpdateLead} />
                 <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
-                    {lead.sector}
+                    {translateGoogleApiTypes(lead.sector)}
                 </span>
                 <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
                     {lead.zona}
@@ -907,9 +928,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             </RiskMetricItem>
                         </InfoCard>
                         <InfoCard icon={Shield} title="Indicadores de Riesgo">
-                            <div className="mb-2">
-                                <RiskGauge score={risk?.ratingPredictivo?.value} />
-                            </div>
+                            <RatingCircle score={risk?.ratingPredictivo?.value} />
+                            <RiskMetricItem label="Rating Predictivo" metric={risk?.ratingPredictivo} sources={sources} tooltip="Puntuación de 0 a 100 que predice la probabilidad de impago." />
                             <RiskMetricItem label="Límite Crédito Rec." metric={risk?.limiteCreditoRecomendado} sources={sources} tooltip="Cantidad máxima recomendada para darle crédito a la empresa.">
                                 <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
                             </RiskMetricItem>
@@ -1231,7 +1251,7 @@ function RegistrosPage() {
                       {lead.score}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">{lead.sector}</p>
+                  <p className="text-xs text-muted-foreground">{translateGoogleApiTypes(lead.sector)}</p>
                    {(!lead.enrichmentStatus || lead.enrichmentStatus === 'idle') && <Badge variant="outline" className='mt-1 text-xs border-amber-500/50 text-amber-600 bg-amber-500/10'>Sin Enriquecer</Badge>}
                    {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
                    {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}

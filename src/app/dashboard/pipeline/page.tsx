@@ -281,40 +281,62 @@ const TrendIndicator = ({ value }: { value: number | undefined }) => {
     );
 };
 
-const RiskGauge = ({ score }: { score: number | undefined }) => {
-    if (score === undefined || score === null) return <div className='text-center text-muted-foreground'>N/A</div>;
-    // Animate from 0 to score
-    const [animatedScore, setAnimatedScore] = useState(0);
-    useEffect(() => {
-        const animation = requestAnimationFrame(() => setAnimatedScore(score));
-        return () => cancelAnimationFrame(animation);
-    }, [score]);
-
-    const rotation = (animatedScore / 100) * 180 - 90;
-    let color = 'hsl(var(--primary))';
-    if (animatedScore < 40) color = 'hsl(var(--destructive))';
-    else if (animatedScore < 70) color = '#f59e0b'; // amber-500
-  
-    return (
-        <div className="relative w-40 h-20 mx-auto">
-            <div className="absolute inset-0 overflow-hidden rounded-t-full">
-                <div className="absolute w-full h-full bg-muted rounded-t-full"></div>
-                <div className="absolute w-full h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-red-500 rounded-t-full opacity-70"></div>
-            </div>
-            <motion.div 
-                className="absolute bottom-0 left-1/2 w-1 h-1/2 bg-foreground origin-bottom"
-                initial={{ transform: 'translateX(-50%) rotate(-90deg)' }}
-                animate={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
-                transition={{ type: "spring", stiffness: 100, damping: 15 }}
-            >
-                <div className='absolute -top-1 -left-1 w-3 h-3 rounded-full bg-foreground border-2 border-card'></div>
-            </motion.div>
-            <div className="absolute bottom-0 left-0 right-0 h-4 bg-card"></div>
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
-                <div className="text-2xl font-bold" style={{ color }}><AnimatedCounter to={score} /></div>
-                <div className="text-xs text-muted-foreground uppercase">Riesgo</div>
-            </div>
+const RatingCircle = ({ score }: { score: number | undefined }) => {
+    if (score === undefined || score === null) {
+      return (
+        <div className="flex items-center justify-center w-32 h-32 mx-auto my-4 text-muted-foreground bg-secondary/50 rounded-full">
+          N/A
         </div>
+      );
+    }
+    const circumference = 2 * Math.PI * 45; // radius is 45
+    const offset = circumference - (score / 100) * circumference;
+
+    let color = 'text-emerald-500';
+    let ringColor = 'stroke-emerald-500';
+    if (score < 40) {
+      color = 'text-red-500';
+      ringColor = 'stroke-red-500';
+    } else if (score < 70) {
+      color = 'text-amber-500';
+      ringColor = 'stroke-amber-500';
+    }
+
+    return (
+      <div className="relative w-32 h-32 mx-auto my-4">
+        <svg className="w-full h-full" viewBox="0 0 100 100">
+          {/* Background circle */}
+          <circle
+            className="stroke-current text-border"
+            strokeWidth="8"
+            cx="50"
+            cy="50"
+            r="45"
+            fill="transparent"
+          ></circle>
+          {/* Progress circle */}
+          <motion.circle
+            className={cn("transform -rotate-90 origin-center", ringColor)}
+            strokeWidth="8"
+            strokeLinecap="round"
+            cx="50"
+            cy="50"
+            r="45"
+            fill="transparent"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            initial={{ strokeDashoffset: circumference }}
+            animate={{ strokeDashoffset: offset }}
+            transition={{ duration: 1, ease: "easeOut" }}
+          ></motion.circle>
+        </svg>
+        <div className={cn("absolute inset-0 flex flex-col items-center justify-center", color)}>
+          <span className="text-4xl font-bold tracking-tighter">
+            <AnimatedCounter to={score} />
+          </span>
+          <span className="text-xs font-semibold uppercase -mt-1">Rating</span>
+        </div>
+      </div>
     );
 };
 
@@ -524,9 +546,10 @@ const LeadDetailPanel = ({lead, onUpdateLead, onSelect}: {lead: Lead | null, onU
                                 </div>
                             </InfoCard>
                             <InfoCard icon={Shield} title="Indicadores de Riesgo">
-                                <div className="mb-2">
-                                     <RiskGauge score={risk?.ratingPredictivo?.value} />
-                                </div>
+                                <RatingCircle score={risk?.ratingPredictivo?.value} />
+                                <RiskMetricItem label="Rating Predictivo">
+                                    <span className="font-bold">{risk?.ratingPredictivo?.value || 'N/A'}</span>
+                                </RiskMetricItem>
                                 <RiskMetricItem label="Límite Crédito Rec.">
                                     <span className="font-bold text-emerald-500"><AnimatedCounter to={risk?.limiteCreditoRecomendado?.value || 0} isCurrency/></span>
                                 </RiskMetricItem>
