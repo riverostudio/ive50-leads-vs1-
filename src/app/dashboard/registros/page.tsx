@@ -675,6 +675,7 @@ const AiFinanceExplanationCard = () => (
 const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void, onDeleteLead: (lead: Lead) => void }) => {
     const [newNote, setNewNote] = useState('');
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+    const [detailedError, setDetailedError] = useState<string | null>(null);
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
@@ -891,26 +892,35 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
                         icon={Bot} 
                         title={
                             leadToDisplay.enrichmentStatus === 'done' ? "Investigación Completada" :
-                            leadToDisplay.enrichmentStatus === 'error' ? "Investigación Fallida" :
+                            leadToDisplay.enrichmentStatus === 'error' ? "Investigación con Errores" :
                             "Estado de la Investigación"
                         }
                         className='mb-6'
                     >
                         <div className='flex items-center gap-4 mb-2'>
-                            <Progress value={leadToDisplay.enrichmentProgress || 0} className={cn('h-2', {'[&>div]:bg-emerald-500': leadToDisplay.enrichmentStatus === 'done'})} />
+                            <Progress value={leadToDisplay.enrichmentProgress || 0} className={cn('h-2', leadToDisplay.enrichmentStatus === 'done' && '[&>div]:bg-emerald-500', leadToDisplay.enrichmentStatus === 'error' && '[&>div]:bg-amber-500')} />
                             <span className='font-bold text-lg text-primary'>{leadToDisplay.enrichmentProgress || 0}%</span>
                         </div>
                         <p className='text-sm font-semibold mb-2'>{leadToDisplay.enrichmentStep || 'Iniciando...'}</p>
                         <div className='space-y-2 max-h-40 overflow-y-auto custom-scrollbar p-2 bg-secondary/50 rounded-md border'>
                         {(leadToDisplay.enrichmentLog || []).map((log, index) => (
-                            <div key={index} className='flex items-center gap-2 text-xs'>
-                            {log.error ? <XCircle className='w-4 h-4 text-red-500 shrink-0' /> : <CheckCircle className='w-4 h-4 text-emerald-500 shrink-0' />}
-                            <span className='font-semibold'>{log.step}:</span>
-                            <span className='text-muted-foreground'>{log.summary}</span>
+                            <div 
+                                key={index}
+                                className={cn(
+                                    'flex items-center gap-2 text-xs',
+                                    log.error && 'cursor-pointer hover:bg-destructive/10 p-1 -m-1 rounded-md transition-colors'
+                                )}
+                                onClick={() => log.error && setDetailedError(log.summary)}
+                            >
+                                {log.error ? <XCircle className='w-4 h-4 text-red-500 shrink-0' /> : <CheckCircle className='w-4 h-4 text-emerald-500 shrink-0' />}
+                                <span className='font-semibold'>{log.step}:</span>
+                                <span className={cn('text-muted-foreground truncate', log.error && 'text-red-500/80')}>
+                                    {log.error ? 'Fallo - Clic para ver detalles' : log.summary}
+                                </span>
                             </div>
                         ))}
                         </div>
-                        {leadToDisplay.enrichmentStatus === 'running' && !isEnrichingNow && (
+                        {(leadToDisplay.enrichmentStatus === 'running' && !isEnrichingNow) && (
                             <div className='mt-4 text-center'>
                                 <Button onClick={() => setIsResetDialogOpen(true)} variant="outline" size="sm">
                                     <RefreshCw className="w-4 h-4 mr-2" />
@@ -1222,6 +1232,22 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
                   </AlertDialogAction>
               </AlertDialogFooter>
           </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!detailedError} onOpenChange={(open) => !open && setDetailedError(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Detalle del Error Técnico</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Este es el error completo devuelto por el sistema durante la investigación. Puede ser útil para depuración.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="mt-4 max-h-60 overflow-y-auto rounded-md bg-secondary p-4">
+                <pre className="text-sm font-mono whitespace-pre-wrap">{detailedError}</pre>
+            </div>
+            <AlertDialogFooter>
+                <AlertDialogAction onClick={() => setDetailedError(null)}>Cerrar</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
       </AlertDialog>
     </div>
   );

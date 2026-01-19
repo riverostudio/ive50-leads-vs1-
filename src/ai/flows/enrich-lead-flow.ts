@@ -364,7 +364,7 @@ const enrichLeadFlow = ai.defineFlow(
                     throw new Error("No se pudo geocodificar la dirección.");
                 }
             } catch (e: any) {
-                await logEvent("Geocodificación", `Error: ${e.message}`, 8, true);
+                await logEvent("Geocodificación", e.message, 8, true);
             }
         }
         await updateDoc(leadRef, { enrichmentProgress: 10 });
@@ -381,7 +381,7 @@ const enrichLeadFlow = ai.defineFlow(
                 }
                 content = websiteContent.textContent.substring(0, 25000);
             } catch (e: any) {
-                await logEvent("Obtención Web", `Error: ${e.message}`, 15, true);
+                await logEvent("Obtención Web", e.message, 15, true);
             }
 
             if (content) {
@@ -395,7 +395,7 @@ const enrichLeadFlow = ai.defineFlow(
                     businessProfile = BusinessProfileSchema.parse(businessProfileResult.output);
                     await updateDoc(leadRef, businessProfile as any);
                 } catch (e: any) {
-                    await logEvent("Fase 2: Perfil de Negocio", `Error: ${e.message}`, 20, true);
+                    await logEvent("Fase 2: Perfil de Negocio", e.message, 20, true);
                 }
 
                 await logEvent("Fase 3: Operaciones", "Analizando logística y exclusiones.", 30);
@@ -405,7 +405,7 @@ const enrichLeadFlow = ai.defineFlow(
                     operationsAnalysis = OperationsAnalysisSchema.parse(operationsResult.output);
                     await updateDoc(leadRef, operationsAnalysis as any);
                 } catch (e: any) {
-                    await logEvent("Fase 3: Operaciones", `Error: ${e.message}`, 30, true);
+                    await logEvent("Fase 3: Operaciones", e.message, 30, true);
                 }
                 
                 // Sub-phases for Digital Evidence
@@ -416,7 +416,7 @@ const enrichLeadFlow = ai.defineFlow(
                     const data = DigitalEvidenceTechSchema.parse(result.output);
                     await updateDoc(leadRef, data as any);
                 } catch (e: any) {
-                    await logEvent("Fase 4.1: Tecnología Web", `Error: ${e.message}`, 40, true);
+                    await logEvent("Fase 4.1: Tecnología Web", e.message, 40, true);
                 }
                 
                 await logEvent("Fase 4.2: Políticas Logísticas", "Buscando políticas de envío y devolución.", 43);
@@ -426,7 +426,7 @@ const enrichLeadFlow = ai.defineFlow(
                     const data = DigitalEvidenceLogisticsPoliciesSchema.parse(result.output);
                     await updateDoc(leadRef, { 'evidencias.shipping_page': data.evidencias?.shipping_page, 'evidencias.returns_page': data.evidencias?.returns_page, 'evidencias.tracking': data.evidencias?.tracking });
                 } catch (e: any) {
-                    await logEvent("Fase 4.2: Políticas Logísticas", `Error: ${e.message}`, 43, true);
+                    await logEvent("Fase 4.2: Políticas Logísticas", e.message, 43, true);
                 }
 
                 await logEvent("Fase 4.3: Señales Operativas", "Analizando señales de operación y equipo.", 46);
@@ -442,7 +442,7 @@ const enrichLeadFlow = ai.defineFlow(
                         'evidencias.alta_frecuencia_devoluciones': data.evidencias?.alta_frecuencia_devoluciones
                     });
                 } catch (e: any) {
-                    await logEvent("Fase 4.3: Señales Operativas", `Error: ${e.message}`, 46, true);
+                    await logEvent("Fase 4.3: Señales Operativas", e.message, 46, true);
                 }
 
                 await logEvent("Fase 5: Estado Operativo", "Verificando actividad reciente de la empresa.", 50);
@@ -452,7 +452,7 @@ const enrichLeadFlow = ai.defineFlow(
                     const operationalStatus = OperationalStatusSchema.parse(operationalStatusResult.output);
                     await updateDoc(leadRef, operationalStatus as any);
                 } catch (e: any) {
-                    await logEvent("Fase 5: Estado Operativo", `Error: ${e.message}`, 50, true);
+                    await logEvent("Fase 5: Estado Operativo", e.message, 50, true);
                 }
                 
                 await logEvent("Fase 6: Inteligencia de Contacto", "Buscando información de contacto.", 60);
@@ -462,7 +462,7 @@ const enrichLeadFlow = ai.defineFlow(
                     const contactIntelligence = ContactIntelligenceSchema.parse(contactResult.output);
                     await updateDoc(leadRef, contactIntelligence as any);
                 } catch (e: any) {
-                    await logEvent("Fase 6: Inteligencia de Contacto", `Error: ${e.message}`, 60, true);
+                    await logEvent("Fase 6: Inteligencia de Contacto", e.message, 60, true);
                 }
 
                 await logEvent("Fase 7: Análisis Financiero", "Estimando métricas financieras.", 70);
@@ -476,7 +476,7 @@ const enrichLeadFlow = ai.defineFlow(
                     const financialAnalysis = FinancialAnalysisSchema.parse(financialResult.output);
                     await updateDoc(leadRef, financialAnalysis as any);
                 } catch (e: any) {
-                    await logEvent("Fase 7: Análisis Financiero", `Error: ${e.message}`, 70, true);
+                    await logEvent("Fase 7: Análisis Financiero", e.message, 70, true);
                 }
                 
                 await logEvent("Fase 8: Búsqueda de Fuentes", "Recopilando y desduplicando fuentes.", 80);
@@ -500,7 +500,7 @@ const enrichLeadFlow = ai.defineFlow(
                         await updateDoc(leadRef, { fuentes: finalFuentes });
                     }
                 } catch (e: any) {
-                    await logEvent("Fase 8: Búsqueda de Fuentes", `Error: ${e.message}`, 80, true);
+                    await logEvent("Fase 8: Búsqueda de Fuentes", e.message, 80, true);
                 }
             }
         }
@@ -522,7 +522,7 @@ const enrichLeadFlow = ai.defineFlow(
                 enriquecidoEn: new Date().toISOString(),
             } as any);
         } catch (e: any) {
-            await logEvent("Fase 9: Riesgo y Score", `Error: ${e.message}`, 90, true);
+            await logEvent("Fase 9: Riesgo y Score", e.message, 90, true);
         }
 
         // --- FINALIZACIÓN ---
@@ -534,8 +534,11 @@ const enrichLeadFlow = ai.defineFlow(
             enrichmentProgress: 100,
             enrichmentStep: finalStep,
         });
-        await logEvent("Finalizado", `Proceso de enriquecimiento finalizado.`, 100, hasErrors);
-        return { error: hasErrors ? 'El proceso de enriquecimiento ha finalizado con uno o más errores.' : undefined };
+        await logEvent("Finalizado", "Proceso de enriquecimiento finalizado.", 100, hasErrors);
+        
+        // Do not return an error for partial failures. This prevents the global "Task Failed" dialog.
+        // The error state is managed and displayed within the LeadDetail component.
+        return {};
 
     } catch (e: any) {
         // This will only catch catastrophic errors like the lead not existing or Firestore being down.
@@ -562,6 +565,7 @@ const enrichLeadFlow = ai.defineFlow(
             console.error(`[enrichLeadFlow] Failed to update lead ${leadId} with error state:`, updateError);
         }
         
+        // We still bubble up the catastrophic error to the task manager.
         return { error: errorMessage };
     }
   }
@@ -570,12 +574,13 @@ const enrichLeadFlow = ai.defineFlow(
 
 export async function runLeadEnrichmentFlow(input: EnrichLeadInput): Promise<{ error?: string }> {
     try {
-        const result = await enrichLeadFlow(input);
-        if (result && result.error) {
-            return { error: result.error };
-        }
+        // The flow now handles its own partial errors and always resolves successfully,
+        // except for catastrophic, unhandled exceptions.
+        await enrichLeadFlow(input);
         return {};
     } catch (e: any) {
+        // This will only catch truly unhandled exceptions.
+        console.error('[runLeadEnrichmentFlow] Catastrophic unhandled error:', e);
         return { error: e.message || "An unexpected error occurred in the flow." };
     }
 }
