@@ -1230,7 +1230,7 @@ function RegistrosPage() {
                    {lead.enrichmentStatus === 'running' && <Badge variant="outline" className='mt-1 text-xs border-blue-500/50 text-blue-600 bg-blue-500/10'>Investigando...</Badge>}
                    {lead.enrichmentStatus === 'error' && <Badge variant="destructive" className='mt-1 text-xs'>Error</Badge>}
                   <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity' onClick={(e) => e.stopPropagation()}>
-                      <StageSelector lead={lead} onUpdateLead={onUpdateLead}>
+                      <StageSelector lead={lead} onUpdateLead={handleUpdateLead}>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
                               <MoreHorizontal className="h-4 w-4" />
                           </Button>
