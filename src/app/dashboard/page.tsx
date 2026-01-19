@@ -317,6 +317,11 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
     }
   }, [filter, leads]);
 
+  const leadsOnMap = useMemo(() => {
+    return filteredLeads.filter(lead => lead.coordenadas);
+  }, [filteredLeads]);
+
+
   if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
     return (
       <div className="flex items-center justify-center h-full bg-secondary/50 rounded-lg text-muted-foreground">
@@ -375,7 +380,7 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
       <div className="flex justify-between items-center mb-4">
         <div className="flex items-center gap-2">
             <h3 className="font-semibold text-lg">Radar Madrid</h3>
-            <Badge variant="secondary">{filteredLeads.length}</Badge>
+            <Badge variant="secondary">{leadsOnMap.length}</Badge>
         </div>
         <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg">
           {['Todas', 'Potenciales', 'Para Hoy'].map((f) => (
@@ -416,7 +421,7 @@ const RadarMap = ({leads}: {leads: Lead[]}) => {
               </AdvancedMarker>
             )}
 
-            <Markers leads={filteredLeads} onMarkerClick={handleMarkerClick} />
+            <Markers leads={leadsOnMap} onMarkerClick={handleMarkerClick} />
 
             {selectedLead && selectedLead.coordenadas && (
               <InfoWindow
@@ -757,3 +762,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
