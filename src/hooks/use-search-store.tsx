@@ -3,8 +3,10 @@
 
 import { useState, createContext, useContext, useMemo, ReactNode, useCallback, useEffect } from 'react';
 import { prospectLeads } from '@/ai/flows/prospect-flow';
-import type { ProspectInput, ProspectOutput } from '@/lib/types';
+import type { ProspectInput, ProspectOutput, Lead } from '@/lib/types';
 import { useTaskManager } from './use-task-manager';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 interface SearchState {
     isSearching: boolean;
@@ -28,6 +30,13 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [hasUnseenResults, setHasUnseenResults] = useState(false);
   const [processedTaskIds, setProcessedTaskIds] = useState<Set<string>>(new Set());
 
+  const firestore = useFirestore();
+  const leadsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'leads');
+  }, [firestore]);
+  const { data: leads } = useCollection<Lead>(leadsCollection);
+
   const isSearching = useMemo(() => 
     tasks.some(t => t.name.startsWith('Búsqueda') && t.status === 'running'),
     [tasks]
@@ -38,18 +47,24 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSearchResult(null);
     setSearchError(null);
     setHasUnseenResults(false);
+    
+    const allLeadIds = leads?.map(l => l.id) || [];
+    
     runTask(
         `Búsqueda Inicial: "${input.query}"`,
         {},
-        prospectLeads(input)
+        prospectLeads({ ...input, excludedIds: allLeadIds })
     );
-  }, [runTask]);
+  }, [runTask, leads]);
 
   const prospectMore = useCallback(() => {
     if (!searchQuery || !searchResult || isSearching) {
       return;
     }
-    const excludedIds = searchResult.candidates.map(c => c.id);
+    const existingResultIds = searchResult.candidates.map(c => c.id);
+    const allLeadIds = leads?.map(l => l.id) || [];
+    const excludedIds = [...new Set([...existingResultIds, ...allLeadIds])];
+    
     const newProspectInput: ProspectInput = { ...searchQuery, excludedIds };
     
     runTask(
@@ -57,7 +72,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         {},
         prospectLeads(newProspectInput)
     );
-  }, [searchQuery, searchResult, isSearching, runTask]);
+  }, [searchQuery, searchResult, isSearching, runTask, leads]);
 
   useEffect(() => {
     const completedTask = tasks.find(t => 
@@ -79,12 +94,14 @@ export function SearchProvider({ children }: { children: ReactNode }) {
                     const allCandidates = [...prevResult.candidates, ...result.candidates];
                     const allRejected = [...(prevResult.report?.rejectedLeads || []), ...(result.report?.rejectedLeads || [])];
 
+                    const uniqueCandidates = Array.from(new Map(allCandidates.map(c => [c.id, c])).values());
+
                     return {
-                        candidates: allCandidates,
+                        candidates: uniqueCandidates,
                         report: {
                             candidateCount: (prevResult.report?.candidateCount || 0) + (result.report?.candidateCount || 0),
-                            qualifiedCount: allCandidates.filter(c => c.status === 'Cualificado').length,
-                            doubtfulCount: allCandidates.filter(c => c.status === 'Dudoso').length,
+                            qualifiedCount: uniqueCandidates.filter(c => c.status === 'Cualificado').length,
+                            doubtfulCount: uniqueCandidates.filter(c => c.status === 'Dudoso').length,
                             rejectedCount: allRejected.length,
                             rejectedLeads: allRejected,
                         },
