@@ -71,6 +71,7 @@ import {
   ShieldCheck as ShieldCheckIcon,
   Archive,
   Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import { cn, translateGoogleApiTypes } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -641,6 +642,7 @@ const ScoreBreakdownItem = ({ factor, sources }: { factor: ScoreBreakdownFactor,
 
 const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead | null, onUpdateLead: (lead: Lead) => void, onClose?: () => void, onDeleteLead: (lead: Lead) => void }) => {
     const [newNote, setNewNote] = useState('');
+    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
@@ -659,6 +661,33 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
         }
         return lead;
     }, [lead, tasks]);
+
+    const handleResetEnrichment = async () => {
+        if (!firestore || !leadToDisplay) return;
+
+        setIsResetDialogOpen(false);
+
+        try {
+            const leadRef = doc(firestore, 'leads', leadToDisplay.id);
+            await updateDoc(leadRef, {
+                enrichmentStatus: 'idle',
+                enrichmentProgress: 0,
+                enrichmentStep: null,
+                enrichmentLog: [],
+            });
+            
+            toast({
+                title: 'Investigación Reiniciada',
+                description: `Ahora puedes iniciar un nuevo análisis para ${leadToDisplay.empresa}.`,
+            });
+        } catch (error) {
+            toast({
+                variant: "destructive",
+                title: "Error al reiniciar",
+                description: "No se pudo reiniciar el estado del lead.",
+            });
+        }
+    };
     
     if (!leadToDisplay) {
         return (
@@ -849,6 +878,15 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
                             </div>
                         ))}
                         </div>
+                        {leadToDisplay.enrichmentStatus === 'running' && !isEnrichingNow && (
+                            <div className='mt-4 text-center'>
+                                <Button onClick={() => setIsResetDialogOpen(true)} variant="outline" size="sm">
+                                    <RefreshCw className="w-4 h-4 mr-2" />
+                                    Forzar Reinicio
+                                </Button>
+                                <p className='text-xs text-muted-foreground mt-2'>La investigación parece atascada. Haz clic para reiniciar.</p>
+                            </div>
+                        )}
                         {leadToDisplay.enrichmentStatus === 'error' && (
                             <Button onClick={handleEnrich} disabled={isEnrichingNow} className='w-full mt-4'>
                                 {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
@@ -1136,6 +1174,22 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
             </div>
         </Tabs>
       </div>
+      <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>¿Forzar Reinicio de Investigación?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Esta acción cancelará cualquier proceso de investigación que pueda estar atascado y reseteará el estado del lead. Podrás iniciar un nuevo análisis inmediatamente.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleResetEnrichment} className={cn(buttonVariants({ variant: "destructive" }))}>
+                      Sí, forzar reinicio
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
