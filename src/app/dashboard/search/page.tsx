@@ -734,7 +734,7 @@ function SearchPage() {
                     </motion.div>
                 )}
 
-                {isSearching && !searchResult && (
+                {isSearching && (
                     <div className="flex flex-col items-center justify-center h-64 text-center">
                         <motion.p
                             initial={{ opacity: 0, y: -10 }}
@@ -876,5 +876,6 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
+
 
 
