@@ -17,7 +17,7 @@
         "facturacionAnual": { "type": "number", "description": "The company's annual revenue." },
         "rangoEmpleados": { "type": "string", "description": "The company's employee count range." },
         "score": { "type": "number", "description": "A score representing the lead's potential, from 0 to 100." },
-        "etapa": { "type": "string", "description": "The current stage of the lead in the sales pipeline.", "enum": ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"] },
+        "etapa": { "type": "string", "description": "The current stage of the lead in the sales pipeline.", "enum": ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado", "Archivado"] },
         "enriquecidoEn": { "type": "string", "format": "date-time" },
         "decision": { "type": "object", "properties": { "razon": { "type": "string" }, "confianza": { "type": "string", "enum": ["Alta", "Media", "Baja"] } } },
         "resumen": { "type": "object", "properties": { "que_hace": { "type": "string" }, "por_que_encaja": { "type": "string" }, "riesgos": { "type": "string" } } },

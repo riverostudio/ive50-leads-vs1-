@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { 
     Phone, Mail, Globe, Save, Loader2, Edit,
     Building, Briefcase, BarChart, TrendingUp, TrendingDown, Shield, Handshake, Target,
-    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus, Sparkles, Info, Bot, PhoneOff, ArrowRight, ArrowLeft
+    FileText, User, Users, Linkedin, Calendar, NotebookText, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Package, Plus, Sparkles, Info, Bot, PhoneOff, ArrowRight, ArrowLeft, Archive
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -52,7 +52,8 @@ const stageConfig: Record<Etapa, { title: string; color: string; icon: React.Ele
   "Contactado": { title: "Contactar", color: "amber", icon: Phone },
   "Reunión": { title: "Reunión", color: "blue", icon: Users },
   "Oportunidad": { title: "Oportunidad", color: "emerald", icon: Handshake },
-  "Descartado": { title: "Cerrado", color: "zinc", icon: XCircle },
+  "Descartado": { title: "Descartado", color: "zinc", icon: XCircle },
+  "Archivado": { title: "Archivados", color: "slate", icon: Archive },
 };
 
 const stageColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -62,6 +63,7 @@ const stageColors: Record<string, { bg: string; text: string; border: string }> 
   blue: { bg: "bg-blue-500/10", text: "text-blue-500", border: "border-blue-500" },
   emerald: { bg: "bg-emerald-500/10", text: "text-emerald-600", border: "border-emerald-500" },
   zinc: { bg: "bg-zinc-500/10", text: "text-zinc-600", border: "border-zinc-500" },
+  slate: { bg: "bg-slate-500/10", text: "text-slate-600", border: "border-slate-500" },
 };
 
 const AnimatedCounter = ({ to, isCurrency = false, className }: { to: number; isCurrency?: boolean; className?: string }) => {
@@ -727,7 +729,7 @@ const AddLeadForm = ({ onOpenChange, onAddLead, stage }: { onOpenChange: (open: 
 }
 
 export default function PipelinePage() {
-  const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
+  const pipelineStages: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado", "Archivado"];
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [stageForNewLead, setStageForNewLead] = useState<Etapa>('Nuevo');
@@ -932,7 +934,3 @@ export default function PipelinePage() {
     </Dialog>
   );
 }
-
-    
-
-    

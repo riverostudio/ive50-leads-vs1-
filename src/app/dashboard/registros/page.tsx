@@ -69,6 +69,7 @@ import {
   CircleDollarSign,
   ShieldAlert,
   ShieldCheck as ShieldCheckIcon,
+  Archive,
 } from 'lucide-react';
 import { cn, translateGoogleApiTypes } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -113,7 +114,8 @@ const stageConfig: Record<Etapa, { title: string; color: string }> = {
   "Contactado": { title: "Llamar Hoy", color: "amber" },
   "Reunión": { title: "Seguimiento", color: "blue" },
   "Oportunidad": { title: "Oportunidad", color: "emerald" },
-  "Descartado": { title: "Cerrado", color: "zinc" },
+  "Descartado": { title: "Descartado", color: "zinc" },
+  "Archivado": { title: "Archivado", color: "slate" },
 };
 
 const stageColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -123,6 +125,7 @@ const stageColors: Record<string, { bg: string; text: string; border: string }> 
   blue: { bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500" },
   emerald: { bg: "bg-emerald-500/10", text: "text-emerald-600", border: "border-emerald-500" },
   zinc: { bg: "bg-zinc-500/10", text: "text-zinc-600", border: "border-zinc-500" },
+  slate: { bg: "bg-slate-500/10", text: "text-slate-600", border: "border-slate-500" },
 };
 
 const StageSelector = ({ lead, onUpdateLead, children }: { lead: Lead, onUpdateLead: (lead: Lead) => void, children?: React.ReactNode }) => {
@@ -613,9 +616,23 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
     const { toast } = useToast();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
-    const { runTask } = useTaskManager();
+    const { runTask, tasks } = useTaskManager();
+
+    const isEnrichingNow = useMemo(() => 
+        tasks.some(t => t.leadId === lead?.id && t.name.startsWith('Investigación') && t.status === 'running'),
+        [tasks, lead]
+    );
+
+    const leadToDisplay = useMemo(() => {
+        if (!lead) return null;
+        const runningTask = tasks.find(t => t.leadId === lead.id && t.name.startsWith('Investigación') && t.status === 'running');
+        if (runningTask) {
+            return { ...lead, enrichmentStatus: 'running', enrichmentProgress: lead.enrichmentProgress, enrichmentStep: lead.enrichmentStep, enrichmentLog: lead.enrichmentLog };
+        }
+        return lead;
+    }, [lead, tasks]);
     
-    if (!lead) {
+    if (!leadToDisplay) {
         return (
         <div className="w-full h-full hidden md:flex items-center justify-center text-muted-foreground bg-secondary/20">
             <div className="text-center">
@@ -626,15 +643,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         );
     }
     
-    const isEnrichingNow = lead.enrichmentStatus === 'running';
-    const needsEnrichment = !lead.enrichmentStatus || lead.enrichmentStatus === 'idle';
-    const enrichmentPanelVisible = lead.enrichmentStatus && lead.enrichmentStatus !== 'idle';
-    const scoreColor = lead.score >= 90 ? 'emerald' : lead.score >= 80 ? 'amber' : 'zinc';
+    const needsEnrichment = !leadToDisplay.enrichmentStatus || leadToDisplay.enrichmentStatus === 'idle';
+    const enrichmentPanelVisible = leadToDisplay.enrichmentStatus && leadToDisplay.enrichmentStatus !== 'idle';
+    const scoreColor = leadToDisplay.score >= 90 ? 'emerald' : leadToDisplay.score >= 80 ? 'amber' : 'zinc';
 
     const handleEnrich = async () => {
-        if (!firestore || !lead) return;
+        if (!firestore || !leadToDisplay) return;
 
-        if (!lead.web) {
+        if (!leadToDisplay.web) {
             toast({
                 variant: "destructive",
                 title: "Falta la Web",
@@ -649,9 +665,9 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         });
 
         runTask(
-            `Investigación: ${lead.empresa}`,
-            { leadId: lead.id },
-            runLeadEnrichment(lead.id)
+            `Investigación: ${leadToDisplay.empresa}`,
+            { leadId: leadToDisplay.id },
+            runLeadEnrichment(leadToDisplay.id)
         );
     };
 
@@ -666,7 +682,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         }
 
         const updatedHistory = [
-            ...(lead.historial || []),
+            ...(leadToDisplay.historial || []),
             {
                 fecha: new Date().toISOString(),
                 usuario: 'Álvaro', // Assuming current user
@@ -674,18 +690,18 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             }
         ];
         
-        const updatedLead = { ...lead, historial: updatedHistory };
+        const updatedLead = { ...leadToDisplay, historial: updatedHistory };
         onUpdateLead(updatedLead);
         
         if (firestore) {
-            const leadRef = doc(firestore, 'leads', lead.id);
+            const leadRef = doc(firestore, 'leads', leadToDisplay.id);
             updateDoc(leadRef, { historial: updatedHistory });
         }
 
         setNewNote('');
         toast({
             title: 'Nota guardada',
-            description: `Se ha añadido una nueva nota al historial de ${lead.empresa}.`,
+            description: `Se ha añadido una nueva nota al historial de ${leadToDisplay.empresa}.`,
         });
     };
     
@@ -702,7 +718,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         scoreBreakdown,
         resumen,
         icpFit
-    } = lead;
+    } = leadToDisplay;
     const sources = fuentes || [];
 
   return (
@@ -719,15 +735,15 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
             )}
             
             <h2 className="text-xl md:text-2xl font-bold text-foreground">
-              {lead.empresa}
+              {leadToDisplay.empresa}
             </h2>
             <a
-              href={lead.web && !lead.web.startsWith('http') ? `https://${lead.web}`: lead.web || '#'}
+              href={leadToDisplay.web && !leadToDisplay.web.startsWith('http') ? `https://${leadToDisplay.web}`: leadToDisplay.web || '#'}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-primary hover:underline flex items-center gap-1"
             >
-              {lead.web} <Globe className="w-3 h-3" />
+              {leadToDisplay.web} <Globe className="w-3 h-3" />
             </a>
           </div>
           <div className="text-center ml-4">
@@ -736,14 +752,14 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     <p
                     className={cn(
                         'text-3xl md:text-4xl font-bold cursor-pointer',
-                        lead.enrichmentStatus === 'done' ? `text-${scoreColor}-500` : 'text-muted-foreground'
+                        leadToDisplay.enrichmentStatus === 'done' ? `text-${scoreColor}-500` : 'text-muted-foreground'
                     )}
                     >
-                    {lead.score}
+                    {leadToDisplay.score}
                     </p>
                 </TooltipTrigger>
                 <TooltipContent>
-                    <p className="font-semibold">{lead.enrichmentStatus === 'done' ? 'Score Definitivo' : 'Score Preliminar'}</p>
+                    <p className="font-semibold">{leadToDisplay.enrichmentStatus === 'done' ? 'Score Definitivo' : 'Score Preliminar'}</p>
                 </TooltipContent>
             </Tooltip>
 
@@ -754,12 +770,12 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
         </div>
         <div className="flex items-center justify-between flex-wrap gap-2 mt-4 text-sm">
            <div className='flex items-center gap-2'>
-                <StageSelector lead={lead} onUpdateLead={onUpdateLead} />
+                <StageSelector lead={leadToDisplay} onUpdateLead={onUpdateLead} />
                 <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
-                    {translateGoogleApiTypes(lead.sector)}
+                    {translateGoogleApiTypes(leadToDisplay.sector)}
                 </span>
                 <span className="px-2 py-1 bg-secondary rounded-md font-semibold text-xs md:text-sm">
-                    {lead.zona}
+                    {leadToDisplay.zona}
                 </span>
            </div>
         </div>
@@ -785,19 +801,19 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     <InfoCard 
                         icon={Bot} 
                         title={
-                            lead.enrichmentStatus === 'done' ? "Investigación Completada" :
-                            lead.enrichmentStatus === 'error' ? "Investigación Fallida" :
+                            leadToDisplay.enrichmentStatus === 'done' ? "Investigación Completada" :
+                            leadToDisplay.enrichmentStatus === 'error' ? "Investigación Fallida" :
                             "Estado de la Investigación"
                         }
                         className='mb-6'
                     >
                         <div className='flex items-center gap-4 mb-2'>
-                            <Progress value={lead.enrichmentProgress || 0} className={cn('h-2', {'[&>div]:bg-emerald-500': lead.enrichmentStatus === 'done'})} />
-                            <span className='font-bold text-lg text-primary'>{lead.enrichmentProgress || 0}%</span>
+                            <Progress value={leadToDisplay.enrichmentProgress || 0} className={cn('h-2', {'[&>div]:bg-emerald-500': leadToDisplay.enrichmentStatus === 'done'})} />
+                            <span className='font-bold text-lg text-primary'>{leadToDisplay.enrichmentProgress || 0}%</span>
                         </div>
-                        <p className='text-sm font-semibold mb-2'>{lead.enrichmentStep || 'Iniciando...'}</p>
+                        <p className='text-sm font-semibold mb-2'>{leadToDisplay.enrichmentStep || 'Iniciando...'}</p>
                         <div className='space-y-2 max-h-40 overflow-y-auto custom-scrollbar p-2 bg-secondary/50 rounded-md border'>
-                        {(lead.enrichmentLog || []).map((log, index) => (
+                        {(leadToDisplay.enrichmentLog || []).map((log, index) => (
                             <div key={index} className='flex items-center gap-2 text-xs'>
                             {log.error ? <XCircle className='w-4 h-4 text-red-500 shrink-0' /> : <CheckCircle className='w-4 h-4 text-emerald-500 shrink-0' />}
                             <span className='font-semibold'>{log.step}:</span>
@@ -805,7 +821,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             </div>
                         ))}
                         </div>
-                        {lead.enrichmentStatus === 'error' && (
+                        {leadToDisplay.enrichmentStatus === 'error' && (
                             <Button onClick={handleEnrich} disabled={isEnrichingNow} className='w-full mt-4'>
                                 {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
                                 Reintentar Investigación
@@ -818,8 +834,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                     <div className="p-4 bg-card rounded-lg border border-dashed border-primary mb-6">
                         <h3 className="font-semibold text-lg text-foreground">Ficha Preliminar</h3>
                         <p className="text-sm mt-1 text-muted-foreground">Este es un lead prospectado. Haz clic en "Investigación Completa" para obtener el análisis profundo y el score definitivo.</p>
-                        {lead.decision?.razon && (
-                            <div className='mt-3 text-sm italic border-l-2 pl-2'>"{lead.decision.razon}"</div>
+                        {leadToDisplay.decision?.razon && (
+                            <div className='mt-3 text-sm italic border-l-2 pl-2'>"{leadToDisplay.decision.razon}"</div>
                         )}
                         <Button onClick={handleEnrich} disabled={isEnrichingNow} className="mt-4 w-full">
                         {isEnrichingNow ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
@@ -863,9 +879,9 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                                 </Button>
                             </div>
                             
-                            {(lead.historial && lead.historial.length > 0) ? (
+                            {(leadToDisplay.historial && leadToDisplay.historial.length > 0) ? (
                                 <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-                                    {lead.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
+                                    {leadToDisplay.historial.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).map((item, index) => (
                                         <div key={index} className="text-sm p-3 rounded-lg border bg-card/80">
                                             <p className="font-semibold text-foreground whitespace-pre-wrap">{item.nota}</p>
                                             <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
@@ -887,18 +903,18 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                 
                  <TabsContent value="ubicacion" className="mt-0">
                     <InfoCard icon={MapPin} title="Geolocalización del Lead">
-                        {lead.coordenadas && process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? (
+                        {leadToDisplay.coordenadas && process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? (
                             <div className="h-80 w-full rounded-lg overflow-hidden border">
                                 <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
                                     <Map
-                                        defaultCenter={lead.coordenadas}
+                                        defaultCenter={leadToDisplay.coordenadas}
                                         defaultZoom={15}
                                         mapId="lead_detail_map"
                                         gestureHandling={'greedy'}
                                         disableDefaultUI={true}
                                         zoomControl
                                     >
-                                        <AdvancedMarker position={lead.coordenadas} title={lead.empresa}>
+                                        <AdvancedMarker position={leadToDisplay.coordenadas} title={leadToDisplay.empresa}>
                                             <Pin background={'#10B981'} glyphColor={'#FFFFFF'} borderColor={'#FFFFFF'}>
                                                 <Building className="w-5 h-5"/>
                                             </Pin>
@@ -910,7 +926,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                             <div className="h-80 flex flex-col items-center justify-center text-center text-muted-foreground bg-secondary/50 rounded-lg">
                                 <MapPin className="w-8 h-8 mb-2" />
                                 <p className="font-semibold">Ubicación no disponible</p>
-                                {!lead.direccion ? (
+                                {!leadToDisplay.direccion ? (
                                     <p className="text-sm mt-1">Este lead no tiene una dirección postal registrada.</p>
                                 ) : (
                                     <p className="text-sm mt-1">Ejecuta la 'Investigación Profunda' para geocodificar la dirección.</p>
@@ -1048,7 +1064,7 @@ const LeadDetail = ({ lead, onUpdateLead, onClose }: { lead: Lead | null, onUpda
                                     </div>
                                 </div>
                             ) : (
-                                (lead.enrichmentStatus === 'done') && <div>
+                                (leadToDisplay.enrichmentStatus === 'done') && <div>
                                     <p className="text-muted-foreground flex items-center gap-1"><Linkedin className="w-4 h-4"/> Perfiles de Directivos:</p>
                                     <p className="text-sm text-muted-foreground italic">No se encontraron perfiles relevantes.</p>
                                 </div>
@@ -1395,5 +1411,3 @@ export default function RegistrosPageWrapper() {
     </Suspense>
   );
 }
-
-    

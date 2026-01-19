@@ -1,7 +1,7 @@
 
 import { z } from 'zod';
 
-export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"];
+export const ETAPAS: Etapa[] = ["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado", "Archivado"];
 export const ZONAS: ZonaMadrid[] = ["Corredor del Henares", "Zona Sur", "Madrid Centro", "Madrid Norte", "Otro"];
 
 export const BoolOrUnknownString = z.enum(["true", "false", "unknown"]);
@@ -212,7 +212,7 @@ export const LeadSchema = LeadEnrichmentSchema.extend({
   cif: z.string().optional(),
   facturacionAnual: z.number().optional(),
   rangoEmpleados: z.string().optional(),
-  etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado"]),
+  etapa: z.enum(["Nuevo", "Investigando", "Contactado", "Reunión", "Oportunidad", "Descartado", "Archivado"]),
   enriquecidoEn: z.string().optional(),
   
   enrichmentStatus: z.enum(['idle', 'running', 'done', 'error']).optional(),
@@ -240,7 +240,7 @@ export const LeadSchema = LeadEnrichmentSchema.extend({
 
 export type Lead = z.infer<typeof LeadSchema>;
 export type ScoreBreakdownFactor = z.infer<typeof ScoreBreakdownFactorSchema>;
-export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado";
+export type Etapa = "Nuevo" | "Investigando" | "Contactado" | "Reunión" | "Oportunidad" | "Descartado" | "Archivado";
 export type ZonaMadrid = "Corredor del Henares" | "Zona Sur" | "Madrid Centro" | "Madrid Norte" | "Otro";
 export type Coordenadas = { lat: number; lng: number; };
 export type SocialLink = { platform: string; url: string; };
