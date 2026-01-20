@@ -504,13 +504,13 @@ const prospectLeadsFlow = ai.defineFlow(
 );
 
 // Wrapper function to be exported
-export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput> {
+export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput | { error: string }> {
     try {
         return await prospectLeadsFlow(input);
     } catch(e: any) {
         console.error('[prospectLeads] Catastrophic unhandled error in flow execution:', e);
         // This makes sure that even if the flow crashes unexpectedly, we return a structured error
         // that the client-side task manager can handle.
-        return { error: e.message || "An unexpected error occurred in the prospecting flow." } as any;
+        return { error: e.message || "An unexpected error occurred in the prospecting flow." };
     }
 }
