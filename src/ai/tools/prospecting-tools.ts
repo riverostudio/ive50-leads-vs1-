@@ -23,7 +23,7 @@ const findCompaniesOutputSchema = z.array(
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 8 results.',
+    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 7 results.',
     inputSchema: z.object({
       query: z.string().describe("The user's description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
@@ -64,7 +64,7 @@ export const findCompaniesTool = ai.defineTool(
         },
         body: JSON.stringify({
           textQuery: searchQuery,
-          maxResultCount: 8,
+          maxResultCount: 7,
           locationRestriction: {
             "rectangle": {
               "low": { "latitude": 40.0, "longitude": -4.6 },
