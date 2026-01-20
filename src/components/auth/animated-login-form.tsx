@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, Mail, Sparkles, Zap, Loader2 } from "lucide-react";
 import { useAuth, initiateEmailSignIn, initiateEmailSignUp } from "@/firebase";
+import Link from "next/link";
 
 interface PupilProps {
   size?: number;
@@ -603,132 +604,145 @@ export function AnimatedLoginForm() {
       </div>
 
       {/* Right Login Section */}
-      <div className="flex items-center justify-center p-8 bg-background">
-        <div className="w-full max-w-[420px]">
-          {/* Mobile Logo */}
-           <div className="lg:hidden flex items-center justify-center gap-3 text-xl font-bold mb-12">
-            <div className="size-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-              <Zap className="size-6 text-emerald-500" />
-            </div>
-            <span>Hive50</span>
-          </div>
-
-          {/* Header */}
-          <div className="text-center mb-10">
-            <h1 className="text-3xl font-bold tracking-tight mb-2">
-              {isLoginView ? '¡Bienvenido de nuevo!' : 'Crea tu cuenta'}
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              Accede al Sistema de Inteligencia Comercial
-            </p>
-          </div>
-
-          {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-sm font-medium">
-                Email
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="usuario@hive50.ai"
-                value={email}
-                autoComplete="email"
-                onChange={(e) => setEmail(e.target.value)}
-                onFocus={() => setIsTyping(true)}
-                onBlur={() => setIsTyping(false)}
-                required
-                className="h-12 bg-secondary/50 border-border focus:border-primary"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm font-medium">
-                Contraseña
-              </Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  autoComplete="current-password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="h-12 pr-10 bg-secondary/50 border-border focus:border-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-5" />
-                  ) : (
-                    <Eye className="size-5" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {isLoginView && (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="remember" />
-                  <Label
-                    htmlFor="remember"
-                    className="text-sm font-normal cursor-pointer"
-                  >
-                    Recordar sesión
-                  </Label>
+      <div className="flex flex-col items-center justify-center p-8 bg-background">
+        <main className="flex-1 flex items-center justify-center w-full">
+            <div className="w-full max-w-[420px]">
+            {/* Mobile Logo */}
+            <div className="lg:hidden flex items-center justify-center gap-3 text-xl font-bold mb-12">
+                <div className="size-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                <Zap className="size-6 text-emerald-500" />
                 </div>
-                <a
-                  href="#"
-                  className="text-sm text-primary hover:underline font-medium"
+                <span>Hive50</span>
+            </div>
+
+            {/* Header */}
+            <div className="text-center mb-10">
+                <h1 className="text-3xl font-bold tracking-tight mb-2">
+                {isLoginView ? '¡Bienvenido de nuevo!' : 'Crea tu cuenta'}
+                </h1>
+                <p className="text-muted-foreground text-sm">
+                Accede al Sistema de Inteligencia Comercial
+                </p>
+            </div>
+
+            {/* Login Form */}
+            <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="space-y-2">
+                <Label htmlFor="email" className="text-sm font-medium">
+                    Email
+                </Label>
+                <Input
+                    id="email"
+                    type="email"
+                    placeholder="usuario@hive50.ai"
+                    value={email}
+                    autoComplete="email"
+                    onChange={(e) => setEmail(e.target.value)}
+                    onFocus={() => setIsTyping(true)}
+                    onBlur={() => setIsTyping(false)}
+                    required
+                    className="h-12 bg-secondary/50 border-border focus:border-primary"
+                />
+                </div>
+
+                <div className="space-y-2">
+                <Label htmlFor="password" className="text-sm font-medium">
+                    Contraseña
+                </Label>
+                <div className="relative">
+                    <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={password}
+                    autoComplete="current-password"
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="h-12 pr-10 bg-secondary/50 border-border focus:border-primary"
+                    />
+                    <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                    {showPassword ? (
+                        <EyeOff className="size-5" />
+                    ) : (
+                        <Eye className="size-5" />
+                    )}
+                    </button>
+                </div>
+                </div>
+
+                {isLoginView && (
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                    <Checkbox id="remember" />
+                    <Label
+                        htmlFor="remember"
+                        className="text-sm font-normal cursor-pointer"
+                    >
+                        Recordar sesión
+                    </Label>
+                    </div>
+                    <a
+                    href="#"
+                    className="text-sm text-primary hover:underline font-medium"
+                    >
+                    ¿Olvidaste tu contraseña?
+                    </a>
+                </div>
+                )}
+
+                {error && (
+                <div className="p-3 text-sm text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg">
+                    {error}
+                </div>
+                )}
+
+                <Button
+                type="submit"
+                className="w-full h-12 text-base font-medium"
+                size="lg"
+                disabled={isLoading}
                 >
-                  ¿Olvidaste tu contraseña?
-                </a>
-              </div>
-            )}
+                {isLoading && <Loader2 className="animate-spin mr-2" />}
+                {isLoading ? (isLoginView ? 'Accediendo...' : 'Creando cuenta...') : (isLoginView ? 'Acceder' : 'Crear Cuenta')}
+                </Button>
+            </form>
 
-            {error && (
-              <div className="p-3 text-sm text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg">
-                {error}
-              </div>
-            )}
+            {/* Social Login & Toggle */}
+            <div className="mt-6 text-center text-sm text-muted-foreground">
+                {isLoginView ? (
+                    <>
+                        ¿No tienes cuenta?{' '}
+                        <button onClick={() => { setIsLoginView(false); setError(''); }} className="font-semibold text-primary hover:underline">
+                            Crear una
+                        </button>
+                    </>
+                ) : (
+                    <>
+                        ¿Ya tienes una cuenta?{' '}
+                        <button onClick={() => { setIsLoginView(true); setError(''); }} className="font-semibold text-primary hover:underline">
+                            Acceder
+                        </button>
+                    </>
+                )}
+            </div>
 
-            <Button
-              type="submit"
-              className="w-full h-12 text-base font-medium"
-              size="lg"
-              disabled={isLoading}
+            </div>
+        </main>
+        <footer className="p-4 text-center text-xs text-muted-foreground">
+            © 2026{' '}
+            <Link
+                href="https://studio--studio-6111296045-39348.us-central1.hosted.app/aplicaciones"
+                target="_blank"
+                className="font-semibold text-foreground hover:text-primary transition-colors"
             >
-              {isLoading && <Loader2 className="animate-spin mr-2" />}
-              {isLoading ? (isLoginView ? 'Accediendo...' : 'Creando cuenta...') : (isLoginView ? 'Acceder' : 'Crear Cuenta')}
-            </Button>
-          </form>
-
-          {/* Social Login & Toggle */}
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            {isLoginView ? (
-                <>
-                    ¿No tienes cuenta?{' '}
-                    <button onClick={() => { setIsLoginView(false); setError(''); }} className="font-semibold text-primary hover:underline">
-                        Crear una
-                    </button>
-                </>
-            ) : (
-                <>
-                    ¿Ya tienes una cuenta?{' '}
-                    <button onClick={() => { setIsLoginView(true); setError(''); }} className="font-semibold text-primary hover:underline">
-                        Acceder
-                    </button>
-                </>
-            )}
-          </div>
-
-        </div>
+                Rivero Studio Lab
+            </Link>{' '}
+            · Creado por Rivero Studio
+        </footer>
       </div>
     </div>
   );
