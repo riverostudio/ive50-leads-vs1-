@@ -17,14 +17,15 @@ const tourSteps = [
   },
   {
     icon: Bot,
-    title: "Paso 2: Buscador IA (El Radar de Oportunidades)",
+    title: "Paso 2: Explorador Inteligente (El Radar de Oportunidades)",
     description: "La joya de la corona. Describe el tipo de cliente que buscas en lenguaje natural (ej: 'empresas de cosmética vegana que exportan') y la IA se encargará del resto. El proceso es simple pero potente:",
     subSteps: [
         "1. **Búsqueda Real:** El sistema utiliza la API de Google Places para encontrar una lista de empresas que coinciden con tu descripción.",
         "2. **Micro-Análisis IA:** Para cada empresa, la IA visita su web y realiza un análisis ultrarrápido para asignarle un 'Score Preliminar'.",
         "3. **Filtro Inteligente:** Solo los candidatos que superan un umbral de calidad se te presentan, ahorrándote horas de trabajo manual."
     ],
-    href: "/dashboard/search"
+    href: "/dashboard/search",
+    isProspector: true,
   },
   {
     icon: Database,
@@ -125,6 +126,17 @@ export default function TourPage() {
                         {step.subSteps.map((sub, i) => (
                              <p key={i} className="text-sm text-muted-foreground">{sub}</p>
                         ))}
+                    </div>
+                )}
+                
+                {step.isProspector && (
+                    <div className="pl-6">
+                        <Link href="/dashboard/prospector-explanation" passHref>
+                           <Button variant="link" className="px-0 text-primary">
+                                Ver el proceso técnico en detalle
+                                <ArrowRight className="w-4 h-4 ml-2" />
+                           </Button>
+                        </Link>
                     </div>
                 )}
 
