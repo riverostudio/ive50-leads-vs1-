@@ -288,19 +288,13 @@ const prospectLeadsFlow = ai.defineFlow(
         }
     }
 
-    let initialCandidates;
-    try {
-        // Stage 1: Discovery
-        initialCandidates = await findCompaniesTool({
-            query: effectiveQuery,
-            region: input.region,
-            excludedIds: input.excludedIds,
-        });
-    } catch (e: any) {
-        console.error('[prospectLeadsFlow] Catastrophic error in Stage 1 (Discovery):', e);
-        // Re-throw a more user-friendly error that the task manager will catch
-        throw new Error(`Error en Fase 1 (Descubrimiento): No se pudo obtener la lista de candidatos. Detalles: ${e.message}`);
-    }
+    // Stage 1: Discovery. Let the wrapper function handle catastrophic errors.
+    const initialCandidates = await findCompaniesTool({
+        query: effectiveQuery,
+        region: input.region,
+        excludedIds: input.excludedIds,
+    });
+
 
     let candidates: ProspectCandidate[] = [];
     let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
@@ -393,7 +387,7 @@ const prospectLeadsFlow = ai.defineFlow(
                     if (!shippingPageResult.textContent.startsWith('Error:')) {
                         shippingPageText = shippingPageResult.textContent;
                         consolidatedText += shippingPageResult.textContent + ' ';
-                        consolidatedHtml += shippingPageResult.rawHtml + ' ';
+                        consolidatedHtml += contactPageResult.rawHtml + ' ';
                     }
                 }
 
