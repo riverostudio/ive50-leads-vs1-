@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
@@ -61,6 +60,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import LoadingLines from '@/components/ui/loading-lines';
 
 
 import {
@@ -138,9 +138,6 @@ const SearchPhasesAnimation = () => {
                 </motion.div>
             </AnimatePresence>
         </div>
-        <p className="text-muted-foreground text-sm text-center mt-4">
-          La IA está realizando un análisis profundo. Este proceso puede tardar varios minutos.
-        </p>
     </div>
   );
 };
@@ -811,8 +808,12 @@ function SearchPage() {
                 )}
 
                 {isSearching && (
-                    <div className="flex flex-col items-center justify-center h-64 text-center">
+                    <div className="flex flex-col items-center justify-center text-center gap-8 py-8">
                         <SearchPhasesAnimation />
+                        <LoadingLines />
+                         <p className="text-muted-foreground text-sm text-center -mt-4">
+                            La IA está realizando un análisis profundo. Este proceso puede tardar varios minutos.
+                        </p>
                     </div>
                 )}
 
