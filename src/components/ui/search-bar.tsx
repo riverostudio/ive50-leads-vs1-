@@ -6,7 +6,7 @@ import { Search, CircleDot } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 
-const SUGGESTIONS = [
+const DEFAULT_SUGGESTIONS = [
   "Marcas de cosmética vegana",
   "Empresas de moda en Getafe",
   "3PL que operen en el Corredor del Henares",
@@ -28,11 +28,11 @@ const GooeyFilter = () => (
 )
 
 interface SearchBarProps {
-  placeholder?: string
-  onSearch?: (query: string) => void
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  suggestions?: string[];
 }
 
 const SearchBar = ({ 
@@ -40,6 +40,7 @@ const SearchBar = ({
     value, 
     onChange,
     onSubmit,
+    suggestions: dynamicSuggestions,
 }: SearchBarProps) => {
   const inputRef = useRef<HTMLInputElement>(null)
   const [isFocused, setIsFocused] = useState(false)
@@ -56,12 +57,17 @@ const SearchBar = ({
     return isSafari || isChromeOniOS
   }, [])
 
+  const availableSuggestions = useMemo(() => 
+    (dynamicSuggestions && dynamicSuggestions.length > 0) ? dynamicSuggestions : DEFAULT_SUGGESTIONS,
+    [dynamicSuggestions]
+  );
+
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     onChange(value)
 
     if (value.trim()) {
-      const filtered = SUGGESTIONS.filter((item) => item.toLowerCase().includes(value.toLowerCase()))
+      const filtered = availableSuggestions.filter((item) => item.toLowerCase().includes(value.toLowerCase()))
       setSuggestions(filtered)
     } else {
       setSuggestions([])

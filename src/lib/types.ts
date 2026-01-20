@@ -296,3 +296,10 @@ export const EnrichLeadInputSchema = z.object({
   leadId: z.string(),
 });
 export type EnrichLeadInput = z.infer<typeof EnrichLeadInputSchema>;
+
+export const SearchQuerySchema = z.object({
+    id: z.string(),
+    query: z.string(),
+    timestamp: z.string(),
+});
+export type SearchQuery = z.infer<typeof SearchQuerySchema>;

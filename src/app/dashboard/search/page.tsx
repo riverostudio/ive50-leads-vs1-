@@ -2,7 +2,7 @@
 
 'use client';
 
-import React, { useState, useEffect, Suspense, useTransition } from 'react';
+import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -45,12 +45,13 @@ import type {
   FindSourcesOutput,
   FindContactOutput,
   Fuente,
+  SearchQuery,
 } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { doc, setDoc, collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
 import { geocodeAddress } from '../actions';
 import { useUserLocation } from '@/hooks/use-user-location';
@@ -580,6 +581,26 @@ function SearchPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
+  const searchQueriesCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'searchQueries');
+  }, [firestore]);
+  const { data: searchHistory } = useCollection<SearchQuery>(searchQueriesCollection);
+
+  const recentSearches = useMemo(() => {
+    if (!searchHistory) return [];
+    
+    const uniqueQueries = [
+        ...new Map(
+            searchHistory
+                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+                .map(item => [item.query, item])
+        ).values()
+    ].map(item => item.query);
+
+    return uniqueQueries.slice(0, 5);
+  }, [searchHistory]);
+
   useEffect(() => {
     clearSearchNotification();
   }, [clearSearchNotification]);
@@ -729,6 +750,7 @@ function SearchPage() {
                                 onChange={setQuery}
                                 onSubmit={handleSubmit}
                                 placeholder="Ej: Empresas de cosmética vegana que exportan a Francia..."
+                                suggestions={recentSearches}
                             />
                         </div>
                     </motion.div>
@@ -876,6 +898,7 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
+
 
 
 
