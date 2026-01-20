@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
@@ -55,7 +53,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
 import { geocodeAddress } from '../actions';
 import { useUserLocation } from '@/hooks/use-user-location';
-import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+import { APIProvider, Map as GoogleMap, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
 import {
   Accordion,
   AccordionContent,
@@ -307,7 +305,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     ) : leadCoords ? (
                         <div className="h-[calc(100%-1rem)] rounded-lg overflow-hidden border border-border">
                             <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
-                                <Map
+                                <GoogleMap
                                     defaultCenter={leadCoords}
                                     defaultZoom={12}
                                     mapId="c833b1282a5c9339"
@@ -326,7 +324,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                                             </Pin>
                                         </AdvancedMarker>
                                     )}
-                                </Map>
+                                </GoogleMap>
                             </APIProvider>
                         </div>
                     ) : (
@@ -898,7 +896,3 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
-
-
-
-
