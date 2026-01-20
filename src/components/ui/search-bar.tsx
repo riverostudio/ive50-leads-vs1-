@@ -323,10 +323,6 @@ const SearchBar = ({
                   exit="exit"
                   onClick={() => {
                     onChange(suggestion)
-                    if (onSubmit) {
-                        const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
-                        onSubmit(fakeEvent);
-                    }
                     setIsFocused(false)
                   }}
                   className="flex items-center gap-2 px-4 py-2 cursor-pointer rounded-md hover:bg-primary/10 group"
