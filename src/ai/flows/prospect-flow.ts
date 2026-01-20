@@ -225,12 +225,19 @@ const prospectLeadsFlow = ai.defineFlow(
     outputSchema: ProspectOutputSchema,
   },
   async (input) => {
-    // Stage 1: Discovery
-    const initialCandidates = await findCompaniesTool({
-        query: input.query,
-        region: input.region,
-        excludedIds: input.excludedIds,
-    });
+    let initialCandidates;
+    try {
+        // Stage 1: Discovery
+        initialCandidates = await findCompaniesTool({
+            query: input.query,
+            region: input.region,
+            excludedIds: input.excludedIds,
+        });
+    } catch (e: any) {
+        console.error('[prospectLeadsFlow] Catastrophic error in Stage 1 (Discovery):', e);
+        // Re-throw a more user-friendly error that the task manager will catch
+        throw new Error(`Error en Fase 1 (Descubrimiento): No se pudo obtener la lista de candidatos. Detalles: ${e.message}`);
+    }
 
     let candidates: ProspectCandidate[] = [];
     let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
@@ -404,6 +411,8 @@ const prospectLeadsFlow = ai.defineFlow(
                 reason = 'URL no válida';
             } else if (error.message.includes('Failed to fetch') || error.message.includes('Error scraping')) {
                 reason = 'Web inaccesible';
+            } else if (error.message.includes('El modelo de IA no devolvió un análisis válido')) {
+                reason = 'Fallo de la IA';
             }
 
             rejectedLeads.push({
