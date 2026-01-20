@@ -814,7 +814,7 @@ function SearchPage() {
             emails: contact?.emails ?? [],
             telefonos: contact?.telefonos ?? [],
         },
-        cnaeAnalysis: cnae,
+        cnaeAnalysis: cnae || null,
     };
 
     try {
