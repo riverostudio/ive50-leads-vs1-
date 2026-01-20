@@ -39,7 +39,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const { data: leads } = useCollection<Lead>(leadsCollection);
 
   const isSearching = useMemo(() => 
-    tasks.some(t => t.name.startsWith('Búsqueda') && t.status === 'running'),
+    tasks.some(t => (t.name.startsWith('Búsqueda') || t.name.startsWith('Búsqueda Evolutiva')) && t.status === 'running'),
     [tasks]
   );
   
@@ -80,10 +80,14 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     const allLeadIds = leads?.map(l => l.id) || [];
     const excludedIds = [...new Set([...existingResultIds, ...allLeadIds])];
     
-    const newProspectInput: ProspectInput = { ...searchQuery, excludedIds };
+    const newProspectInput: ProspectInput = {
+        ...searchQuery,
+        excludedIds,
+        previousCandidates: searchResult.candidates, // Pass previous candidates for refinement
+    };
     
     runTask(
-        `Búsqueda Adicional: "${searchQuery.query}"`,
+        `Búsqueda Evolutiva: "${searchQuery.query}"`, // Updated task name
         {},
         prospectLeads(newProspectInput)
     );
@@ -91,7 +95,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const completedTask = tasks.find(t => 
-        t.name.startsWith('Búsqueda') && 
+        (t.name.startsWith('Búsqueda') || t.name.startsWith('Búsqueda Evolutiva')) && 
         (t.status === 'completed' || t.status === 'error') &&
         !processedTaskIds.has(t.id)
     );
@@ -102,7 +106,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             
             if (completedTask.name.startsWith('Búsqueda Inicial')) {
                 setSearchResult(result);
-            } else { // Búsqueda Adicional
+            } else { // Búsqueda Adicional or Evolutiva
                 setSearchResult(prevResult => {
                     if (!prevResult) return result;
                     
@@ -147,7 +151,6 @@ export function SearchProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     isSearching,
-    isProspectingMore: isSearching, // Simplified for now
     searchQuery,
     searchResult,
     searchError,

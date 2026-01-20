@@ -69,6 +69,16 @@ export const ProspectCandidateSchema = z.object({
 });
 export type ProspectCandidate = z.infer<typeof ProspectCandidateSchema>;
 
+// From prospect-flow.ts
+export const ProspectInputSchema = z.object({
+  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
+  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
+  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
+  previousCandidates: z.array(ProspectCandidateSchema).optional().describe('Resultados de la búsqueda anterior para refinar la nueva búsqueda.')
+});
+export type ProspectInput = z.infer<typeof ProspectInputSchema>;
+
+
 // Schema for the output of the entire prospecting flow
 export const ProspectOutputSchema = z.object({
   candidates: z.array(ProspectCandidateSchema),
@@ -251,14 +261,6 @@ export type Metric<T> = {
     confidence?: number;
     updatedAt?: string;
 };
-
-// From prospect-flow.ts
-export const ProspectInputSchema = z.object({
-  query: z.string().describe("La descripción en lenguaje natural del perfil de cliente ideal a buscar."),
-  region: z.string().describe("La región geográfica para la búsqueda, ej: 'Madrid', 'Toda España'."),
-  excludedIds: z.array(z.string()).optional().describe('Una lista de IDs de Google Places para excluir de los resultados.'),
-});
-export type ProspectInput = z.infer<typeof ProspectInputSchema>;
 
 // From find-sources-flow.ts
 export const FindSourcesInputSchema = z.object({

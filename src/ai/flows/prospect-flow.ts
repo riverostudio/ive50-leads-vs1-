@@ -108,7 +108,45 @@ const rejectionReasonMap: Record<string, string> = {
 };
 
 
-// --- New, Smarter AI Prompt ---
+// --- New Prompts ---
+
+const refineSearchQueryPrompt = ai.definePrompt({
+    name: 'refineSearchQueryPrompt',
+    model: 'googleai/gemini-2.5-pro',
+    input: {
+        schema: z.object({
+            originalQuery: z.string(),
+            goodExamples: z.array(z.object({ name: z.string(), types: z.array(z.string()) })),
+            badExamples: z.array(z.object({ name: z.string(), types: z.array(z.string()) })),
+        })
+    },
+    output: {
+        format: 'json',
+        schema: z.object({
+            evolvedQuery: z.string().describe("La nueva y mejorada consulta de búsqueda para Google Places, en español."),
+            reasoning: z.string().describe("Una breve explicación en español de por qué se ha modificado la consulta.")
+        })
+    },
+    prompt: `Eres un experto en optimizar búsquedas para Google Places API. Tu tarea es refinar una consulta de búsqueda basándote en ejemplos de buenos y malos resultados de la búsqueda anterior.
+
+Consulta Original: "{{originalQuery}}"
+
+Buenos Ejemplos (los que queremos encontrar más):
+{{#each goodExamples}}
+- Nombre: "{{name}}", Tipos: {{#if types}}{{#each types}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}N/A{{/if}}
+{{/each}}
+
+Malos Ejemplos (los que queremos evitar):
+{{#each badExamples}}
+- Nombre: "{{name}}", Tipos: {{#if types}}{{#each types}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}N/A{{/if}}
+{{/each}}
+
+Analiza los patrones. ¿Qué tipos o palabras clave tienen en común los buenos ejemplos? ¿Y los malos?
+Genera una 'evolvedQuery' que sea más específica. Usa términos de inclusión y exclusión (con un guion, ej: -consultoría) para mejorar la precisión.
+La nueva consulta debe estar en español y ser concisa.
+Devuelve solo un objeto JSON con 'evolvedQuery' y 'reasoning'.`
+});
+
 
 const preliminaryAnalysisPrompt = ai.definePrompt({
   name: 'preliminaryAnalysisPrompt',
@@ -225,11 +263,36 @@ const prospectLeadsFlow = ai.defineFlow(
     outputSchema: ProspectOutputSchema,
   },
   async (input) => {
+    let effectiveQuery = input.query;
+
+    // Stage 0: Evolve Query if previous candidates are provided
+    if (input.previousCandidates && input.previousCandidates.length > 0) {
+        const goodExamples = input.previousCandidates.filter(c => c.status === 'Cualificado' || c.status === 'Dudoso').map(c => ({ name: c.empresa, types: c.types || [] }));
+        const badExamples = input.previousCandidates.filter(c => c.status === 'Descartado').map(c => ({ name: c.empresa, types: c.types || [] }));
+
+        if (goodExamples.length > 0) {
+            try {
+                const refinementResult = await refineSearchQueryPrompt({
+                    originalQuery: input.query,
+                    goodExamples,
+                    badExamples
+                });
+                if (refinementResult.output) {
+                    effectiveQuery = refinementResult.output.evolvedQuery;
+                    console.log(`[prospectLeadsFlow] Evolved Query: ${effectiveQuery}. Reason: ${refinementResult.output.reasoning}`);
+                }
+            } catch(e) {
+                console.error('[prospectLeadsFlow] Error refining search query, falling back to original.', e);
+                // fallback to original query if refinement fails
+            }
+        }
+    }
+
     let initialCandidates;
     try {
         // Stage 1: Discovery
         initialCandidates = await findCompaniesTool({
-            query: input.query,
+            query: effectiveQuery,
             region: input.region,
             excludedIds: input.excludedIds,
         });
@@ -442,5 +505,12 @@ const prospectLeadsFlow = ai.defineFlow(
 
 // Wrapper function to be exported
 export async function prospectLeads(input: ProspectInput): Promise<ProspectOutput> {
-    return await prospectLeadsFlow(input);
+    try {
+        return await prospectLeadsFlow(input);
+    } catch(e: any) {
+        console.error('[prospectLeads] Catastrophic unhandled error in flow execution:', e);
+        // This makes sure that even if the flow crashes unexpectedly, we return a structured error
+        // that the client-side task manager can handle.
+        return { error: e.message || "An unexpected error occurred in the prospecting flow." } as any;
+    }
 }
