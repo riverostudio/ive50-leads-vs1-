@@ -97,6 +97,21 @@ export const ProspectOutputSchema = z.object({
 });
 export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 
+// From cnae-analysis-flow.ts
+export const CnaeAnalysisInputSchema = z.object({
+  companyName: z.string(),
+  companyWebsite: z.string().url().optional(),
+});
+export type CnaeAnalysisInput = z.infer<typeof CnaeAnalysisInputSchema>;
+
+export const CnaeAnalysisOutputSchema = z.object({
+  cnaeCode: z.string().describe("El código CNAE numérico encontrado para la empresa. Ej: '4791'."),
+  cnaeDescription: z.string().describe("La descripción oficial completa del código CNAE. Ej: 'Comercio al por menor por correspondencia o Internet'."),
+  implications: z.string().describe("Un análisis breve y conciso sobre por qué este CNAE es (o no es) un buen indicador para una empresa de logística y paquetería como Hive50."),
+  confidence: z.enum(['Alta', 'Media', 'Baja']).describe("El nivel de confianza en que el CNAE encontrado es el correcto para la empresa."),
+});
+export type CnaeAnalysisOutput = z.infer<typeof CnaeAnalysisOutputSchema>;
+
 
 export const LeadEnrichmentSchema = z.object({
   score: z.number().describe("Un score de 0 a 100, donde 100 es un encaje perfecto, recalculado con toda la información."),
@@ -204,6 +219,7 @@ export const LeadEnrichmentSchema = z.object({
       reclamacionesAdministrativas: createMetricSchema(z.boolean()).optional(),
   }).optional(),
   fuentes: z.array(FuenteSchema).optional().describe("Lista de fuentes de información utilizadas para el análisis."),
+  cnaeAnalysis: CnaeAnalysisOutputSchema.optional(),
 });
 
 export type LeadEnrichment = z.infer<typeof LeadEnrichmentSchema>;

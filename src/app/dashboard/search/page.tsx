@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
@@ -42,6 +43,7 @@ import type {
   Coordenadas,
   FindSourcesOutput,
   FindContactOutput,
+  CnaeAnalysisOutput,
   Fuente,
   SearchQuery,
 } from '@/lib/types';
@@ -72,7 +74,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getSourcesForCandidate, getContactForCandidate } from './actions';
+import { getSourcesForCandidate, getContactForCandidate, getCnaeAnalysisForCandidate } from './actions';
 import { useTaskManager } from '@/hooks/use-task-manager';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -198,7 +200,7 @@ const ContactItem = ({ item, type }: { item: { value: string; source: string }; 
 
 const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: { 
     candidate: ProspectCandidate | null; 
-    onSave: (coords?: Coordenadas, contact?: FindContactOutput, sources?: FindSourcesOutput) => void; 
+    onSave: (coords?: Coordenadas, contact?: FindContactOutput, sources?: FindSourcesOutput, cnae?: CnaeAnalysisOutput) => void; 
     isSaving: boolean; 
     isSaved: boolean; 
 }) => {
@@ -218,6 +220,10 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     const contactResult = contactTask?.status === 'completed' ? contactTask.result as { data?: FindContactOutput } : null;
     const contactError = contactTask?.status === 'error' ? contactTask.error : null;
 
+    const cnaeTask = candidate ? getTaskForCandidate(candidate.id, 'Análisis CNAE') : undefined;
+    const isFetchingCnae = cnaeTask?.status === 'running';
+    const cnaeResult = cnaeTask?.status === 'completed' ? cnaeTask.result as { data?: CnaeAnalysisOutput } : null;
+    const cnaeError = cnaeTask?.status === 'error' ? cnaeTask.error : null;
 
     useEffect(() => {
         setLeadCoords(null);
@@ -272,6 +278,23 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
         });
     };
 
+    const handleFetchCnae = async () => {
+        if (!candidate) return;
+        runTask(
+            `Análisis CNAE para ${candidate.empresa}`,
+            { candidate },
+            getCnaeAnalysisForCandidate({
+                companyName: candidate.empresa,
+                companyWebsite: candidate.web || undefined,
+            })
+        );
+        toast({
+            title: "Iniciando análisis CNAE...",
+            description: "La tarea se está ejecutando en segundo plano. Te notificaremos cuando termine.",
+        });
+    };
+
+
     if (!candidate) {
         return null;
     }
@@ -286,6 +309,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
     const safeWebUrl = web && !web.startsWith('http') ? `https://${web}` : web;
     const sources = sourcesResult?.data?.sources;
     const contact = contactResult?.data;
+    const cnaeAnalysis = cnaeResult?.data;
 
     return (
         <Tabs defaultValue="analisis" className="h-full flex flex-col" onValueChange={handleTabChange}>
@@ -297,11 +321,12 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                     </a>
                 )}
                  <div className="pt-2">
-                    <TabsList className="grid w-full grid-cols-4">
+                    <TabsList className="grid w-full grid-cols-5">
                         <TabsTrigger value="analisis"><Sparkles className="w-4 h-4 mr-2" />Análisis</TabsTrigger>
                         <TabsTrigger value="ubicacion"><MapPin className="w-4 h-4 mr-2" />Ubicación</TabsTrigger>
                         <TabsTrigger value="fuentes"><LinkIcon className="w-4 h-4 mr-2" />Fuentes</TabsTrigger>
                         <TabsTrigger value="contacto"><User className="w-4 h-4 mr-2" />Contacto</TabsTrigger>
+                        <TabsTrigger value="cnae"><BarChart className="w-4 h-4 mr-2" />CNAE</TabsTrigger>
                     </TabsList>
                 </div>
             </SheetHeader>
@@ -485,9 +510,48 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                         </div>
                     )}
                 </TabsContent>
+                <TabsContent value="cnae" className="p-4 space-y-4 m-0">
+                    {isFetchingCnae ? (
+                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-center">
+                            <Loader2 className="w-8 h-8 animate-spin mb-4" />
+                            <p className="font-semibold">Investigando CNAE...</p>
+                            <p className="text-sm">La IA está consultando bases de datos de empresas.</p>
+                        </div>
+                    ) : cnaeAnalysis ? (
+                        <Card className="p-4 bg-card">
+                            <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2"><BarChart className="w-5 h-5 text-primary"/>Análisis Sectorial (CNAE)</h3>
+                            <div className='space-y-2'>
+                                <p className="text-sm text-muted-foreground">Código: <span className="font-bold text-foreground text-base font-mono bg-secondary px-2 py-1 rounded-md">{cnaeAnalysis.cnaeCode}</span></p>
+                                <p className="text-sm text-muted-foreground">Descripción: <span className="font-semibold text-foreground">{cnaeAnalysis.cnaeDescription}</span></p>
+                                <div className='pt-2'>
+                                    <p className="text-sm font-semibold text-primary">Implicaciones para Hive50:</p>
+                                    <p className="text-sm text-foreground/90 italic">"{cnaeAnalysis.implications}"</p>
+                                </div>
+                                <div className='pt-2'>
+                                    <Badge variant={cnaeAnalysis.confidence === 'Alta' ? 'default' : cnaeAnalysis.confidence === 'Media' ? 'secondary' : 'outline'}>Confianza: {cnaeAnalysis.confidence}</Badge>
+                                </div>
+                            </div>
+                        </Card>
+                    ) : cnaeError ? (
+                        <div className="text-center text-destructive py-10">
+                            <AlertTriangle className="w-8 h-8 mx-auto mb-2" />
+                            <p className="font-semibold">Error en Análisis CNAE</p>
+                            <p className="text-sm">{cnaeError}</p>
+                            <Button onClick={handleFetchCnae} variant="secondary" className="mt-4">Reintentar</Button>
+                        </div>
+                    ) : (
+                        <div className="text-center pt-10">
+                            <Button onClick={handleFetchCnae} disabled={isFetchingCnae} size="lg">
+                                {isFetchingCnae ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <SearchIcon className="w-4 h-4 mr-2" />}
+                                Investigar CNAE con IA
+                            </Button>
+                            <p className="text-xs text-muted-foreground mt-3">Analiza la clasificación oficial de la empresa para validar su sector.</p>
+                        </div>
+                    )}
+                </TabsContent>
             </div>
             <div className="p-4 border-t bg-card">
-                 <Button size="lg" onClick={() => onSave(leadCoords || undefined, contactResult?.data, sourcesResult?.data)} disabled={isSaving || isSaved} className="w-full">
+                 <Button size="lg" onClick={() => onSave(leadCoords || undefined, contactResult?.data, sourcesResult?.data, cnaeResult?.data)} disabled={isSaving || isSaved} className="w-full">
                     {isSaving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Guardando...</> : isSaved ? <><CheckCircle className="w-4 h-4 mr-2" /> Guardado</> : <><Save className="w-4 h-4 mr-2" /> Guardar Lead</>}
                 </Button>
             </div>
@@ -689,7 +753,7 @@ function SearchPage() {
     prospectMore();
   };
 
-  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput, sources?: FindSourcesOutput) => {
+  const handleSaveLead = async (candidate: ProspectCandidate, coords?: Coordenadas, contact?: FindContactOutput, sources?: FindSourcesOutput, cnae?: CnaeAnalysisOutput) => {
     if (!firestore) {
       toast({
         variant: 'destructive',
@@ -749,7 +813,8 @@ function SearchPage() {
             contacto_sugerido: contact?.contacto_sugerido ?? null,
             emails: contact?.emails ?? [],
             telefonos: contact?.telefonos ?? [],
-        }
+        },
+        cnaeAnalysis: cnae,
     };
 
     try {
@@ -929,7 +994,7 @@ function SearchPage() {
         <SheetContent className="w-full sm:max-w-md p-0 border-l overflow-hidden">
             <CandidateDetailPanel 
                 candidate={selectedCandidate}
-                onSave={(coords, contact, sources) => selectedCandidate && handleSaveLead(selectedCandidate, coords, contact, sources)}
+                onSave={(coords, contact, sources, cnae) => selectedCandidate && handleSaveLead(selectedCandidate, coords, contact, sources, cnae)}
                 isSaving={selectedCandidate ? !!savingStates[selectedCandidate.id] : false}
                 isSaved={selectedCandidate ? savedLeads.includes(selectedCandidate.id) : false}
             />
@@ -945,5 +1010,3 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
-
-    

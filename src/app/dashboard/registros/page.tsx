@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { Lead, Etapa, ZonaMadrid, Fuente, ScoreBreakdownFactor, Metric } from '@/lib/types';
+import type { Lead, Etapa, ZonaMadrid, Fuente, ScoreBreakdownFactor, Metric, CnaeAnalysisOutput } from '@/lib/types';
 import {
   Check,
   ChevronRight,
@@ -806,7 +807,8 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
         callPrep,
         scoreBreakdown,
         resumen,
-        icpFit
+        icpFit,
+        cnaeAnalysis,
     } = leadToDisplay;
     const sources = fuentes || [];
 
@@ -875,10 +877,11 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
         
         <Tabs defaultValue="overview" className="w-full">
             <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-sm border-b border-t px-4 md:px-6">
-                <TabsList className="grid w-full max-w-5xl mx-auto grid-cols-3 md:grid-cols-6 h-auto p-1">
+                <TabsList className="grid w-full max-w-5xl mx-auto grid-cols-4 md:grid-cols-7 h-auto p-1">
                     <TabsTrigger value="overview"><FileText className="w-4 h-4 mr-2" /> Visión General</TabsTrigger>
                     <TabsTrigger value="ubicacion"><MapPin className="w-4 h-4 mr-2" /> Ubicación</TabsTrigger>
                     <TabsTrigger value="profile"><Bot className="w-4 h-4 mr-2" /> Análisis de Perfil</TabsTrigger>
+                    <TabsTrigger value="cnae"><BarChart className="w-4 h-4 mr-2" /> CNAE</TabsTrigger>
                     <TabsTrigger value="finance"><Shield className="w-4 h-4 mr-2" /> Financiero y Riesgo</TabsTrigger>
                     <TabsTrigger value="contact"><Handshake className="w-4 h-4 mr-2" /> Contacto</TabsTrigger>
                     <TabsTrigger value="sources"><FileBadge className="w-4 h-4 mr-2" /> Fuentes</TabsTrigger>
@@ -1090,6 +1093,29 @@ const LeadDetail = ({ lead, onUpdateLead, onClose, onDeleteLead }: { lead: Lead 
                         <DataPoint icon={Sparkles} label="Señales Recientes" metric={op?.señales_recientes} sources={sources} tooltip="Noticias, posts o actualizaciones recientes."/>
                         <DataPoint icon={Briefcase} label="Contratación Reciente" metric={op?.hiring_signals_recientes} sources={sources} tooltip="Ofertas de empleo recientes."/>
                         <DataPoint icon={AlertTriangle} label="Conflictos de Datos" metric={op?.conflict_flags} sources={sources} tooltip="Contradicciones entre la base de datos y la web." />
+                    </InfoCard>
+                </TabsContent>
+
+                <TabsContent value="cnae" className="mt-0">
+                    <InfoCard icon={BarChart} title="Análisis Sectorial (CNAE)">
+                        {cnaeAnalysis ? (
+                            <div className='space-y-3'>
+                                <p className="text-sm text-muted-foreground">Código: <span className="font-bold text-foreground text-base font-mono bg-secondary px-2 py-1 rounded-md">{cnaeAnalysis.cnaeCode}</span></p>
+                                <p className="text-sm text-muted-foreground">Descripción: <span className="font-semibold text-foreground">{cnaeAnalysis.cnaeDescription}</span></p>
+                                <div className='pt-2'>
+                                    <p className="text-sm font-semibold text-primary">Implicaciones para Hive50:</p>
+                                    <p className="text-sm text-foreground/90 italic">"{cnaeAnalysis.implications}"</p>
+                                </div>
+                                <div className='pt-2'>
+                                    <Badge variant={cnaeAnalysis.confidence === 'Alta' ? 'default' : cnaeAnalysis.confidence === 'Media' ? 'secondary' : 'outline'}>Confianza: {cnaeAnalysis.confidence}</Badge>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-center text-muted-foreground py-8">
+                                <p className="font-semibold">Análisis no realizado</p>
+                                <p className="text-sm mt-1">Este análisis se puede ejecutar desde la página de prospección antes de guardar un lead.</p>
+                            </div>
+                        )}
                     </InfoCard>
                 </TabsContent>
                 
