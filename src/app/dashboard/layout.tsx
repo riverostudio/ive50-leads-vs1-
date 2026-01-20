@@ -1,4 +1,3 @@
-
 'use client';
 
 import { SidebarProvider, Sidebar } from "@/components/ui/sidebar";
@@ -13,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { SearchProvider } from "@/hooks/use-search-store";
 import { TaskManagerProvider } from "@/hooks/use-task-manager";
 import { TaskCompletionDialog } from "@/components/layout/task-completion-dialog";
+import Link from "next/link";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -60,6 +60,17 @@ export default function DashboardLayout({
                   <main className="flex-1 flex flex-col relative z-10 w-full">
                     {children}
                   </main>
+                  <footer className="p-4 text-center text-xs text-muted-foreground">
+                    © 2026{' '}
+                    <Link
+                      href="https://studio--studio-6111296045-39348.us-central1.hosted.app/aplicaciones"
+                      target="_blank"
+                      className="font-semibold text-foreground hover:text-primary transition-colors"
+                    >
+                      Rivero Studio Lab
+                    </Link>{' '}
+                    · Creado por Rivero Studio
+                  </footer>
                   <TaskCompletionDialog />
                 </div>
               </SidebarProvider>
