@@ -8,6 +8,7 @@
  * # Data Structure
  * The data is organized in a single top-level collection:
  * - /leads/{leadId}: Stores individual lead documents.
+ * - /searchQueries/{queryId}: Stores user search queries for analysis.
  *
  * # Key Security Decisions
  * - **Authenticated Client Writes**: All client-side write operations require the user to be signed in.
@@ -52,7 +53,17 @@ service cloud.firestore {
      * @principle   Enables both client-side CRUD by users and server-side enrichment by the AI.
      */
     match /leads/{leadId} {
-      // Allow reads and writes for signed-in users or our trusted server processes.
+      allow read, write: if isSignedIn() || isServerProcess();
+    }
+
+    /**
+     * @description Allows authenticated users and server processes to read and write search queries.
+     * @path        /searchQueries/{queryId}
+     * @allow_read  An authenticated user OR a server-side process.
+     * @allow_write An authenticated user OR a server-side process.
+     * @principle   Enables logging of user searches for training and retrieving them for suggestions.
+     */
+    match /searchQueries/{queryId} {
       allow read, write: if isSignedIn() || isServerProcess();
     }
   }
