@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
@@ -673,6 +672,97 @@ const CandidateCard = ({ candidate, onSelect, isSaved }: { candidate: ProspectCa
     );
 };
 
+const RejectedLeadAnalysis = ({ details }: { details: string | undefined }) => {
+    if (!details || !details.startsWith('Score:')) {
+        return <p className="text-xs text-muted-foreground mt-2 line-clamp-3">{details || 'Sin detalles adicionales.'}</p>;
+    }
+
+    const madridMatch = details.match(/Madrid: (true|false|unknown)/);
+    const parcelFitMatch = details.match(/Parcel Fit: (true|false|unknown)/);
+    const internacionalMatch = details.match(/Internacional: (true|false|unknown)/);
+
+    const analysisItems = [
+        { label: 'Opera en Madrid', value: madridMatch ? madridMatch[1] : 'unknown' },
+        { label: 'Apto para Paquetería', value: parcelFitMatch ? parcelFitMatch[1] : 'unknown' },
+        { label: 'Señal Internacional', value: internacionalMatch ? internacionalMatch[1] : 'unknown' },
+    ];
+
+    const AnalysisItem = ({ label, value }: { label: string, value: string }) => {
+        const icons = {
+            'true': <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />,
+            'false': <XCircle className="w-3.5 h-3.5 text-red-500" />,
+            'unknown': <Info className="w-3.5 h-3.5 text-amber-500" />,
+        };
+        const text = {
+            'true': 'Sí',
+            'false': 'No',
+            'unknown': '?',
+        }
+        return (
+            <div className="flex items-center justify-between text-xs py-1">
+                <span className="text-muted-foreground">{label}</span>
+                <span className="flex items-center gap-1 font-semibold">
+                    {icons[value as keyof typeof icons]}
+                    <span>{text[value as keyof typeof text]}</span>
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div className="mt-2 space-y-1">
+            <h5 className="text-xs font-bold text-foreground">Análisis Rápido:</h5>
+            {analysisItems.map(item => <AnalysisItem key={item.label} label={item.label} value={item.value} />)}
+        </div>
+    );
+};
+
+const RejectedLeadCard = ({ rejected }: { rejected: ProspectOutput['report']['rejectedLeads'][0] }) => {
+    const reasonTranslations: Record<string, string> = {
+        "Dominio institucional": "Institución Pública",
+        "Palabra clave institucional en nombre": "Nombre Sugiere Institución",
+        "Servicio B2B en nombre": "Empresa de Servicios B2B",
+        "Tipo de negocio institucional": "Categoría Institucional",
+        "Tipo de negocio de servicios": "Categoría de Servicios",
+        "Tipo de negocio fuera de objetivo": "Fuera de Nuestro Sector",
+        "URL no válida": "Web No Válida",
+        "Web inaccesible": "Web No Responde",
+        "Fallo de la IA": "Error de Análisis IA",
+        "Error en análisis": "Fallo Técnico",
+    };
+
+    const isLowScore = rejected.reason.startsWith('Puntuación baja');
+    const translatedReason = isLowScore ? 'Puntuación Baja' : reasonTranslations[rejected.reason] || rejected.reason;
+
+    return (
+        <Card className="p-4 bg-secondary/50 flex flex-col justify-between">
+            <div>
+                <h4 className="font-bold text-sm text-foreground truncate">{rejected.companyName}</h4>
+                <Badge variant="outline" className="mt-1 text-xs bg-zinc-500/10 border-zinc-500/20 text-zinc-600 font-semibold">
+                    {translatedReason}
+                </Badge>
+                
+                {isLowScore ? (
+                    <RejectedLeadAnalysis details={rejected.details} />
+                ) : (
+                    <p className="text-xs text-muted-foreground mt-2 line-clamp-3">{rejected.details}</p>
+                )}
+            </div>
+
+            {rejected.websiteUrl && (
+                <a 
+                    href={rejected.websiteUrl.startsWith('http') ? rejected.websiteUrl : `https://${rejected.websiteUrl}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    className="text-xs text-primary hover:underline mt-3 inline-block self-start"
+                >
+                    Visitar web <ChevronRight className="w-3 h-3 inline"/>
+                </a>
+            )}
+        </Card>
+    );
+};
+
 function SearchPage() {
   const [query, setQuery] = useState('');
   const [savedLeads, setSavedLeads] = useState<string[]>([]);
@@ -934,16 +1024,7 @@ function SearchPage() {
                                         <AccordionContent className="p-4 pt-0">
                                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                                 {report.rejectedLeads.map((rejected, index) => (
-                                                    <Card key={index} className="p-3 bg-secondary/50">
-                                                        <h4 className="font-bold text-sm text-foreground truncate">{rejected.companyName}</h4>
-                                                        <Badge variant="outline" className="mt-1 text-xs bg-zinc-500/10 border-zinc-500/20 text-zinc-600 font-semibold">{rejected.reason}</Badge>
-                                                        <p className="text-xs text-muted-foreground mt-2 line-clamp-3">{rejected.details}</p>
-                                                        {rejected.websiteUrl && (
-                                                            <a href={rejected.websiteUrl.startsWith('http') ? rejected.websiteUrl : `https://${rejected.websiteUrl}`} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline mt-2 inline-block">
-                                                                Visitar web <ChevronRight className="w-3 h-3 inline"/>
-                                                            </a>
-                                                        )}
-                                                    </Card>
+                                                    <RejectedLeadCard key={index} rejected={rejected} />
                                                 ))}
                                             </div>
                                         </AccordionContent>
