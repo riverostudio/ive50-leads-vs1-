@@ -115,6 +115,9 @@ const SearchPhasesAnimation = () => {
 
     return () => clearInterval(timer);
   }, []);
+  
+  const ActivePhase = phases[currentPhaseIndex % phases.length];
+  const Icon = ActivePhase.icon;
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -129,9 +132,9 @@ const SearchPhasesAnimation = () => {
                     className="absolute inset-0 flex flex-col items-center justify-center text-center"
                 >
                     <div className="p-3 bg-primary/10 rounded-full mb-2">
-                        <phases[currentPhaseIndex % phases.length].icon className="w-6 h-6 text-primary" />
+                        <Icon className="w-6 h-6 text-primary" />
                     </div>
-                    <p className="font-semibold text-foreground">{phases[currentPhaseIndex % phases.length].text}</p>
+                    <p className="font-semibold text-foreground">{ActivePhase.text}</p>
                 </motion.div>
             </AnimatePresence>
         </div>
@@ -941,3 +944,5 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
+
+    
