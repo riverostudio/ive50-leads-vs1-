@@ -6,7 +6,8 @@ import { prospectLeads } from '@/ai/flows/prospect-flow';
 import type { ProspectInput, ProspectOutput, Lead } from '@/lib/types';
 import { useTaskManager } from './use-task-manager';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { doc, setDoc, collection } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 
 interface SearchState {
     isSearching: boolean;
@@ -43,6 +44,19 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   );
   
   const startSearch = useCallback((input: ProspectInput) => {
+    if (firestore) {
+        const searchQueryId = uuidv4();
+        const searchQueryRef = doc(firestore, 'searchQueries', searchQueryId);
+        setDoc(searchQueryRef, {
+            id: searchQueryId,
+            query: input.query,
+            timestamp: new Date().toISOString()
+        }).catch(err => {
+            // Silently fail. Logging this is not critical for user experience.
+            console.error("Failed to log search query:", err);
+        });
+    }
+
     setSearchQuery(input);
     setSearchResult(null);
     setSearchError(null);
@@ -56,7 +70,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         {},
         prospectLeads({ ...input, excludedIds: allLeadIds })
     );
-  }, [runTask, leads]);
+  }, [runTask, leads, firestore]);
 
   const prospectMore = useCallback(() => {
     if (!searchQuery || !searchResult || isSearching) {

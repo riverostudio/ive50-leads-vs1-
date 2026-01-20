@@ -155,6 +155,17 @@
             "tooltip": { "type": "string" }
         },
         "required": ["label", "impact", "tooltip"]
+    },
+    "SearchQuery": {
+      "title": "Search Query",
+      "type": "object",
+      "description": "Represents a search query made by a user in the AI prospecting tool.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the search query." },
+        "query": { "type": "string", "description": "The exact text query the user searched for." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "The timestamp of when the search was performed." }
+      },
+      "required": ["id", "query", "timestamp"]
     }
   },
   "auth": { "providers": ["password", "anonymous"] },
@@ -162,6 +173,10 @@
     "/leads/{leadId}": {
       "schema": { "$ref": "#/entities/Lead" },
       "description": "Stores individual lead documents, enriched with AI analysis and metrics."
+    },
+    "/searchQueries/{searchQueryId}": {
+      "schema": { "$ref": "#/entities/SearchQuery" },
+      "description": "Stores a log of all search queries made by users for analysis and model training."
     }
   }
 }
