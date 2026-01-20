@@ -1,11 +1,11 @@
+
 'use client';
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SearchBackground } from '@/components/ui/search-background';
-import LoadingLines from '@/components/ui/loading-lines';
 import {
   Bot,
   Zap,
@@ -33,6 +33,7 @@ import {
   User,
   Link as LinkIcon,
   Mail,
+  Filter,
 } from 'lucide-react';
 import { useSearch } from '@/hooks/use-search-store';
 import type {
@@ -94,6 +95,52 @@ const Header = () => (
       </p>
     </motion.div>
   );
+
+const SearchPhasesAnimation = () => {
+  const phases = [
+    { text: "Fase 1: Descubrimiento de Candidatos", icon: Bot },
+    { text: "Fase 2: Filtrado y Análisis Web", icon: Filter },
+    { text: "Fase 3: Veredicto y Puntuación por IA", icon: Sparkles },
+    { text: "Fase 4: Compilando Resultados", icon: CheckCircle },
+  ];
+
+  const [currentPhaseIndex, setCurrentPhaseIndex] = useState(0);
+
+  useEffect(() => {
+    // This timer is just for visual effect, to cycle through phases.
+    // The actual search time is independent of this.
+    const timer = setInterval(() => {
+      setCurrentPhaseIndex(prev => (prev + 1));
+    }, 4000); // Cycle every 4 seconds
+
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="w-full max-w-md mx-auto">
+        <div className="relative h-24">
+            <AnimatePresence>
+                <motion.div
+                    key={currentPhaseIndex}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{ duration: 0.5 }}
+                    className="absolute inset-0 flex flex-col items-center justify-center text-center"
+                >
+                    <div className="p-3 bg-primary/10 rounded-full mb-2">
+                        <phases[currentPhaseIndex % phases.length].icon className="w-6 h-6 text-primary" />
+                    </div>
+                    <p className="font-semibold text-foreground">{phases[currentPhaseIndex % phases.length].text}</p>
+                </motion.div>
+            </AnimatePresence>
+        </div>
+        <p className="text-muted-foreground text-sm text-center mt-4">
+          La IA está realizando un análisis profundo. Este proceso puede tardar varios minutos.
+        </p>
+    </div>
+  );
+};
   
 const SignalDisplay = ({ icon: Icon, label, value, tooltip }: { icon: React.ElementType, label: string, value: 'true' | 'false' | 'unknown' | string, tooltip: string }) => {
     const statusConfig = {
@@ -534,6 +581,12 @@ const CandidateCard = ({ candidate, onSelect, isSaved }: { candidate: ProspectCa
             <p className="text-sm text-muted-foreground mt-3 h-10 line-clamp-2">
                 {candidate.analysis.why_this_lead}
             </p>
+            
+            {candidate.analysis.evidence?.snippet && (
+                <div className="mt-2 text-xs border-l-2 pl-2 border-primary/30 italic text-muted-foreground">
+                    <span className="font-semibold text-primary/80 not-italic">Evidencia:</span> "{candidate.analysis.evidence.snippet}"
+                </div>
+            )}
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
                  {isSaved ? (
@@ -756,15 +809,7 @@ function SearchPage() {
 
                 {isSearching && (
                     <div className="flex flex-col items-center justify-center h-64 text-center">
-                        <motion.p
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.5, duration: 0.5 }}
-                            className="text-muted-foreground mb-6 text-sm max-w-xs"
-                        >
-                          La IA está buscando y analizando empresas. Este proceso puede tardar unos minutos.
-                        </motion.p>
-                        <LoadingLines />
+                        <SearchPhasesAnimation />
                     </div>
                 )}
 

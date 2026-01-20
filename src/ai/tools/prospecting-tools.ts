@@ -23,7 +23,7 @@ const findCompaniesOutputSchema = z.array(
 export const findCompaniesTool = ai.defineTool(
   {
     name: 'findCompanies',
-    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 5 results.',
+    description: 'Finds a list of businesses based on a natural language query and a geographical region using Google Places API. Returns up to 15 results.',
     inputSchema: z.object({
       query: z.string().describe("The user's description of the ideal customer profile."),
       region: z.string().describe('The geographical region to search in, e.g., "Madrid".'),
@@ -40,8 +40,17 @@ export const findCompaniesTool = ai.defineTool(
     if (apiKey === 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
         throw new Error('The Google Maps API Key is a placeholder. Please provide a real API key.');
     }
+    
+    // Enrich query
+    let enrichedQuery = input.query;
+    if (!/e-?commerce|tienda|marca|fabricante|mayorista|distribuidor/i.test(enrichedQuery)) {
+        enrichedQuery = `${input.query} (tienda, marca, e-commerce, fabricante, mayorista)`;
+    }
+    if (!/consultor|agencia|asesor/i.test(enrichedQuery)) {
+        enrichedQuery = `${enrichedQuery} -consultoría -agencia -asesoría`;
+    }
 
-    const searchQuery = `${input.query} in ${input.region}`;
+    const searchQuery = `${enrichedQuery} in ${input.region}`;
     const url = 'https://places.googleapis.com/v1/places:searchText';
     const fieldMask = 'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.internationalPhoneNumber,places.googleMapsUri,places.types,places.businessStatus,places.rating,places.userRatingCount';
 
@@ -55,7 +64,7 @@ export const findCompaniesTool = ai.defineTool(
         },
         body: JSON.stringify({
           textQuery: searchQuery,
-          maxResultCount: 5,
+          maxResultCount: 15,
           locationRestriction: {
             "rectangle": {
               "low": { "latitude": 40.0, "longitude": -4.6 },

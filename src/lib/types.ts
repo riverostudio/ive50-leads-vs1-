@@ -46,7 +46,7 @@ export const PreliminaryAnalysisSchema = z.object({
   volumen_estimado_tier: z.enum(['bajo', 'medio', 'alto', 'unknown']).describe("Estimated shipping volume tier."),
   tipo_cliente: z.enum(['B2C', 'B2B', 'Mixto', 'unknown']).describe("Main customer type."),
   why_this_lead: z.string().describe("A single concise sentence in Spanish justifying why this is a good lead."),
-  evidence: PreliminaryAnalysisEvidenceSchema,
+  evidence: PreliminaryAnalysisEvidenceSchema.optional(),
   gigante_obvio: z.boolean().optional().describe("Is this a giant, well-known company?"),
 });
 export type PreliminaryAnalysis = z.infer<typeof PreliminaryAnalysisSchema>;
