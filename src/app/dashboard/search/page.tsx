@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
@@ -932,6 +933,8 @@ function SearchPage() {
 
   const showResults = !isSearching && candidates !== undefined;
   const showNoResultsMessage = showResults && candidates.length === 0;
+  const suggestions = searchResult?.suggestions;
+
 
   return (
     <Sheet open={!!selectedCandidate} onOpenChange={(isOpen) => !isOpen && setSelectedCandidate(null)}>
@@ -994,8 +997,30 @@ function SearchPage() {
                             </h2>
                             {showNoResultsMessage ? (
                                 <div className="w-full text-center bg-card/50 border rounded-lg p-8">
-                                    <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron resultados cualificados</p>
-                                    <p className="text-muted-foreground mt-1">El agente no encontró ningún lead que pasara los filtros. Revisa el resumen de ejecución para más detalles.</p>
+                                    <p className="font-semibold text-lg flex items-center justify-center gap-2"><SearchIcon className='w-5 h-5'/> No se encontraron nuevos prospectos</p>
+                                    
+                                    {suggestions ? (
+                                        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-4 max-w-2xl mx-auto">
+                                            <p className="text-sm text-muted-foreground italic mb-4">{suggestions.reasoning}</p>
+                                            <h4 className="font-semibold text-foreground mb-3">Aquí tienes algunas ideas para probar:</h4>
+                                            <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                                                {suggestions.queries.map((q, i) => (
+                                                    <Button 
+                                                        key={i} 
+                                                        variant="secondary" 
+                                                        onClick={() => {
+                                                            setQuery(q); // update search bar
+                                                            startSearch({ query: q, region: 'Madrid' }); // start new search
+                                                        }}
+                                                    >
+                                                        {q}
+                                                    </Button>
+                                                ))}
+                                            </div>
+                                        </motion.div>
+                                    ) : (
+                                        <p className="text-muted-foreground mt-1">Intenta con una búsqueda más amplia o con diferentes términos.</p>
+                                    )}
                                 </div>
                             ) : (
                                 candidates && <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'>

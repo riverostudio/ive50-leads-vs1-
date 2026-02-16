@@ -147,6 +147,27 @@ La nueva consulta debe estar en español y ser concisa.
 Devuelve solo un objeto JSON con 'evolvedQuery' y 'reasoning'.`
 });
 
+const suggestNewQueriesPrompt = ai.definePrompt({
+    name: 'suggestNewQueriesPrompt',
+    model: 'googleai/gemini-2.5-pro',
+    input: { schema: z.object({ originalQuery: z.string() }) },
+    output: {
+        format: 'json',
+        schema: z.object({
+            reasoning: z.string().describe("Breve explicación de por qué la búsqueda pudo fallar (ej: demasiado específica, términos ambiguos)."),
+            queries: z.array(z.string()).describe("Tres nuevas y diferentes sugerencias de búsqueda en español para ayudar al usuario a encontrar resultados.")
+        })
+    },
+    prompt: `Actúa como un experto en optimización de búsquedas para Google Places API. Un usuario no ha encontrado resultados para la consulta: "{{originalQuery}}".
+Tu tarea es analizar por qué la consulta pudo haber fallado y ofrecer ayuda.
+
+1.  **Analiza la Consulta:** ¿Es demasiado específica? ¿Usa jerga? ¿Podría ser ambigua?
+2.  **Genera un Razonamiento:** Escribe una breve y útil explicación para el usuario sobre por qué su búsqueda podría no estar dando resultados.
+3.  **Crea 3 Sugerencias:** Basado en tu análisis, genera tres consultas de búsqueda alternativas. Estas deben ser más amplias, usar sinónimos o enfocar el problema desde un ángulo diferente. Por ejemplo, si la búsqueda era "tiendas de zapatillas veganas en Getafe", una sugerencia podría ser "tiendas de moda sostenible en Madrid Sur".
+
+Devuelve solo un objeto JSON con las claves 'reasoning' y 'queries'.`
+});
+
 
 const preliminaryAnalysisPrompt = ai.definePrompt({
   name: 'preliminaryAnalysisPrompt',
@@ -296,6 +317,26 @@ const prospectLeadsFlow = ai.defineFlow(
     });
 
 
+    // Handle case where no new candidates are found
+    if (initialCandidates.length === 0) {
+        const suggestionResult = await suggestNewQueriesPrompt({ originalQuery: effectiveQuery });
+        return {
+            candidates: [],
+            report: {
+                candidateCount: 0,
+                qualifiedCount: 0,
+                doubtfulCount: 0,
+                rejectedCount: 0,
+                rejectedLeads: [],
+            },
+            suggestions: suggestionResult.output ? {
+                reasoning: suggestionResult.output.reasoning,
+                queries: suggestionResult.output.queries,
+            } : undefined,
+        };
+    }
+
+
     let candidates: ProspectCandidate[] = [];
     let rejectedLeads: z.infer<typeof ProspectOutputSchema.shape.report.shape.rejectedLeads.element>[] = [];
 
@@ -416,6 +457,14 @@ const prospectLeadsFlow = ai.defineFlow(
                 
                 analysis = aiOutput;
                 analysis.madrid_operativo = madrid_operativo; // Override with address-based check
+
+                const langMatch = homepageResult.rawHtml.match(/<html[^>]+lang=["']([^"']+)["']/i);
+                const htmlLang = langMatch ? langMatch[1].toLowerCase().slice(0, 2) : null;
+
+                if (htmlLang === 'en' && analysis.international_shipping_signal !== 'true') {
+                    analysis.international_shipping_signal = 'true';
+                    analysis.why_this_lead += " (Fuerte señal internacional por web en inglés)";
+                }
 
             } else {
                  analysis = {

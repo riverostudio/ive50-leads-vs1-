@@ -94,6 +94,10 @@ export const ProspectOutputSchema = z.object({
       details: z.string().optional(),
     })),
   }),
+  suggestions: z.object({
+    reasoning: z.string(),
+    queries: z.array(z.string()),
+  }).optional(),
 });
 export type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 
@@ -219,7 +223,7 @@ export const LeadEnrichmentSchema = z.object({
       reclamacionesAdministrativas: createMetricSchema(z.boolean()).optional(),
   }).optional(),
   fuentes: z.array(FuenteSchema).optional().describe("Lista de fuentes de información utilizadas para el análisis."),
-  cnaeAnalysis: CnaeAnalysisOutputSchema.optional(),
+  cnaeAnalysis: CnaeAnalysisOutputSchema.nullable().optional(),
 });
 
 export type LeadEnrichment = z.infer<typeof LeadEnrichmentSchema>;
