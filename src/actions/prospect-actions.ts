@@ -176,7 +176,8 @@ export async function runProspectPipeline(
                 emit({ type: 'pipeline_complete', result: { runId, candidates: finalCandidates, report, suggestions } });
 
             } catch (error: any) {
-                emit({ type: 'pipeline_error', error: error.message || 'Error desconocido' });
+                const detailedError = `Se produjo un error de tipo "${error.name || 'UnknownType'}":\n${error.message || 'No message available.'}${error.stack ? `\n\nStack Trace:\n${error.stack}` : ''}`;
+                emit({ type: 'pipeline_error', error: detailedError });
             } finally {
                 controller.close();
             }
