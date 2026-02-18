@@ -1,4 +1,3 @@
-
 'use server';
 
 import { generateObject } from 'ai';
@@ -30,7 +29,7 @@ const ICPSchema = z.object({
 export async function executePhase1(userQuery: string): Promise<Phase1Output> {
     const prompt = buildPhase1Prompt(userQuery);
     const { object } = await generateObject({
-        model: google('gemini-1.5-pro-latest'),
+        model: google('gemini-2.5-pro'),
         schema: ICPSchema,
         prompt,
         temperature: 0.3,

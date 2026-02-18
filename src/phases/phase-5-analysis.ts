@@ -1,4 +1,3 @@
-
 'use server';
 
 import { generateObject } from 'ai';
@@ -121,7 +120,7 @@ async function analyzeCandidate(candidate: RawCandidate, icp: ICPProfile): Promi
     const prompt = buildPhase5Prompt(candidate.name, candidate.website, webContent, icp);
     try {
         const { object } = await generateObject({
-            model: google('gemini-1.5-pro-latest'),
+            model: google('gemini-2.5-pro'),
             schema: WebAnalysisSchema,
             prompt,
             temperature: 0.2,

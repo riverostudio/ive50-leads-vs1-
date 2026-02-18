@@ -1,4 +1,3 @@
-
 'use server';
 
 import { generateObject } from 'ai';
@@ -30,7 +29,7 @@ async function generateOutreachBrief(
             enrichment?.contact ? { suggestedContact: enrichment.contact.suggestedContact || null } : null,
             enrichment?.cnae || null
         );
-        const { object } = await generateObject({ model: google('gemini-1.5-pro-latest'), schema: OutreachSchema, prompt, temperature: 0.4 });
+        const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: OutreachSchema, prompt, temperature: 0.4 });
         return { candidateId, ...object };
     } catch (error) {
         console.error(`[Phase8] Outreach brief error for ${candidateName}:`, error);
@@ -82,7 +81,7 @@ export async function generateSearchSuggestions(
 ): Promise<{ reasoning: string; queries: string[] }> {
     try {
         const prompt = buildSuggestionsPrompt(originalQuery, icp, totalFound, totalQualified);
-        const { object } = await generateObject({ model: google('gemini-1.5-pro-latest'), schema: SuggestionsSchema, prompt, temperature: 0.6 });
+        const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: SuggestionsSchema, prompt, temperature: 0.6 });
         return object;
     } catch (error) {
         console.error('[Phase8] Suggestions generation error:', error);

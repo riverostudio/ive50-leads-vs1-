@@ -1,4 +1,3 @@
-
 'use server';
 
 import { generateObject } from 'ai';
@@ -29,7 +28,7 @@ async function preFilterBatch(
     );
     try {
         const { object } = await generateObject({
-            model: google('gemini-1.5-pro-latest'),
+            model: google('gemini-2.5-pro'),
             schema: BatchFilterSchema,
             prompt,
             temperature: 0.1,
