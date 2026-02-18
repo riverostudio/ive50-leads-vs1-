@@ -241,31 +241,39 @@ function calculatePreliminaryScore(analysis: PreliminaryAnalysis): number {
 
     let score = 0;
 
-    // Madrid Operativo: +10 si es true, +5 si es unknown
-    score += analysis.madrid_operativo === 'true' ? 10 : 5;
-
-    // Señal Internacional: +30
+    // --- Core Signals ---
+    // International signal is the most important factor.
     if (analysis.international_shipping_signal === 'true') {
-        score += 30;
-    } else if (analysis.international_shipping_signal === 'unknown') {
-        score += 10;
+        score += 35; // Increased from 30
     }
     
-    // Parcel Fit: +20
+    // Parcel fit is crucial.
     if (analysis.parcel_fit === 'true') {
         score += 20;
-    } else if (analysis.parcel_fit === 'unknown') {
+    }
+
+    // --- Supporting Signals ---
+    // High volume is a strong indicator of a valuable lead.
+    if (analysis.volumen_estimado_tier === 'alto') {
+        score += 15;
+    } else if (analysis.volumen_estimado_tier === 'medio') {
+        score += 5;
+    }
+
+    // Operating in Madrid is a baseline requirement, but being confirmed is a plus.
+    if (analysis.madrid_operativo === 'true') {
         score += 10;
     }
 
-    // New scoring factors
-    if (analysis.contactabilidad) score += 10;
-    if (analysis.volumen_estimado_tier === 'medio') score += 5;
-    if (analysis.volumen_estimado_tier === 'alto') score += 15;
+    // Contactability increases the lead's actionability.
+    if (analysis.contactabilidad) {
+        score += 5; // Reduced slightly to prioritize business model fit
+    }
 
-
-    // Escala la puntuación para que sea más representativa en un rango de 0-100
-    return Math.max(0, Math.min(Math.floor(score * 1.2), 100));
+    // --- Final Scaling ---
+    // We adjust the multiplier to ensure the score spreads well across the 0-100 range
+    // with the new, stricter criteria (no points for 'unknown').
+    return Math.max(0, Math.min(Math.floor(score * 1.15), 100));
 }
 
 
@@ -557,3 +565,5 @@ export async function prospectLeads(input: ProspectInput): Promise<ProspectOutpu
         return { error: e.message || "An unexpected error occurred in the prospecting flow." };
     }
 }
+
+    
