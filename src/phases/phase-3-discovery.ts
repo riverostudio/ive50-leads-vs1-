@@ -1,13 +1,12 @@
-
 'use server';
 
 import { v4 as uuidv4 } from 'uuid';
 import type { SearchStrategy, Phase3Output, RawCandidate } from '../lib/types';
 
 async function searchGoogleMaps(query: string, region: string): Promise<RawCandidate[]> {
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
-        console.warn('[Phase3] Google Maps API key not configured');
+        console.warn('[Phase3] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY not configured');
         return [];
     }
     try {
