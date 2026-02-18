@@ -1087,7 +1087,12 @@ function SearchPage() {
                     {searchError && !isSearching && (
                         <div className="w-full max-w-4xl mx-auto mt-12 text-center bg-destructive/10 border border-destructive/20 rounded-lg p-8">
                             <p className="font-semibold text-lg text-destructive">Error en la Búsqueda</p>
-                            <p className="text-destructive/80 mt-1">{searchError}</p>
+                            <div className="mt-4 text-xs text-left bg-destructive/5 p-4 rounded-md border border-destructive/20 font-mono text-destructive/80 overflow-x-auto">
+                                <h4 className="font-sans font-bold text-destructive mb-2">Detalles del Error:</h4>
+                                <pre className="whitespace-pre-wrap">
+                                    {searchError}
+                                </pre>
+                            </div>
                             <Button variant="outline" onClick={() => { clearSearch(); setQuery(''); }} className='mt-4'>
                                 Volver a Intentar
                             </Button>
@@ -1116,3 +1121,5 @@ export default function SearchPageWrapper() {
       </Suspense>
     );
   }
+
+    

@@ -256,11 +256,11 @@ const UserLocationBar = () => {
 
 const Markers = ({ leads, onMarkerClick }: { leads: Lead[], onMarkerClick: (lead: Lead) => void }) => {
   const map = useMap();
-  const [markers, setMarkers] = React.useState<{ [key: string]: google.maps.Marker }>({});
+  const [markers, setMarkers] = React.useState<{ [key: string]: google.maps.marker.AdvancedMarkerElement }>({});
   const clusterer = React.useRef<MarkerClusterer | null>(null);
 
   React.useEffect(() => {
-    if (!map || clusterer.current) return;
+    if (!map) return;
     clusterer.current = new MarkerClusterer({ map });
   }, [map]);
 
@@ -268,11 +268,11 @@ const Markers = ({ leads, onMarkerClick }: { leads: Lead[], onMarkerClick: (lead
     clusterer.current?.clearMarkers();
     const newMarkers = Object.values(markers);
     if(newMarkers.length > 0) {
-      clusterer.current?.addMarkers(newMarkers);
+      clusterer.current?.addMarkers(newMarkers as any);
     }
   }, [markers]);
 
-  const setMarkerRef = (marker: google.maps.Marker | null, key: string) => {
+  const setMarkerRef = (marker: google.maps.marker.AdvancedMarkerElement | null, key: string) => {
     if (marker && markers[key]) return;
     if (!marker && !markers[key]) return;
 
@@ -801,4 +801,5 @@ export default function DashboardPage() {
   );
 }
 
+    
     
