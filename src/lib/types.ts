@@ -1,9 +1,10 @@
-
 // =============================================================================
 // HIVE 50 — TIPOS DEL MOTOR DE PROSPECCIÓN v2.0
 // =============================================================================
 
 // ─── FASE 1: Comprensión de Intención ───────────────────────────────────────
+
+import { z } from "zod";
 
 export interface ICPProfile {
     sectors: string[];
@@ -314,37 +315,122 @@ export interface ProspectReport {
     };
 }
 
-export interface Lead {
+
+// Shared types
+export type Etapa = 'Nuevo' | 'Investigando' | 'Contactado' | 'Reunión' | 'Oportunidad' | 'Descartado' | 'Archivado';
+export const ETAPAS: Etapa[] = ['Nuevo', 'Investigando', 'Contactado', 'Reunión', 'Oportunidad', 'Descartado', 'Archivado'];
+export type ZonaMadrid = 'Centro' | 'Norte' | 'Sur' | 'Este' | 'Oeste' | 'Corredor del Henares' | 'Otro';
+export const ZONAS: ZonaMadrid[] = ['Centro', 'Norte', 'Sur', 'Este', 'Oeste', 'Corredor del Henares', 'Otro'];
+export type Confidence = 'Alta' | 'Media' | 'Baja';
+
+export const LeadSchema = z.object({
+  id: z.string(),
+  empresa: z.string(),
+  web: z.string().nullable(),
+  sector: z.string(),
+  direccion: z.string().nullable(),
+  coordenadas: z.object({ lat: z.number(), lng: z.number() }).nullable(),
+  etapa: z.enum(['Nuevo', 'Investigando', 'Contactado', 'Reunión', 'Oportunidad', 'Descartado', 'Archivado']),
+  score: z.number(),
+  enriquecidoEn: z.string().optional(),
+  decision: z.object({
+    razon: z.string(),
+    confianza: z.enum(['Alta', 'Media', 'Baja']),
+  }).optional(),
+  resumen: z.object({
+    que_hace: z.string(),
+    por_que_encaja: z.string(),
+    riesgos: z.string(),
+  }).optional(),
+  proximaAccion: z.object({
+      texto: z.string(),
+      fecha: z.string(),
+  }).optional(),
+  historial: z.array(z.object({
+      fecha: z.string(),
+      usuario: z.string(),
+      nota: z.string(),
+  })).optional(),
+});
+
+export type Lead = z.infer<typeof LeadSchema>;
+
+export const CnaeAnalysisInputSchema = z.object({
+    companyName: z.string(),
+    companyWebsite: z.string(),
+});
+export type CnaeAnalysisInput = z.infer<typeof CnaeAnalysisInputSchema>;
+
+export const CnaeAnalysisOutputSchema = z.object({
+    cnaeCode: z.string(),
+    cnaeDescription: z.string(),
+    implications: z.string(),
+    confidence: z.enum(['Alta', 'Media', 'Baja']),
+});
+export type CnaeAnalysisOutput = z.infer<typeof CnaeAnalysisOutputSchema>;
+
+
+export const FindContactInputSchema = z.object({
+    companyName: z.string(),
+    companyWebsite: z.string().optional(),
+});
+export type FindContactInput = z.infer<typeof FindContactInputSchema>;
+
+export const FindContactOutputSchema = z.object({
+    contacto_sugerido: z.string().optional(),
+    razon: z.string().optional(),
+    emails: z.array(z.object({ value: z.string(), source: z.string() })),
+    telefonos: z.array(z.object({ value: z.string(), source: z.string() })),
+});
+export type FindContactOutput = z.infer<typeof FindContactOutputSchema>;
+
+export const FindSourcesInputSchema = z.object({
+    companyName: z.string(),
+    companyWebsite: z.string(),
+});
+export type FindSourcesInput = z.infer<typeof FindSourcesInputSchema>;
+
+export const FindSourcesOutputSchema = z.object({
+    sources: z.array(z.object({
+        name: z.string(),
+        url: z.string(),
+        type: z.string(),
+    })),
+});
+export type FindSourcesOutput = z.infer<typeof FindSourcesOutputSchema>;
+
+
+export const ProspectInputSchema = z.object({
+  query: z.string(),
+  region: z.string(),
+  excludedIds: z.array(z.string()).optional(),
+});
+
+export type ProspectInput = z.infer<typeof ProspectInputSchema>;
+
+export type Coordenadas = { lat: number; lng: number };
+
+export const LeadEnrichmentSchema = z.any();
+export const EnrichLeadInputSchema = z.object({ leadId: z.string() });
+export type EnrichLeadInput = z.infer<typeof EnrichLeadInputSchema>;
+
+export interface Fuente {
     id: string;
-    empresa: string;
-    web: string | null;
-    sector: string;
-    direccion: string | null;
-    coordenadas: { lat: number; lng: number } | null;
-    etapa: 'Nuevo' | 'Contactado' | 'En Conversación' | 'Propuesta' | 'Cerrado' | 'Perdido';
-    score: number;
-    scoreBreakdown: ICPScore['dimensions'] | null;
-    fuentes: { id: string; nombre: string; url: string }[];
-    enrichmentStatus: 'idle' | 'enriching' | 'enriched' | 'error';
-    icpFit: {
-        sectorFit: number;
-        volumePotential: number;
-        digitalMaturity: number;
-        internationalFit: number;
-        accessibility: number;
-        growthPotential: number;
-    } | null;
-    contactInfo: ContactInfo | null;
-    cnae: CNAEClassification | null;
-    competitiveIntel: CompetitiveIntel | null;
-    outreachBrief: OutreachBrief | null;
-    aiSummary: {
-        whatTheyDo: string;
-        whyTheyFit: string;
-        risks: string[];
-        opportunities: string[];
-    };
-    createdAt: string;
-    updatedAt: string;
-    prospectRunId: string;
+    url: string;
+    nombre: string;
+    extract?: string;
+}
+
+export interface ScoreBreakdownFactor {
+    label: string;
+    impact: number;
+    evidenceIds?: string[];
+    tooltip: string;
+}
+
+export interface Metric<T> {
+  value: T;
+  evidenceIds?: string[];
+  confidence?: number;
+  updatedAt?: string;
 }

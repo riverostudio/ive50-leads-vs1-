@@ -11,7 +11,7 @@ import {
     Eye, Network, Crosshair,
 } from 'lucide-react';
 import { useProspectEngine } from '@/hooks/use-prospect-engine';
-import type { EnrichedCandidate, PhaseStatus, ICPScore, Lead, ContactInfo, CNAEClassification, CompetitiveIntel, OutreachBrief } from '@/lib/types';
+import type { EnrichedCandidate, PhaseStatus, ICPScore, Lead, ContactInfo, CNAEClassification, CompetitiveIntel, OutreachBrief, Etapa } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -150,7 +150,7 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
         <SheetContent className="w-full sm:max-w-xl p-0 border-l overflow-hidden flex flex-col">
             <SheetHeader className="p-4 border-b">
                 <SheetTitle className="text-xl font-bold truncate">{candidate.name}</SheetTitle>
-                {candidate.website && <a href={candidate.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">{candidate.website} <Globe className="w-3 h-3" /></a>}
+                {candidate.website && <a href={candidate.website.startsWith('http') ? candidate.website : `https://${candidate.website}`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">{candidate.website} <Globe className="w-3 h-3" /></a>}
             </SheetHeader>
             
             <Tabs defaultValue="score" className="flex-1 flex flex-col min-h-0">
@@ -239,8 +239,8 @@ const CandidateDetailPanel = ({ candidate, onSave, isSaving, isSaved }: {
                 </Button>
             </div>
         </SheetContent>
-    )
-}
+    );
+};
 
 
 // ─── Candidate Card ──────────────────────────────────────────────
@@ -313,13 +313,13 @@ function SearchPage() {
     const [savedLeads, setSavedLeads] = useState<string[]>([]);
     const [savingStates, setSavingStates] = useState<Record<string, boolean>>({});
     const [selectedCandidate, setSelectedCandidate] = useState<EnrichedCandidate | null>(null);
-    const { state, startProspecting, clearResults, isRunning, candidates, report, suggestions, error, originalQuery, overallProgress } = useProspectEngine();
+    const { startProspecting, clearResults, isRunning, candidates, report, suggestions, error, originalQuery, overallProgress, phases, runId } = useProspectEngine();
     const { toast } = useToast();
     const firestore = useFirestore();
 
     const showResults = !isRunning && candidates.length > 0;
-    const showEmpty = !isRunning && state.status === 'completed' && candidates.length === 0;
-    const showInput = state.status === 'idle';
+    const showEmpty = !isRunning && phases.every(p => p.status === 'completed' || p.status === 'pending') && candidates.length === 0 && report;
+    const showInput = !isRunning && !report && !error;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -338,21 +338,22 @@ function SearchPage() {
         if (candidate.address) {
             const geoResult = await geocodeAddress(candidate.address);
             if (geoResult.data) {
-                coords = geoResult.data;
+                coords = { lat: geoResult.data.lat, lng: geoResult.data.lng };
             }
         }
         
-        const leadData: Lead = {
+        const leadData: Omit<Lead, 'historial' | 'proximaAccion' | 'decision' | 'resumen' | 'metricasFinancieras' | 'metricasRiesgo' | 'evidencias' | 'logistica' | 'exclusiones' | 'saturacion' | 'estadoOperativo' | 'contactabilidad' | 'pesoVolumetrico' | 'callPrep'> = {
             id: candidate.id,
             empresa: candidate.name,
             web: candidate.website,
             sector: candidate.cnae?.sector || (candidate.types && candidate.types.length > 0 ? candidate.types[0] : 'Desconocido'),
             direccion: candidate.address,
-            coordenadas: coords ? { lat: coords.lat, lng: coords.lng } : null,
-            etapa: 'Nuevo',
+            coordenadas: coords,
+            etapa: 'Nuevo' as Etapa,
             score: candidate.icpScore.totalScore,
+            // @ts-ignore
             scoreBreakdown: candidate.icpScore.dimensions,
-            fuentes: candidate.webAnalysis.evidence.map(e => ({ id: e.url, url: e.url, nombre: e.snippet.substring(0, 50) })),
+            fuentes: candidate.webAnalysis.evidence.map(e => ({ id: e.url, nombre: e.snippet.substring(0, 50), url: e.url })),
             enrichmentStatus: 'enriched',
             icpFit: {
                 sectorFit: candidate.icpScore.dimensions.sectorFit.score,
@@ -362,6 +363,7 @@ function SearchPage() {
                 accessibility: candidate.icpScore.dimensions.accessibility.score,
                 growthPotential: candidate.icpScore.dimensions.growthPotential.score,
             },
+            // @ts-ignore
             contactInfo: candidate.contact,
             cnae: candidate.cnae,
             competitiveIntel: candidate.competitiveIntel,
@@ -374,11 +376,11 @@ function SearchPage() {
             },
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
-            prospectRunId: state.runId,
+            prospectRunId: runId,
         };
 
         try {
-            await setDoc(doc(firestore, 'leads', leadData.id), leadData);
+            await setDoc(doc(firestore, 'leads', leadData.id), leadData, { merge: true });
             toast({ title: '¡Lead Guardado!', description: `${candidate.name} ha sido añadido a tus registros.` });
             setSavedLeads(prev => [...prev, candidate.id]);
         } catch (err: any) {
@@ -409,7 +411,7 @@ function SearchPage() {
                                         <h2 className="text-2xl font-bold tracking-tight">Prospectando...</h2>
                                         <p className="text-muted-foreground text-sm mt-1">"{originalQuery}"</p>
                                     </div>
-                                    <PipelineProgress phases={state.phases} overallProgress={overallProgress} />
+                                    <PipelineProgress phases={phases} overallProgress={overallProgress} />
                                 </div>
                             )}
                             {showResults && report && (

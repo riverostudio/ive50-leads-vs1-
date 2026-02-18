@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import type { ProspectPipelineState, EnrichedCandidate, ProspectReport, PhaseStatus, PhaseNumber } from '../lib/types';
+import type { EnrichedCandidate, ProspectReport, PhaseStatus, PhaseNumber } from '../lib/types';
 import type { PipelineEvent, PipelineResult } from '../actions/prospect-actions';
 
 export interface UseProspectEngineReturn {
-    state: ProspectPipelineState;
     startProspecting: (query: string, region?: string) => Promise<void>;
     cancelProspecting: () => void;
     clearResults: () => void;
@@ -18,111 +17,193 @@ export interface UseProspectEngineReturn {
     originalQuery: string;
     events: PipelineEvent[];
     overallProgress: number;
+    phases: PhaseStatus[];
+    runId: string;
 }
 
-const INITIAL_PHASES: PhaseStatus[] = [
-    { phase: 1, name: 'Comprensión de Intención', status: 'pending' },
-    { phase: 2, name: 'Generación de Queries', status: 'pending' },
-    { phase: 3, name: 'Descubrimiento Multi-Fuente', status: 'pending' },
-    { phase: 4, name: 'Pre-Filtrado Inteligente', status: 'pending' },
-    { phase: 5, name: 'Análisis Web Profundo', status: 'pending' },
-    { phase: 6, name: 'Scoring Multidimensional', status: 'pending' },
-    { phase: 7, name: 'Enriquecimiento Automático', status: 'pending' },
-    { phase: 8, name: 'Compilación y Outreach', status: 'pending' },
-];
+const PHASE_NAMES: Record<number, string> = {
+    1: 'Comprensión de Intención',
+    2: 'Generación de Queries',
+    3: 'Descubrimiento Multi-Fuente',
+    4: 'Pre-Filtrado Inteligente',
+    5: 'Análisis Web Profundo',
+    6: 'Scoring Multidimensional',
+    7: 'Enriquecimiento Automático',
+    8: 'Compilación y Outreach',
+};
 
-function createInitialState(): ProspectPipelineState {
-    return { runId: '', originalQuery: '', status: 'idle', phases: [...INITIAL_PHASES], currentPhase: null, data: {}, finalCandidates: [], report: null, startedAt: 0 };
+function createInitialPhases(): PhaseStatus[] {
+    return Array.from({ length: 8 }, (_, i) => ({
+        phase: (i + 1) as PhaseNumber,
+        name: PHASE_NAMES[i + 1],
+        status: 'pending' as const,
+    }));
 }
 
 export function useProspectEngine(): UseProspectEngineReturn {
-    const [state, setState] = useState<ProspectPipelineState>(createInitialState());
-    const [events, setEvents] = useState<PipelineEvent[]>([]);
+    const [candidates, setCandidates] = useState<EnrichedCandidate[]>([]);
+    const [report, setReport] = useState<ProspectReport | null>(null);
+    const [suggestions, setSuggestions] = useState<{ reasoning: string; queries: string[] } | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [isRunning, setIsRunning] = useState(false);
+    const [originalQuery, setOriginalQuery] = useState('');
+    const [phases, setPhases] = useState<PhaseStatus[]>(createInitialPhases());
+    const [events, setEvents] = useState<PipelineEvent[]>([]);
+    const [overallProgress, setOverallProgress] = useState(0);
+    const [runId, setRunId] = useState<string>('');
     const cancelledRef = useRef(false);
 
-    const updatePhaseStatus = useCallback((phaseNum: number, updates: Partial<PhaseStatus>) => {
-        setState(prev => ({
-            ...prev,
-            phases: prev.phases.map(p => p.phase === phaseNum ? { ...p, ...updates } : p),
-            currentPhase: updates.status === 'running' ? phaseNum as PhaseNumber : prev.currentPhase,
-        }));
-    }, []);
-
-    const addEvent = useCallback((event: PipelineEvent) => {
+    // Procesa cada evento que llega del stream del servidor
+    const handleEvent = useCallback((event: PipelineEvent) => {
         setEvents(prev => [...prev, event]);
-    }, []);
 
-    const handlePipelineEvent = useCallback((event: PipelineEvent) => {
-        addEvent(event);
         switch (event.type) {
             case 'phase_start':
-                updatePhaseStatus(event.phase, { status: 'running', startedAt: Date.now() });
+                setPhases(prev => prev.map(p =>
+                    p.phase === event.phase
+                        ? { ...p, status: 'running' as const, startedAt: Date.now() }
+                        : p
+                ));
                 break;
+
             case 'phase_progress':
-                updatePhaseStatus(event.phase, { progress: event.progress });
+                setPhases(prev => prev.map(p =>
+                    p.phase === event.phase
+                        ? { ...p, progress: event.progress }
+                        : p
+                ));
                 break;
+
             case 'phase_complete':
-                updatePhaseStatus(event.phase, { status: 'completed', completedAt: Date.now(), progress: 100 });
-                break;
-            case 'phase_error':
-                updatePhaseStatus(event.phase, { status: 'error', error: event.error, completedAt: Date.now() });
-                break;
-            case 'candidate_analyzed':
-                setState(prev => {
-                    const phase6 = prev.phases.find(p => p.phase === 6);
-                    return { ...prev, phases: prev.phases.map(p => p.phase === 6 ? { ...p, itemsProcessed: (phase6?.itemsProcessed || 0) + 1 } : p) };
+                setPhases(prev => {
+                    const updated = prev.map(p =>
+                        p.phase === event.phase
+                            ? { ...p, status: 'completed' as const, completedAt: Date.now(), progress: 100 }
+                            : p
+                    );
+                    // Calcular progreso general
+                    const completedCount = updated.filter(p => p.status === 'completed').length;
+                    setOverallProgress(Math.round((completedCount / 8) * 100));
+                    return updated;
                 });
                 break;
-            case 'pipeline_complete':
-                setState(prev => ({ ...prev, status: 'completed', finalCandidates: event.result.candidates, report: event.result.report, completedAt: Date.now() }));
+
+            case 'phase_error':
+                setPhases(prev => prev.map(p =>
+                    p.phase === event.phase
+                        ? { ...p, status: 'error' as const, error: event.error, completedAt: Date.now() }
+                        : p
+                ));
                 break;
+
+            case 'pipeline_complete':
+                setRunId(event.result.runId);
+                setCandidates(event.result.candidates);
+                setReport(event.result.report);
+                setSuggestions(event.result.suggestions || null);
+                setOverallProgress(100);
+                setPhases(prev => prev.map(p => ({
+                    ...p,
+                    status: p.status === 'pending' ? 'completed' as const : p.status,
+                    progress: 100,
+                })));
+                break;
+
             case 'pipeline_error':
                 setError(event.error);
-                setState(prev => ({ ...prev, status: 'error' }));
                 break;
         }
-    }, [addEvent, updatePhaseStatus]);
+    }, []);
 
     const startProspecting = useCallback(async (query: string, region: string = 'Madrid') => {
         cancelledRef.current = false;
-        setError(null); setEvents([]);
-        setState({ ...createInitialState(), runId: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(), originalQuery: query, status: 'running', startedAt: Date.now() });
+        setError(null);
+        setEvents([]);
+        setCandidates([]);
+        setReport(null);
+        setSuggestions(null);
+        setPhases(createInitialPhases());
+        setOverallProgress(0);
+        setOriginalQuery(query);
+        setIsRunning(true);
+        setRunId('');
+
         try {
+            // Importar y llamar la server action — devuelve un ReadableStream
             const { runProspectPipeline } = await import('../actions/prospect-actions');
-            const result = await runProspectPipeline(query, region, handlePipelineEvent);
-            if (!cancelledRef.current) {
-                setState(prev => ({ ...prev, status: 'completed', finalCandidates: result.candidates, report: result.report, completedAt: Date.now() }));
+            const stream = await runProspectPipeline(query, region);
+
+            // Leer el stream línea por línea (nuestro "walkie-talkie")
+            const reader = stream.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done || cancelledRef.current) break;
+
+                // Decodificar los bytes a texto y procesarlos
+                buffer += decoder.decode(value, { stream: true });
+
+                // Cada evento es una línea JSON separada por \n
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || ''; // Lo que sobra va al buffer
+
+                for (const line of lines) {
+                    if (line.trim()) {
+                        try {
+                            const event: PipelineEvent = JSON.parse(line);
+                            handleEvent(event);
+                        } catch (e) {
+                            console.warn('[Hook] Error parsing event:', line, e);
+                        }
+                    }
+                }
             }
+
+            // Procesar lo que quede en el buffer
+            if (buffer.trim()) {
+                try {
+                    const event: PipelineEvent = JSON.parse(buffer);
+                    handleEvent(event);
+                } catch (e) {
+                    console.warn('[Hook] Error parsing final buffer:', e);
+                }
+            }
+
         } catch (err: any) {
             if (!cancelledRef.current) {
                 setError(err?.message || 'Error desconocido en el pipeline');
-                setState(prev => ({ ...prev, status: 'error' }));
+                setPhases(prev => prev.map(p =>
+                    p.status === 'running' ? { ...p, status: 'error' as const } : p
+                ));
             }
+        } finally {
+            setIsRunning(false);
         }
-    }, [handlePipelineEvent]);
+    }, [handleEvent]);
 
     const cancelProspecting = useCallback(() => {
         cancelledRef.current = true;
-        setState(prev => ({ ...prev, status: 'cancelled' as any }));
+        setIsRunning(false);
     }, []);
 
     const clearResults = useCallback(() => {
-        setState(createInitialState()); setEvents([]); setError(null);
+        setCandidates([]);
+        setReport(null);
+        setSuggestions(null);
+        setError(null);
+        setEvents([]);
+        setPhases(createInitialPhases());
+        setOverallProgress(0);
+        setOriginalQuery('');
+        setRunId('');
     }, []);
 
-    const isRunning = state.status === 'running';
-    const currentPhase = state.phases.find(p => p.status === 'running') || null;
-    const overallProgress = (() => {
-        const completedPhases = state.phases.filter(p => p.status === 'completed').length;
-        const currentPhaseProgress = currentPhase?.progress || 0;
-        return Math.round((completedPhases * 12.5) + (currentPhaseProgress * 0.125));
-    })();
+    const currentPhase = phases.find(p => p.status === 'running') || null;
 
     return {
-        state, startProspecting, cancelProspecting, clearResults, isRunning, currentPhase,
-        candidates: state.finalCandidates, report: state.report,
-        suggestions: state.report?.suggestions || null, error, originalQuery: state.originalQuery,
-        events, overallProgress,
+        startProspecting, cancelProspecting, clearResults, isRunning, currentPhase,
+        candidates, report, suggestions, error, originalQuery, events, overallProgress, phases, runId,
     };
 }
