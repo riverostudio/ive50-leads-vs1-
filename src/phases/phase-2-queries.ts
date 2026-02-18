@@ -20,7 +20,7 @@ const QueriesSchema = z.object({
 export async function executePhase2(icp: ICPProfile): Promise<Phase2Output> {
     const prompt = buildPhase2Prompt(icp);
     const { object } = await generateObject({
-        model: google('gemini-2.0-flash'),
+        model: google('gemini-1.5-pro-latest'),
         schema: QueriesSchema,
         prompt,
         temperature: 0.5,

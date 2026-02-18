@@ -29,7 +29,7 @@ async function scoreCandidate(analysis: WebAnalysis, icp: ICPProfile): Promise<I
     const prompt = buildPhase6Prompt(analysis.candidateId, analysis, icp);
     try {
         const { object: aiScore } = await generateObject({
-            model: google('gemini-2.0-flash'),
+            model: google('gemini-1.5-pro-latest'),
             schema: ScoringSchema,
             prompt,
             temperature: 0.15,

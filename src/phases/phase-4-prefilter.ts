@@ -29,7 +29,7 @@ async function preFilterBatch(
     );
     try {
         const { object } = await generateObject({
-            model: google('gemini-2.0-flash'),
+            model: google('gemini-1.5-pro-latest'),
             schema: BatchFilterSchema,
             prompt,
             temperature: 0.1,
@@ -94,7 +94,7 @@ export async function executePhase4(
                     hasMinimumSignals: true,
                 },
                 rejectReason: deterResult.reason,
-                rejectDetails: `Descartado por filtro determinista: ${deterResult.reason}`,
+                rejectDetails: `Descartado por filtro determinista: ${'${deterResult.reason}'}`,
             });
         }
     }

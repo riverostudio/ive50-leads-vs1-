@@ -60,11 +60,11 @@ async function scrapeWebsite(url: string): Promise<string> {
             },
         });
         clearTimeout(timeout);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) throw new Error(`HTTP ${'${response.status}'}`);
         const html = await response.text();
         return extractTextFromHTML(html);
     } catch (error: any) {
-        console.warn(`[Phase5] Scrape failed for ${url}: ${error.message}`);
+        console.warn(`[Phase5] Scrape failed for ${url}: ${'${error.message}'}`);
         return '';
     }
 }
@@ -121,7 +121,7 @@ async function analyzeCandidate(candidate: RawCandidate, icp: ICPProfile): Promi
     const prompt = buildPhase5Prompt(candidate.name, candidate.website, webContent, icp);
     try {
         const { object } = await generateObject({
-            model: google('gemini-2.0-flash'),
+            model: google('gemini-1.5-pro-latest'),
             schema: WebAnalysisSchema,
             prompt,
             temperature: 0.2,

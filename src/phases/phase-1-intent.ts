@@ -30,7 +30,7 @@ const ICPSchema = z.object({
 export async function executePhase1(userQuery: string): Promise<Phase1Output> {
     const prompt = buildPhase1Prompt(userQuery);
     const { object } = await generateObject({
-        model: google('gemini-2.0-flash'),
+        model: google('gemini-1.5-pro-latest'),
         schema: ICPSchema,
         prompt,
         temperature: 0.3,
