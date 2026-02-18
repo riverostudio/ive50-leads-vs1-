@@ -3,8 +3,72 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { PreliminaryAnalysisSchema, type PreliminaryAnalysis, ProspectCandidateSchema, type ProspectCandidate, ProspectOutputSchema, type ProspectOutput, type ProspectInput, ProspectInputSchema } from '@/lib/types';
 import { findCompaniesTool, getCompanyWebsiteContentTool } from '../tools/prospecting-tools';
+
+// --- Schemas for This Flow (moved from old types.ts) ---
+
+const PreliminaryAnalysisSchema = z.object({
+  madrid_operativo: z.enum(['true', 'false', 'unknown']),
+  parcel_fit: z.enum(['true', 'false', 'unknown']),
+  exclusiones_detectadas: z.boolean(),
+  international_shipping_signal: z.enum(['true', 'false', 'unknown']),
+  contactabilidad: z.boolean(),
+  volumen_estimado_tier: z.enum(['bajo', 'medio', 'alto', 'unknown']),
+  tipo_cliente: z.enum(['B2C', 'B2B', 'Mixto', 'unknown']),
+  why_this_lead: z.string(),
+  evidence: z.object({
+    snippet: z.string(),
+    url: z.string(),
+  }).optional(),
+  gigante_obvio: z.boolean().optional(),
+});
+type PreliminaryAnalysis = z.infer<typeof PreliminaryAnalysisSchema>;
+
+const ProspectCandidateSchema = z.object({
+    id: z.string(),
+    empresa: z.string(),
+    web: z.string().nullable(),
+    preliminaryScore: z.number(),
+    status: z.enum(['Cualificado', 'Dudoso', 'Descartado']),
+    analysis: PreliminaryAnalysisSchema,
+    address: z.string().nullable(),
+    phone: z.string().nullable(),
+    mapsUrl: z.string().nullable(),
+    types: z.array(z.string()).optional(),
+    businessStatus: z.string().nullable(),
+    rating: z.number().nullable(),
+    userRatingCount: z.number().nullable(),
+});
+type ProspectCandidate = z.infer<typeof ProspectCandidateSchema>;
+
+const ProspectInputSchema = z.object({
+  query: z.string(),
+  region: z.string(),
+  excludedIds: z.array(z.string()).optional(),
+  previousCandidates: z.array(ProspectCandidateSchema).optional(),
+});
+type ProspectInput = z.infer<typeof ProspectInputSchema>;
+
+const ProspectOutputSchema = z.object({
+    candidates: z.array(ProspectCandidateSchema),
+    report: z.object({
+        candidateCount: z.number(),
+        qualifiedCount: z.number(),
+        doubtfulCount: z.number(),
+        rejectedCount: z.number(),
+        rejectedLeads: z.array(z.object({
+            companyName: z.string(),
+            websiteUrl: z.string().optional(),
+            reason: z.string(),
+            details: z.string().optional(),
+        })),
+    }),
+    suggestions: z.object({
+        reasoning: z.string(),
+        queries: z.array(z.string()),
+    }).optional(),
+});
+type ProspectOutput = z.infer<typeof ProspectOutputSchema>;
 
 
 // --- Helper Functions for Micro-Investigation ---
