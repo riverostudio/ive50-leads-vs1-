@@ -133,21 +133,18 @@ export function useProspectEngine(): UseProspectEngineReturn {
             const { runProspectPipeline } = await import('../actions/prospect-actions');
             const stream = await runProspectPipeline(query, region);
 
-            // Leer el stream línea por línea (nuestro "walkie-talkie")
+            // The stream is already text, so we don't need a TextDecoder.
             const reader = stream.getReader();
-            const decoder = new TextDecoder();
             let buffer = '';
 
             while (true) {
                 const { done, value } = await reader.read();
                 if (done || cancelledRef.current) break;
 
-                // Decodificar los bytes a texto y procesarlos
-                buffer += decoder.decode(value, { stream: true });
+                buffer += value; // Value is already a string
 
-                // Cada evento es una línea JSON separada por \n
                 const lines = buffer.split('\n');
-                buffer = lines.pop() || ''; // Lo que sobra va al buffer
+                buffer = lines.pop() || '';
 
                 for (const line of lines) {
                     if (line.trim()) {
@@ -161,8 +158,7 @@ export function useProspectEngine(): UseProspectEngineReturn {
                 }
             }
 
-            // Procesar lo que quede en el buffer
-            if (buffer.trim()) {
+            if (buffer.trim() && !cancelledRef.current) {
                 try {
                     const event: PipelineEvent = JSON.parse(buffer);
                     handleEvent(event);
