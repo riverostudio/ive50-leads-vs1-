@@ -428,7 +428,7 @@ const prospectLeadsFlow = ai.defineFlow(
                     if (!shippingPageResult.textContent.startsWith('Error:')) {
                         shippingPageText = shippingPageResult.textContent;
                         consolidatedText += shippingPageResult.textContent + ' ';
-                        consolidatedHtml += contactPageResult.rawHtml + ' ';
+                        consolidatedHtml += shippingPageResult.rawHtml + ' ';
                     }
                 }
 
