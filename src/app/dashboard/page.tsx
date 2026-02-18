@@ -256,35 +256,65 @@ const UserLocationBar = () => {
 
 const Markers = ({ leads, onMarkerClick }: { leads: Lead[], onMarkerClick: (lead: Lead) => void }) => {
   const map = useMap();
-  const [markers, setMarkers] = useState<{[key: string]: google.maps.Marker}>({});
-  const clusterer = useRef<MarkerClusterer | null>(null);
+  const [markers, setMarkers] = React.useState<{ [key: string]: google.maps.Marker }>({});
+  const clusterer = React.useRef<MarkerClusterer | null>(null);
 
-  useEffect(() => {
-    if (!map) return;
-    if (!clusterer.current) {
-      clusterer.current = new MarkerClusterer({ map });
-    }
+  React.useEffect(() => {
+    if (!map || clusterer.current) return;
+    clusterer.current = new MarkerClusterer({ map });
   }, [map]);
 
-  useEffect(() => {
+  React.useEffect(() => {
     clusterer.current?.clearMarkers();
-    
-    const newMarkers = leads.reduce((acc, lead) => {
-        if (!lead.coordenadas) return acc;
-        const marker = new google.maps.Marker({
-            position: lead.coordenadas,
-            // You can add a custom icon here based on score
-        });
-        marker.addListener('click', () => onMarkerClick(lead));
-        acc[lead.id] = marker;
-        return acc;
-    }, {} as {[key: string]: google.maps.Marker});
+    const newMarkers = Object.values(markers);
+    if(newMarkers.length > 0) {
+      clusterer.current?.addMarkers(newMarkers);
+    }
+  }, [markers]);
 
-    setMarkers(newMarkers);
-    clusterer.current?.addMarkers(Object.values(newMarkers));
-  }, [leads, onMarkerClick]);
+  const setMarkerRef = (marker: google.maps.Marker | null, key: string) => {
+    if (marker && markers[key]) return;
+    if (!marker && !markers[key]) return;
 
-  return null; // Markers are managed directly by the Google Maps API
+    setMarkers((prev) => {
+      if (marker) {
+        return { ...prev, [key]: marker };
+      } else {
+        const newMarkers = { ...prev };
+        delete newMarkers[key];
+        return newMarkers;
+      }
+    });
+  };
+
+  return (
+    <>
+      {leads.map((lead) => {
+        if (!lead.coordenadas) return null;
+        const score = lead.score || 0;
+        let color = "#71717A"; // zinc-500
+        let gColor = "#FFFFFF";
+
+        if (score >= 90) {
+          color = "#10B981"; // emerald-500
+        } else if (score >= 80) {
+          color = "#F59E0B"; // amber-500
+        }
+
+        return (
+          <AdvancedMarker
+            key={lead.id}
+            position={lead.coordenadas}
+            ref={(marker) => setMarkerRef(marker, lead.id)}
+            onClick={() => onMarkerClick(lead)}
+            title={lead.empresa}
+          >
+            <Pin background={color} borderColor={"white"} glyphColor={gColor} />
+          </AdvancedMarker>
+        );
+      })}
+    </>
+  );
 };
 
 const RadarMap = ({leads}: {leads: Lead[]}) => {
@@ -667,7 +697,7 @@ export default function DashboardPage() {
 
        <div className="space-y-4">
           {apiKey ? (
-            <APIProvider apiKey={apiKey} libraries={['places']}>
+            <APIProvider apiKey={apiKey} libraries={['places', 'marker']}>
               <UserLocationBar />
               {isLoading ? (
                 <Skeleton className='h-[600px] w-full rounded-2xl'/>
