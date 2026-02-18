@@ -58,9 +58,17 @@ export function TaskCompletionDialog() {
                             ? `La tarea "${completedTask.name}" ha fallado.`
                             : `La tarea "${completedTask.name}" se ha completado.`
                         }
-                        {isError && <div className="mt-2 text-red-500 bg-red-500/10 p-2 rounded-md">{completedTask.error}</div>}
                     </DialogDescription>
                 </DialogHeader>
+                
+                {isError && (
+                    <div className="my-2 rounded-md border border-destructive/50 bg-destructive/10 p-3">
+                        <pre className="text-sm font-mono whitespace-pre-wrap text-destructive">
+                            {completedTask.error}
+                        </pre>
+                    </div>
+                )}
+
                 <DialogFooter>
                     <Button variant="ghost" onClick={handleClose}>Cerrar</Button>
                     {!isError && (
