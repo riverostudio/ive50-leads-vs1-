@@ -1,4 +1,5 @@
 'use server';
+import 'dotenv/config';
 
 import { v4 as uuidv4 } from 'uuid';
 import { executePhase1 } from '../phases/phase-1-intent';
