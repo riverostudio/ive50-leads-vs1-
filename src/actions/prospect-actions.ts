@@ -178,8 +178,28 @@ export async function runProspectPipeline(
                 emit({ type: 'pipeline_complete', result: { runId, candidates: finalCandidates, report, suggestions } });
 
             } catch (error: any) {
-                const detailedError = `Se produjo un error de tipo "${error.name || 'UnknownType'}":\n${error.message || 'No message available.'}${error.stack ? `\n\nStack Trace:\n${error.stack}` : ''}`;
-                emit({ type: 'pipeline_error', error: detailedError });
+                // Check if it's an AI_APICallError or similar structure with more details
+                if (error.name === 'AI_APICallError' && (error as any).url) {
+                    const errorDetails = {
+                        name: error.name,
+                        message: error.message,
+                        url: (error as any).url,
+                        statusCode: (error as any).statusCode,
+                        responseBody: (error as any).responseBody,
+                        stack: error.stack,
+                    };
+                    const detailedError = `Se produjo un error de tipo "${errorDetails.name}":\n` +
+                                          `Mensaje: ${errorDetails.message || 'No message available.'}\n` +
+                                          `URL: ${errorDetails.url}\n` +
+                                          `Status Code: ${errorDetails.statusCode || 'N/A'}\n` +
+                                          `Response Body: ${typeof errorDetails.responseBody === 'string' ? errorDetails.responseBody : JSON.stringify(errorDetails.responseBody, null, 2) || 'N/A'}\n\n` +
+                                          `Stack Trace:\n${errorDetails.stack || 'No stack available.'}`;
+                    emit({ type: 'pipeline_error', error: detailedError });
+                } else {
+                    // Fallback to the generic error message
+                    const detailedError = `Se produjo un error de tipo "${error.name || 'UnknownType'}":\n${error.message || 'No message available.'}${error.stack ? `\n\nStack Trace:\n${error.stack}` : ''}`;
+                    emit({ type: 'pipeline_error', error: detailedError });
+                }
             } finally {
                 controller.close();
             }
