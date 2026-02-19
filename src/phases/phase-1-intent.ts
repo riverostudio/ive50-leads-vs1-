@@ -37,7 +37,7 @@ export async function executePhase1(userQuery: string): Promise<Phase1Output> {
 
   try {
     const { object } = await generateObject({
-      model: google('gemini-2.5-pro'),
+      model: google('models/gemini-2.5-pro'),
       schema: ICPSchema,
       prompt,
       temperature: 0.3,

@@ -32,7 +32,7 @@ async function enrichContact(candidate: RawCandidate, webContent: string): Promi
             apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
         });
         const prompt = buildPhase7ContactPrompt(candidate.name, candidate.website, webContent);
-        const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: ContactSchema, prompt, temperature: 0.1 });
+        const { object } = await generateObject({ model: google('models/gemini-2.5-pro'), schema: ContactSchema, prompt, temperature: 0.1 });
         const validEmails = object.emails.filter(e => e.value.includes('@') && e.value.includes('.'));
         const validPhones = object.phones.filter(p => { const cleaned = p.value.replace(/\D/g, ''); return cleaned.length >= 9; }).map(p => ({ ...p, value: p.value.replace(/\D/g, '').slice(-9) }));
         if (candidate.phone) {
@@ -54,7 +54,7 @@ async function enrichCnae(candidateName: string, analysis: WebAnalysis): Promise
             apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
         });
         const prompt = buildPhase7CnaePrompt(candidateName, analysis.whatTheyDo, analysis.mainProducts);
-        const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: CnaeSchema, prompt, temperature: 0.1 });
+        const { object } = await generateObject({ model: google('models/gemini-2.5-pro'), schema: CnaeSchema, prompt, temperature: 0.1 });
         return object;
     } catch (error) {
         console.error(`[Phase7] CNAE enrichment error for ${candidateName}:`, error);
@@ -68,7 +68,7 @@ async function enrichCompetitive(candidateName: string, analysis: WebAnalysis, c
             apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
         });
         const prompt = buildPhase7CompetitivePrompt(candidateName, analysis.whatTheyDo, cnae?.sector || 'Desconocido');
-        const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: CompetitiveSchema, prompt, temperature: 0.3 });
+        const { object } = await generateObject({ model: google('models/gemini-2.5-pro'), schema: CompetitiveSchema, prompt, temperature: 0.3 });
         return object;
     } catch (error) {
         console.error(`[Phase7] Competitive enrichment error for ${candidateName}:`, error);

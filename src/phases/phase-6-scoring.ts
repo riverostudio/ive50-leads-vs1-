@@ -33,7 +33,7 @@ async function scoreCandidate(analysis: WebAnalysis, icp: ICPProfile): Promise<I
             apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
         });
         const { object: aiScore } = await generateObject({
-            model: google('gemini-2.5-pro'),
+            model: google('models/gemini-2.5-pro'),
             schema: ScoringSchema,
             prompt,
             temperature: 0.15,

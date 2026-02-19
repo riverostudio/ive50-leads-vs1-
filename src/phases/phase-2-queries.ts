@@ -24,7 +24,7 @@ export async function executePhase2(icp: ICPProfile): Promise<Phase2Output> {
     });
     const prompt = buildPhase2Prompt(icp);
     const { object } = await generateObject({
-        model: google('gemini-2.5-pro'),
+        model: google('models/gemini-2.5-pro'),
         schema: QueriesSchema,
         prompt,
         temperature: 0.5,
