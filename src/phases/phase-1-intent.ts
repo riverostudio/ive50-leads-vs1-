@@ -1,3 +1,4 @@
+
 'use server';
 
 import { generateObject, APICallError } from 'ai';
@@ -26,24 +27,28 @@ const ICPSchema = z.object({
   clarifications: z.array(z.string()).optional(),
 });
 
-// Provider explícito (evita que un baseURL/proxy raro te mande a otra ruta y dé 404)
-const google = createGoogleGenerativeAI({
-  apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-  baseURL: 'https://generativelanguage.googleapis.com/v1beta',
-});
-
 export async function executePhase1(userQuery: string): Promise<Phase1Output> {
   const prompt = buildPhase1Prompt(userQuery);
 
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+  // Log para verificar la clave
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  console.log(`[Phase1] KEY? ${Boolean(apiKey)} LEN ${apiKey?.length || 0}`);
+
+  if (!apiKey) {
     throw new Error(
       'Falta la variable GOOGLE_GENERATIVE_AI_API_KEY en el entorno (Secrets/ENV).'
     );
   }
 
+  // Provider explícito para forzar el baseURL correcto.
+  const google = createGoogleGenerativeAI({
+    apiKey: apiKey,
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta',
+  });
+
   try {
     const { object } = await generateObject({
-      model: google('gemini-2.5-pro'),
+      model: google('gemini-2.5-pro'), // Mantenemos el modelo verificado.
       schema: ICPSchema,
       prompt,
       temperature: 0.3,
@@ -55,15 +60,16 @@ export async function executePhase1(userQuery: string): Promise<Phase1Output> {
       clarifications: object.clarifications,
     };
   } catch (err) {
-    // Log útil para ver exactamente a qué URL está llamando el SDK y por qué falla
+    // Log de diagnóstico avanzado para APICallError.
     if (APICallError.isInstance(err)) {
-      console.error('[AI_APICallError]');
-      console.error('statusCode:', err.statusCode);
-      console.error('url:', err.url);
-      console.error('responseBody:', err.responseBody);
-      console.error('requestBodyValues:', err.requestBodyValues);
+      console.error('--- DIAGNÓSTICO DE ERROR DE API ---');
+      console.error('Status Code:', err.statusCode);
+      console.error('URL Invocada:', err.url);
+      console.error('Cuerpo de la Respuesta:', err.responseBody);
+      console.error('------------------------------------');
     }
 
+    // Re-lanzar el error para que el pipeline principal lo capture y lo muestre en la UI.
     throw err;
   }
 }
