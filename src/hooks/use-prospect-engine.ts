@@ -7,6 +7,7 @@ import type { PipelineEvent, PipelineResult } from '../actions/prospect-actions'
 
 export interface UseProspectEngineReturn {
     startProspecting: (query: string, region?: string) => Promise<void>;
+    prospectMore: () => void;
     cancelProspecting: () => void;
     clearResults: () => void;
     isRunning: boolean;
@@ -53,8 +54,8 @@ export function useProspectEngine(): UseProspectEngineReturn {
     const [overallProgress, setOverallProgress] = useState(0);
     const [runId, setRunId] = useState<string>('');
     const cancelledRef = useRef(false);
+    const isAppendingRef = useRef(false);
 
-    // Procesa cada evento que llega del stream del servidor
     const handleEvent = useCallback((event: PipelineEvent) => {
         setEvents(prev => [...prev, event]);
 
@@ -82,7 +83,6 @@ export function useProspectEngine(): UseProspectEngineReturn {
                             ? { ...p, status: 'completed' as const, completedAt: Date.now(), progress: 100 }
                             : p
                     );
-                    // Calcular progreso general
                     const completedCount = updated.filter(p => p.status === 'completed').length;
                     setOverallProgress(Math.round((completedCount / 8) * 100));
                     return updated;
@@ -98,9 +98,28 @@ export function useProspectEngine(): UseProspectEngineReturn {
                 break;
 
             case 'pipeline_complete':
-                setRunId(event.result.runId);
-                setCandidates(event.result.candidates);
-                setReport(event.result.report);
+                if (isAppendingRef.current) {
+                    setCandidates(prev => [...prev, ...event.result.candidates]);
+                    setReport(prev => {
+                        if (!prev) return event.result.report;
+                        return {
+                            ...prev,
+                            totalDiscovered: prev.totalDiscovered + event.result.report.totalDiscovered,
+                            totalAfterPreFilter: prev.totalAfterPreFilter + event.result.report.totalAfterPreFilter,
+                            totalAnalyzed: prev.totalAnalyzed + event.result.report.totalAnalyzed,
+                            totalQualified: prev.totalQualified + event.result.report.totalQualified,
+                            totalDoubtful: prev.totalDoubtful + event.result.report.totalDoubtful,
+                            totalRejected: prev.totalRejected + event.result.report.totalRejected,
+                            rejectedDetails: [...prev.rejectedDetails, ...event.result.report.rejectedDetails],
+                            executionTimeMs: prev.executionTimeMs + event.result.report.executionTimeMs,
+                            estimatedTokens: prev.estimatedTokens + event.result.report.estimatedTokens,
+                        };
+                    });
+                } else {
+                    setRunId(event.result.runId);
+                    setCandidates(event.result.candidates);
+                    setReport(event.result.report);
+                }
                 setSuggestions(event.result.suggestions || null);
                 setOverallProgress(100);
                 setPhases(prev => prev.map(p => ({
@@ -116,39 +135,39 @@ export function useProspectEngine(): UseProspectEngineReturn {
         }
     }, []);
 
-    const startProspecting = useCallback(async (query: string, region: string = 'Madrid') => {
-        cancelledRef.current = false;
-        setError(null);
-        setEvents([]);
-        setCandidates([]);
-        setReport(null);
-        setSuggestions(null);
+    const startProspecting = useCallback(async (query: string, region: string = 'Madrid', options: { append?: boolean } = {}) => {
+        isAppendingRef.current = !!options.append;
+        
+        if (!options.append) {
+            cancelledRef.current = false;
+            setError(null);
+            setEvents([]);
+            setCandidates([]);
+            setReport(null);
+            setSuggestions(null);
+            setOriginalQuery(query);
+            setRunId('');
+        }
+        
         setPhases(createInitialPhases());
         setOverallProgress(0);
-        setOriginalQuery(query);
         setIsRunning(true);
-        setRunId('');
+        setError(null);
 
         try {
-            // Importar y llamar la server action — devuelve un ReadableStream
             const { runProspectPipeline } = await import('../actions/prospect-actions');
-            const stream = await runProspectPipeline(query, region);
+            const previousCandidates = options.append ? candidates : [];
+            const stream = await runProspectPipeline(query, region, previousCandidates);
 
-            // The stream is already text, so we don't need a TextDecoder.
             const reader = stream.getReader();
+            const decoder = new TextDecoder();
             let buffer = '';
 
             while (true) {
                 const { done, value } = await reader.read();
-                
-                console.log('[DIAGNÓSTICO] Paquete de datos recibido.');
-                console.log('[DIAGNÓSTICO] Tipo de dato:', typeof value, value instanceof Uint8Array ? 'Uint8Array' : 'Otro');
-                console.log('[DIAGNÓSTICO] Contenido crudo:', value);
-
                 if (done || cancelledRef.current) break;
 
-                buffer += value; // Value is already a string
-
+                buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n');
                 buffer = lines.pop() || '';
 
@@ -182,8 +201,14 @@ export function useProspectEngine(): UseProspectEngineReturn {
             }
         } finally {
             setIsRunning(false);
+            isAppendingRef.current = false;
         }
-    }, [handleEvent]);
+    }, [handleEvent, candidates]);
+
+    const prospectMore = useCallback(() => {
+        if (isRunning || !originalQuery) return;
+        startProspecting(originalQuery, 'Madrid', { append: true });
+    }, [isRunning, originalQuery, startProspecting]);
 
     const cancelProspecting = useCallback(() => {
         cancelledRef.current = true;
@@ -205,7 +230,7 @@ export function useProspectEngine(): UseProspectEngineReturn {
     const currentPhase = phases.find(p => p.status === 'running') || null;
 
     return {
-        startProspecting, cancelProspecting, clearResults, isRunning, currentPhase,
+        startProspecting, prospectMore, cancelProspecting, clearResults, isRunning, currentPhase,
         candidates, report, suggestions, error, originalQuery, events, overallProgress, phases, runId,
     };
 }

@@ -12,6 +12,10 @@ import { executePhase6 } from '../phases/phase-6-scoring';
 import { executePhase7 } from '../phases/phase-7-enrich';
 import { executePhase8, generateSearchSuggestions } from '../phases/phase-8-compile';
 import type { EnrichedCandidate, ProspectReport } from '../lib/types';
+import { generateObject } from 'ai';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { z } from 'zod';
+
 
 // ─── Tipos de eventos que viajan por el stream ──────────────────
 export type PipelineEvent =
@@ -31,13 +35,58 @@ export interface PipelineResult {
     suggestions?: { reasoning: string; queries: string[] };
 }
 
+const RefineQuerySchema = z.object({
+    evolvedQuery: z.string().describe("La nueva y mejorada consulta de búsqueda para Google Places, en español."),
+    reasoning: z.string().describe("Una breve explicación en español de por qué se ha modificado la consulta.")
+});
+
 // ─── Pipeline principal con ReadableStream ──────────────────────
 // En vez de recibir un callback (prohibido), devolvemos un stream
 // que el cliente puede leer en tiempo real.
 export async function runProspectPipeline(
     query: string,
-    region: string = 'Madrid'
+    region: string = 'Madrid',
+    previousCandidates: EnrichedCandidate[] = []
 ): Promise<ReadableStream<string>> {
+
+    let effectiveQuery = query;
+
+    if (previousCandidates.length > 0) {
+        const goodExamples = previousCandidates.filter(c => c.icpScore.verdict === 'Cualificado' || c.icpScore.verdict === 'Dudoso').map(c => ({ name: c.name, types: c.types || [] }));
+        const badExamples = previousCandidates.filter(c => c.icpScore.verdict === 'Descartado').map(c => ({ name: c.name, types: c.types || [] }));
+
+        if (goodExamples.length > 0) {
+            try {
+                const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
+                const prompt = `Eres un experto en optimizar búsquedas para Google Places API. Tu tarea es refinar una consulta de búsqueda basándote en ejemplos de buenos y malos resultados de la búsqueda anterior.
+
+Consulta Original: "${query}"
+
+Buenos Ejemplos (los que queremos encontrar más):
+${JSON.stringify(goodExamples)}
+
+Malos Ejemplos (los que queremos evitar):
+${JSON.stringify(badExamples)}
+
+Analiza los patrones. ¿Qué tipos o palabras clave tienen en común los buenos ejemplos? ¿Y los malos?
+Genera una 'evolvedQuery' que sea más específica. Usa términos de inclusión y exclusión (con un guion, ej: -consultoría) para mejorar la precisión.
+La nueva consulta debe estar en español y ser concisa.
+Devuelve solo un objeto JSON con 'evolvedQuery' y 'reasoning'.`;
+                
+                const { object } = await generateObject({
+                    model: google('models/gemini-2.5-pro'),
+                    schema: RefineQuerySchema,
+                    prompt: prompt,
+                });
+                effectiveQuery = object.evolvedQuery;
+                console.log(`[Pipeline] Evolved Query: ${effectiveQuery}. Reason: ${object.reasoning}`);
+            } catch (e) {
+                console.error("[Pipeline] Query refinement failed, using original query.", e);
+            }
+        }
+    }
+
+
     const runId = uuidv4();
 
     const stream = new ReadableStream<string>({
@@ -56,7 +105,7 @@ export async function runProspectPipeline(
             try {
                 // ═══ FASE 1: Comprensión de Intención ═══
                 emit({ type: 'phase_start', phase: 1, name: 'Comprensión de Intención' });
-                const phase1Result = await executePhase1(query);
+                const phase1Result = await executePhase1(effectiveQuery);
                 emit({ type: 'phase_complete', phase: 1, summary: `ICP: ${phase1Result.icp.summary} (Confianza: ${Math.round(phase1Result.confidence * 100)}%)` });
                 const icp = phase1Result.icp;
 
@@ -67,7 +116,8 @@ export async function runProspectPipeline(
 
                 // ═══ FASE 3: Descubrimiento ═══
                 emit({ type: 'phase_start', phase: 3, name: 'Descubrimiento Multi-Fuente' });
-                const phase3Result = await executePhase3(phase2Result.strategies, region);
+                const existingIds = previousCandidates.map(c => c.id);
+                const phase3Result = await executePhase3(phase2Result.strategies, region, existingIds);
                 emit({ type: 'candidate_discovered', count: phase3Result.candidates.length });
                 emit({ type: 'phase_complete', phase: 3, summary: `${phase3Result.candidates.length} candidatos (${phase3Result.totalBeforeDedup} antes de dedup)` });
 

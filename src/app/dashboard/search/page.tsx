@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo, Suspense } from 'react';
@@ -313,7 +314,7 @@ function SearchPage() {
     const [savedLeads, setSavedLeads] = useState<string[]>([]);
     const [savingStates, setSavingStates] = useState<Record<string, boolean>>({});
     const [selectedCandidate, setSelectedCandidate] = useState<EnrichedCandidate | null>(null);
-    const { startProspecting, clearResults, isRunning, candidates, report, suggestions, error, originalQuery, overallProgress, phases, runId } = useProspectEngine();
+    const { startProspecting, prospectMore, clearResults, isRunning, candidates, report, suggestions, error, originalQuery, overallProgress, phases, runId } = useProspectEngine();
     const { toast } = useToast();
     const firestore = useFirestore();
 
@@ -446,8 +447,12 @@ function SearchPage() {
                                             </AccordionItem>
                                         </Accordion>
                                     )}
-                                    <div className='text-center space-y-2'>
+                                    <div className='text-center space-x-2'>
                                         <Button variant="outline" onClick={() => { clearResults(); setQuery(''); }}>Nueva Búsqueda</Button>
+                                        <Button onClick={prospectMore} disabled={isRunning}>
+                                            <Sparkles className="w-4 h-4 mr-2" />
+                                            Prospectar Más
+                                        </Button>
                                     </div>
                                 </motion.div>
                             )}

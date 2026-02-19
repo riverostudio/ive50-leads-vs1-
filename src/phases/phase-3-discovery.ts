@@ -1,3 +1,4 @@
+
 'use server';
 
 import { v4 as uuidv4 } from 'uuid';
@@ -33,7 +34,7 @@ async function searchGoogleMaps(query: string, region: string): Promise<RawCandi
         const data = await response.json();
         const places = data.places || [];
         return places.map((place: any) => ({
-            id: uuidv4(),
+            id: place.id || uuidv4(), // Prioritize Google Place ID
             name: place.displayName?.text || 'Desconocido',
             website: place.websiteUri || null,
             address: place.formattedAddress || null,
@@ -105,7 +106,10 @@ function deduplicateCandidates(candidates: RawCandidate[]): RawCandidate[] {
     const seen = new Map<string, RawCandidate>();
     for (const candidate of candidates) {
         let key: string;
-        if (candidate.website) {
+        // Prioritize stable Google Place ID if available
+        if (candidate.discoverySource === 'google_maps' && candidate.id.length < 30) {
+             key = candidate.id;
+        } else if (candidate.website) {
             try {
                 const domain = new URL(
                     candidate.website.startsWith('http') ? candidate.website : `https://${candidate.website}`
@@ -133,7 +137,8 @@ function deduplicateCandidates(candidates: RawCandidate[]): RawCandidate[] {
 
 export async function executePhase3(
     strategies: SearchStrategy[],
-    region: string = 'Madrid'
+    region: string = 'Madrid',
+    excludedIds: string[] = []
 ): Promise<Phase3Output> {
     const allResults: RawCandidate[] = [];
     const sourcesQueried: Phase3Output['sourcesQueried'] = [];
@@ -175,6 +180,10 @@ export async function executePhase3(
         }
     }
     const totalBeforeDedup = allResults.length;
-    const deduped = deduplicateCandidates(allResults);
+    
+    // Filter out already processed candidates
+    const filteredResults = allResults.filter(c => !excludedIds.includes(c.id));
+
+    const deduped = deduplicateCandidates(filteredResults);
     return { candidates: deduped, totalBeforeDedup, sourcesQueried };
 }
