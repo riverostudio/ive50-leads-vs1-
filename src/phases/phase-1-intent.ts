@@ -31,18 +31,8 @@ const ICPSchema = z.object({
 export async function executePhase1(userQuery: string): Promise<Phase1Output> {
   const prompt = buildPhase1Prompt(userQuery);
 
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  console.log(`[Phase1] KEY? ${Boolean(apiKey)} LEN ${apiKey?.length || 0}`);
-
-  if (!apiKey) {
-    throw new Error(
-      'Falta la variable GOOGLE_GENERATIVE_AI_API_KEY en el entorno (Secrets/ENV).'
-    );
-  }
-
-  // Dejar que el SDK construya la URL por defecto, ya que es más fiable.
   const google = createGoogleGenerativeAI({
-    apiKey: apiKey,
+    apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
   });
 
   try {
@@ -59,16 +49,13 @@ export async function executePhase1(userQuery: string): Promise<Phase1Output> {
       clarifications: object.clarifications,
     };
   } catch (err) {
-    // Log de diagnóstico avanzado para APICallError.
     if (APICallError.isInstance(err)) {
-      console.error('--- DIAGNÓSTICO DE ERROR DE API ---');
+      console.error('--- DIAGNÓSTICO DE ERROR DE API (Fase 1) ---');
       console.error('Status Code:', err.statusCode);
       console.error('URL Invocada:', err.url);
       console.error('Cuerpo de la Respuesta:', err.responseBody);
       console.error('------------------------------------');
     }
-
-    // Re-lanzar el error para que el pipeline principal lo capture y lo muestre en la UI.
     throw err;
   }
 }

@@ -1,10 +1,12 @@
+
 'use server';
+import 'dotenv/config';
 
 import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import { buildPhase5Prompt } from '../lib/prompts';
-import type { ICPProfile, RawCandidate, Phase5Output, WebAnalysis, SignalValue } from '../lib/types';
+import type { ICPProfile, RawCandidate, Phase5Output, WebAnalysis } from '../lib/types';
 
 const SignalValueEnum = z.enum(['confirmed', 'likely', 'unlikely', 'not_found']);
 
@@ -59,11 +61,11 @@ async function scrapeWebsite(url: string): Promise<string> {
             },
         });
         clearTimeout(timeout);
-        if (!response.ok) throw new Error(`HTTP ${'${response.status}'}`);
+        if (!response.ok) throw new Error(`HTTP \${response.status}`);
         const html = await response.text();
         return extractTextFromHTML(html);
     } catch (error: any) {
-        console.warn(`[Phase5] Scrape failed for ${url}: ${'${error.message}'}`);
+        console.warn(`[Phase5] Scrape failed for ${url}: \${error.message}`);
         return '';
     }
 }
@@ -119,6 +121,9 @@ async function analyzeCandidate(candidate: RawCandidate, icp: ICPProfile): Promi
     if (webContent.length < 100) return null;
     const prompt = buildPhase5Prompt(candidate.name, candidate.website, webContent, icp);
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const { object } = await generateObject({
             model: google('gemini-2.5-pro'),
             schema: WebAnalysisSchema,

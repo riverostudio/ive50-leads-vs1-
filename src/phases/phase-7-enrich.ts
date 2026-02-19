@@ -1,7 +1,9 @@
+
 'use server';
+import 'dotenv/config';
 
 import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import { buildPhase7ContactPrompt, buildPhase7CnaePrompt, buildPhase7CompetitivePrompt } from '../lib/prompts';
 import type { RawCandidate, WebAnalysis, ICPScore, Phase7Output, ContactInfo, CNAEClassification, CompetitiveIntel } from '../lib/types';
@@ -26,6 +28,9 @@ const CompetitiveSchema = z.object({
 async function enrichContact(candidate: RawCandidate, webContent: string): Promise<ContactInfo | null> {
     if (!candidate.website) return null;
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const prompt = buildPhase7ContactPrompt(candidate.name, candidate.website, webContent);
         const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: ContactSchema, prompt, temperature: 0.1 });
         const validEmails = object.emails.filter(e => e.value.includes('@') && e.value.includes('.'));
@@ -45,6 +50,9 @@ async function enrichContact(candidate: RawCandidate, webContent: string): Promi
 
 async function enrichCnae(candidateName: string, analysis: WebAnalysis): Promise<CNAEClassification | null> {
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const prompt = buildPhase7CnaePrompt(candidateName, analysis.whatTheyDo, analysis.mainProducts);
         const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: CnaeSchema, prompt, temperature: 0.1 });
         return object;
@@ -56,6 +64,9 @@ async function enrichCnae(candidateName: string, analysis: WebAnalysis): Promise
 
 async function enrichCompetitive(candidateName: string, analysis: WebAnalysis, cnae: CNAEClassification | null): Promise<CompetitiveIntel | null> {
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const prompt = buildPhase7CompetitivePrompt(candidateName, analysis.whatTheyDo, cnae?.sector || 'Desconocido');
         const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: CompetitiveSchema, prompt, temperature: 0.3 });
         return object;

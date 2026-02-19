@@ -1,7 +1,9 @@
+
 'use server';
+import 'dotenv/config';
 
 import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import { buildPhase4Prompt } from '../lib/prompts';
 import { applyDeterministicPreFilter } from '../lib/scoring';
@@ -22,6 +24,9 @@ async function preFilterBatch(
     icp: ICPProfile,
     exclusionKeywords: string[]
 ): Promise<PreFilterResult[]> {
+    const google = createGoogleGenerativeAI({
+        apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    });
     const prompt = buildPhase4Prompt(
         batch.map(c => ({ id: c.id, name: c.name, types: c.types, website: c.website, address: c.address })),
         icp, exclusionKeywords
@@ -93,7 +98,7 @@ export async function executePhase4(
                     hasMinimumSignals: true,
                 },
                 rejectReason: deterResult.reason,
-                rejectDetails: `Descartado por filtro determinista: ${'${deterResult.reason}'}`,
+                rejectDetails: `Descartado por filtro determinista: \${deterResult.reason}`,
             });
         }
     }

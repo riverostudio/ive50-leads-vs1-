@@ -1,7 +1,9 @@
+
 'use server';
+import 'dotenv/config';
 
 import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import { buildPhase8Prompt, buildSuggestionsPrompt } from '../lib/prompts';
 import type { ICPProfile, WebAnalysis, ICPScore, Phase7Output, Phase8Output, OutreachBrief } from '../lib/types';
@@ -24,6 +26,9 @@ async function generateOutreachBrief(
     score: ICPScore, enrichment: Phase7Output['enrichments'][0] | undefined
 ): Promise<OutreachBrief | null> {
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const prompt = buildPhase8Prompt(candidateName, analysis,
             { totalScore: score.totalScore, verdict: score.verdict, justification: score.justification, opportunities: score.opportunities },
             enrichment?.contact ? { suggestedContact: enrichment.contact.suggestedContact || null } : null,
@@ -80,6 +85,9 @@ export async function generateSearchSuggestions(
     originalQuery: string, icp: ICPProfile, totalFound: number, totalQualified: number
 ): Promise<{ reasoning: string; queries: string[] }> {
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const prompt = buildSuggestionsPrompt(originalQuery, icp, totalFound, totalQualified);
         const { object } = await generateObject({ model: google('gemini-2.5-pro'), schema: SuggestionsSchema, prompt, temperature: 0.6 });
         return object;

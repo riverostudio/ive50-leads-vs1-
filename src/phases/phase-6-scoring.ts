@@ -1,7 +1,9 @@
+
 'use server';
+import 'dotenv/config';
 
 import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import { buildPhase6Prompt } from '../lib/prompts';
 import { calculateDeterministicScore, combineScores } from '../lib/scoring';
@@ -27,6 +29,9 @@ async function scoreCandidate(analysis: WebAnalysis, icp: ICPProfile): Promise<I
     const deterScore = calculateDeterministicScore(analysis, icp);
     const prompt = buildPhase6Prompt(analysis.candidateId, analysis, icp);
     try {
+        const google = createGoogleGenerativeAI({
+            apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        });
         const { object: aiScore } = await generateObject({
             model: google('gemini-2.5-pro'),
             schema: ScoringSchema,
