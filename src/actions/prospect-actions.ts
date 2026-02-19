@@ -125,7 +125,7 @@ export async function runProspectPipeline(
                 const qualifiedCount = phase6Result.scores.filter(s => s.verdict === 'Cualificado').length;
                 const doubtfulCount = phase6Result.scores.filter(s => s.verdict === 'Dudoso').length;
                 const discardedCount = phase6Result.scores.filter(s => s.verdict === 'Descartado').length;
-                emit({ type: 'phase_complete', phase: 6, summary: `${qualifiedCount} cualificados | ${doubtfulCount} dudosos | ${discardCount} descartados` });
+                emit({ type: 'phase_complete', phase: 6, summary: `${qualifiedCount} cualificados | ${doubtfulCount} dudosos | ${discardedCount} descartados` });
 
                 // ═══ FASE 7: Enriquecimiento ═══
                 emit({ type: 'phase_start', phase: 7, name: 'Enriquecimiento Automático' });
