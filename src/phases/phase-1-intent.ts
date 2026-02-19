@@ -1,5 +1,6 @@
 
 'use server';
+import 'dotenv/config';
 
 import { generateObject, APICallError } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
@@ -30,7 +31,6 @@ const ICPSchema = z.object({
 export async function executePhase1(userQuery: string): Promise<Phase1Output> {
   const prompt = buildPhase1Prompt(userQuery);
 
-  // Log para verificar la clave
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   console.log(`[Phase1] KEY? ${Boolean(apiKey)} LEN ${apiKey?.length || 0}`);
 
@@ -40,15 +40,14 @@ export async function executePhase1(userQuery: string): Promise<Phase1Output> {
     );
   }
 
-  // Provider explícito para forzar el baseURL correcto.
+  // Dejar que el SDK construya la URL por defecto, ya que es más fiable.
   const google = createGoogleGenerativeAI({
     apiKey: apiKey,
-    baseURL: 'https://generativelanguage.googleapis.com/v1beta',
   });
 
   try {
     const { object } = await generateObject({
-      model: google('gemini-2.5-pro'), // Mantenemos el modelo verificado.
+      model: google('gemini-2.5-pro'),
       schema: ICPSchema,
       prompt,
       temperature: 0.3,
