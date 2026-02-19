@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
@@ -139,6 +140,11 @@ export function useProspectEngine(): UseProspectEngineReturn {
 
             while (true) {
                 const { done, value } = await reader.read();
+                
+                console.log('[DIAGNÓSTICO] Paquete de datos recibido.');
+                console.log('[DIAGNÓSTICO] Tipo de dato:', typeof value, value instanceof Uint8Array ? 'Uint8Array' : 'Otro');
+                console.log('[DIAGNÓSTICO] Contenido crudo:', value);
+
                 if (done || cancelledRef.current) break;
 
                 buffer += value; // Value is already a string
