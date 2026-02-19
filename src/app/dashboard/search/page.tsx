@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, Suspense } from 'react';
@@ -40,58 +39,140 @@ const Header = () => (
     </motion.div>
 );
 
-// ─── Pipeline Progress ──────────────────────────────────────────
-
-const PHASE_ICONS: Record<number, React.ElementType> = { 1: Brain, 2: Crosshair, 3: Radar, 4: Shield, 5: Eye, 6: Target, 7: Network, 8: Rocket };
+// ─── Pipeline Progress ────────────────────────────────────────────
+const PHASE_ICONS: Record<number, React.ElementType> = {
+  1: Brain, 2: Crosshair, 3: Radar, 4: Shield,
+  5: Eye,   6: Target,    7: Network, 8: Rocket
+};
 const PHASE_DESCRIPTIONS: Record<number, string> = {
-    1: 'Analizando tu query y creando el perfil de cliente ideal...',
-    2: 'Generando queries de búsqueda optimizadas para múltiples fuentes...',
-    3: 'Rastreando Google Maps, directorios y web para encontrar empresas...',
-    4: 'Filtrando candidatos por reglas inteligentes + IA ligera...',
-    5: 'Scrapeando y analizando la web de cada empresa en profundidad...',
-    6: 'Calculando score ICP en 6 dimensiones (reglas + IA)...',
-    7: 'Enriqueciendo leads con contacto, CNAE e inteligencia competitiva...',
-    8: 'Creando briefs de acción personalizados para cada lead...',
+  1: 'Analizando tu query y creando el perfil de cliente ideal...',
+  2: 'Generando queries de búsqueda optimizadas para múltiples fuentes...',
+  3: 'Rastreando Google Maps, directorios y web para encontrar empresas...',
+  4: 'Filtrando candidatos por reglas inteligentes + IA ligera...',
+  5: 'Scrapeando y analizando la web de cada empresa en profundidad...',
+  6: 'Calculando score ICP en 6 dimensiones (reglas + IA)...',
+  7: 'Enriqueciendo leads con contacto, CNAE e inteligencia competitiva...',
+  8: 'Creando briefs de acción personalizados para cada lead...',
 };
-
-const PipelinePhaseCard = ({ phase, isActive }: { phase: PhaseStatus; isActive: boolean }) => {
-    const Icon = PHASE_ICONS[phase.phase] || Bot;
-    const statusColors = { pending: 'bg-secondary text-muted-foreground', running: 'bg-primary/10 text-primary border-primary/30 shadow-lg shadow-primary/10', completed: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30', error: 'bg-red-500/10 text-red-500 border-red-500/30', skipped: 'bg-secondary text-muted-foreground' };
-    return (
-        <motion.div layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className={cn("relative flex items-center gap-3 p-3 rounded-xl border transition-all duration-300", statusColors[phase.status])}>
-            <div className={cn("w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0", phase.status === 'running' && "animate-pulse", phase.status === 'completed' ? "bg-emerald-500/20" : "bg-secondary")}>
-                {phase.status === 'running' ? <Loader2 className="w-5 h-5 animate-spin" /> : phase.status === 'completed' ? <CheckCircle className="w-5 h-5 text-emerald-500" /> : phase.status === 'error' ? <XCircle className="w-5 h-5 text-red-500" /> : <Icon className="w-5 h-5" />}
-            </div>
-            <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold truncate">Fase {phase.phase}: {phase.name}</p>
-                {phase.status === 'running' && <p className="text-xs opacity-70 truncate">{PHASE_DESCRIPTIONS[phase.phase]}</p>}
-                {phase.status === 'running' && phase.progress !== undefined && (
-                    <div className="mt-1.5 w-full bg-secondary rounded-full h-1.5 overflow-hidden">
-                        <motion.div className="h-full bg-primary rounded-full" initial={{ width: 0 }} animate={{ width: `${phase.progress}%` }} transition={{ duration: 0.3 }} />
-                    </div>
-                )}
-            </div>
-            {phase.status === 'completed' && phase.startedAt && phase.completedAt && (
-                <span className="text-[10px] font-mono opacity-50 flex-shrink-0">{((phase.completedAt - phase.startedAt) / 1000).toFixed(1)}s</span>
-            )}
-        </motion.div>
-    );
-};
-
-const PipelineProgress = ({ phases, overallProgress }: { phases: PhaseStatus[]; overallProgress: number }) => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-2xl mx-auto space-y-4">
-        <div className="text-center space-y-2">
-            <p className="text-sm font-semibold text-muted-foreground">Progreso General</p>
-            <div className="w-full bg-secondary rounded-full h-2.5 overflow-hidden">
-                <motion.div className="h-full bg-gradient-to-r from-primary to-emerald-500 rounded-full" initial={{ width: 0 }} animate={{ width: `${overallProgress}%` }} transition={{ duration: 0.5 }} />
-            </div>
-            <p className="text-xs text-muted-foreground">{overallProgress}%</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {phases.map(phase => <PipelinePhaseCard key={phase.phase} phase={phase} isActive={phase.status === 'running'} />)}
-        </div>
+const PipelinePhaseCard = ({ phase }: { phase: PhaseStatus }) => {
+  const Icon = PHASE_ICONS[phase.phase] || Bot;
+  const statusConfig = {
+    pending: {
+      containerClass: 'bg-secondary/50 border-transparent',
+      iconContainerClass: 'bg-muted text-muted-foreground',
+      statusIcon: <Icon className="w-4 h-4" />,
+      textClass: 'text-muted-foreground',
+    },
+    running: {
+      containerClass: 'bg-primary/5 border-primary/30 shadow-lg shadow-primary/10 ring-1 ring-primary/20',
+      iconContainerClass: 'bg-primary/15 text-primary',
+      statusIcon: <Loader2 className="w-4 h-4 animate-spin" />,
+      textClass: 'text-foreground font-medium',
+    },
+    completed: {
+      containerClass: 'bg-emerald-500/5 border-emerald-500/30',
+      iconContainerClass: 'bg-emerald-500/15 text-emerald-600',
+      statusIcon: <CheckCircle className="w-4 h-4" />,
+      textClass: 'text-emerald-700',
+    },
+    error: {
+      containerClass: 'bg-red-500/5 border-red-500/30',
+      iconContainerClass: 'bg-red-500/15 text-red-500',
+      statusIcon: <XCircle className="w-4 h-4" />,
+      textClass: 'text-red-600',
+    },
+    skipped: {
+      containerClass: 'bg-secondary/30 border-transparent opacity-60',
+      iconContainerClass: 'bg-muted text-muted-foreground',
+      statusIcon: <Icon className="w-4 h-4" />,
+      textClass: 'text-muted-foreground',
+    },
+  };
+  const config = statusConfig[phase.status] || statusConfig.pending;
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
+      className={cn(
+        'flex items-start gap-3 p-3 rounded-xl border transition-all duration-300',
+        config.containerClass
+      )}
+    >
+      {/* Icono de estado */}
+      <div className={cn(
+        'w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-300',
+        config.iconContainerClass
+      )}>
+        {config.statusIcon}
+      </div>
+      {/* Contenido */}
+      <div className="flex-1 min-w-0">
+        <p className={cn('text-sm leading-tight', config.textClass)}>
+          Fase {phase.phase}: {phase.name}
+        </p>
+        {/* Descripción cuando está en ejecución */}
+        {phase.status === 'running' && (
+          <motion.p
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            className="text-xs text-muted-foreground mt-1"
+          >
+            {PHASE_DESCRIPTIONS[phase.phase]}
+          </motion.p>
+        )}
+        {/* Barra de progreso cuando está en ejecución */}
+        {phase.status === 'running' && phase.progress !== undefined && (
+          <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+            <motion.div
+              className="h-full bg-primary rounded-full"
+              initial={{ width: 0 }}
+              animate={{ width: `${phase.progress}%` }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+            />
+          </div>
+        )}
+        {/* Error message */}
+        {phase.status === 'error' && phase.error && (
+          <p className="text-xs text-red-500 mt-1 truncate">{phase.error}</p>
+        )}
+      </div>
+      {/* Tiempo de ejecución cuando completada */}
+      {phase.status === 'completed' && phase.startedAt && phase.completedAt && (
+        <span className="text-[10px] text-emerald-600/70 tabular-nums shrink-0 mt-0.5">
+          {((phase.completedAt - phase.startedAt) / 1000).toFixed(1)}s
+        </span>
+      )}
     </motion.div>
+  );
+};
+const PipelineProgress = ({ phases, overallProgress }: { phases: PhaseStatus[]; overallProgress: number }) => (
+  <div className="space-y-4">
+    {/* Barra de progreso general */}
+    <div className="space-y-2">
+      <div className="flex justify-between items-center">
+        <p className="text-sm font-medium text-muted-foreground">Progreso General</p>
+        <span className="text-sm font-bold tabular-nums">{overallProgress}%</span>
+      </div>
+      <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+        <motion.div
+          className="h-full bg-gradient-to-r from-primary to-primary/80 rounded-full"
+          initial={{ width: 0 }}
+          animate={{ width: `${overallProgress}%` }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
+        />
+      </div>
+    </div>
+    {/* Tarjetas de fases */}
+    <div className="space-y-2">
+      {phases.map(phase => (
+        <PipelinePhaseCard key={phase.phase} phase={phase} />
+      ))}
+    </div>
+  </div>
 );
+
 
 // ─── Score Breakdown ─────────────────────────────────────────────
 
@@ -407,13 +488,16 @@ function SearchPage() {
                                 </motion.div>
                             )}
                             {isRunning && (
-                                <div className="space-y-8 py-8">
+                                <motion.div className="space-y-6 py-8">
                                     <div className="text-center">
-                                        <h2 className="text-2xl font-bold tracking-tight">Prospectando...</h2>
-                                        <p className="text-muted-foreground text-sm mt-1">"{originalQuery}"</p>
+                                      <h2 className="text-2xl font-bold tracking-tight">Prospectando...</h2>
+                                      <p className="text-muted-foreground text-sm mt-1">"{originalQuery}"</p>
                                     </div>
                                     <PipelineProgress phases={phases} overallProgress={overallProgress} />
-                                </div>
+                                    <p className="text-xs text-center text-muted-foreground mt-4">
+                                      El proceso completo suele tardar entre 2 y 4 minutos.
+                                    </p>
+                                </motion.div>
                             )}
                             {showResults && report && (
                                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
